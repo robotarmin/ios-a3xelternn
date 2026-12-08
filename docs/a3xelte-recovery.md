@@ -194,3 +194,19 @@ picocom -b 115200 --imap lfcrlf /dev/ttyUSB0 | tee hwlogs/m0-uart-sboot-$(date +
 Then force-reboot the phone. The line that shows S-Boot text is phone-TX. Adapter RX is an input,
 so this can't harm either side. If neither line shows anything, see a3xelte-hardware.md §5:
 S-Boot may not log over the jig, and M1 will tell us more.
+
+## R4. Undo the GPT edit (2026-12-08)
+
+The primary GPT (eMMC sectors 0–33) was rewritten to resize SYSTEM/CACHE/HIDDEN/USERDATA; the signed PIT
+(sectors 34–49) was not changed. Original 34 sectors: `backups/20261208-210456/gpt-old-34sectors.bin`
+(sha256 `8263c571…72ea`; also the first 17,408 bytes of `disk_head_8M.img`). In TWRP, with nothing from
+p20–p23 mounted:
+```sh
+adb push backups/20261208-210456/gpt-old-34sectors.bin /tmp/gpt-old.bin
+adb shell 'umount /cache /data /sdcard 2>/dev/null; dd if=/tmp/gpt-old.bin of=/dev/block/mmcblk0 bs=512 count=34 && sync'
+adb reboot recovery
+```
+Then restore HIDDEN/CACHE from the backup images if wanted (`dd` to the by-name path). If S-Boot ever refused to
+boot because of the GPT, upload the **unmodified** signed PIT from download mode:
+`heimdall flash --repartition --pit backups/20261208-210456/device.pit --BOOT backups/20261208-210456/BOOT.img` (untested).
+

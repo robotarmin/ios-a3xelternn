@@ -21,11 +21,11 @@ Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
 | XNU build | GitHub Actions macOS runner (`.github/workflows/xnu.yml`) on the owner's GitHub fork. |
 | UART | None (no jig). Feedback goes through the screen and `/proc/last_kmsg` in TWRP. |
 | Backups | Full and EFS backup waived (no OS installed). Only BOOT was read (`stock/boot-stock.img`). |
-| Repartition | **Owner decision 2026-12-08**, after a full verified backup: one `heimdall flash --repartition` with the phone's own PIT edited by `tools/a3xelte-pit.py` (SYSTEM 3000 → 64 MiB, HIDDEN 200 → 16 MiB, CACHE moved, USERDATA to the end of the eMMC, about 14,499 MiB). Entries 1–19 unchanged. A one-off exception to "never write the GPT / never `--repartition`". |
+| Repartition | **Done 2026-12-08 (owner decision), GPT only.** The PIT is signed (about 4.6 KB of signature after its 27 entries; S-Boot logs `pit_check_signature (PIT) valid`), and download mode refused an edited PIT (`heimdall --repartition`: "Failed to receive PIT file part response"; nothing changed, verified). Instead the primary GPT (sectors 0–33; Samsung writes no backup GPT) was rewritten in TWRP: SYSTEM 64 MiB @507904, CACHE 200 MiB @638976 (reformatted ext4), HIDDEN 16 MiB @1048576, **USERDATA 14,496 MiB @1081344** (same end). 20 bytes changed. PIT and partitions 1–19 unchanged. S-Boot boots TWRP with it and keeps it. Way back: `docs/a3xelte-recovery.md` R4. |
 
 ## iOS root size vs USERDATA (measured 2026-12-08)
 
-USERDATA p23 is 11,376 MiB (TWRP sysfs). IPSW roots measured through apfs-fuse, rounded to 4 KiB blocks,
+USERDATA p23 was 11,376 MiB (TWRP sysfs); since the GPT edit it is 14,496 MiB (full root fits, about 3 GiB free). IPSW roots measured through apfs-fuse, rounded to 4 KiB blocks,
 hard links counted once: OS `087-86694-044.dmg` 8,001 MiB (317,822 entries), SystemOS 3,206 MiB, AppOS 9 MiB.
 Full root about 11.2 GiB before HFS+ metadata: **does not fit**. With the A5's trim
 (`tools/a5xelte-stage-ios-root.sh`: only six UI apps, no LinguisticData, PreinstalledAssetsV2, Health,
