@@ -1,0 +1,80 @@
+22710:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=0b0bc41b76582a2a46f1ef198c1e588e connie=SM-A310F_OPEN_EUR_153bc8e8389dbb785fabbe1987344910 androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+22716:Starting kernel at 0x40205000...
+22721:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /WDT2_RST (0x800000)
+22734:s5p_check_dump_gpr: RST_STAT(0x800000)
+22759:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+22787:pit_check_signature (PIT) valid.
+22894:s5p_check_reboot_mode: INFORM3 = 0 ... skip
+22915:s5p_check_upload: MAGIC(0x0), RST_STAT(0x800000)
+22929:check_pm_status: normal reset, do not enter LPM mode.
+22978:pit_check_signature (BOOT) invalid.
+22980:Set invalid sign flag
+23003:         hw_rev: 0x00000002
+23009:         hw_rev: 0x00000002
+23010:     hw_rev_end: 0x00000007
+23014:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23052:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=3 sec_reset.reset_reason=3 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=d626ff8039746725226657aab720531c connie=SM-A310F_OPEN_EUR_b2ae6aff5883ee4d6589d89e0ab1a8b7 androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23058:Starting kernel at 0x40205000...
+23063:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /WDT2_RST (0x800000)
+23076:s5p_check_dump_gpr: RST_STAT(0x800000)
+23101:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+23129:pit_check_signature (PIT) valid.
+23236:s5p_check_reboot_mode: INFORM3 = 0 ... skip
+23257:s5p_check_upload: MAGIC(0x0), RST_STAT(0x800000)
+23271:check_pm_status: normal reset, do not enter LPM mode.
+23320:pit_check_signature (BOOT) invalid.
+23322:Set invalid sign flag
+23345:         hw_rev: 0x00000002
+23351:         hw_rev: 0x00000002
+23352:     hw_rev_end: 0x00000007
+23356:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23394:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=3 sec_reset.reset_reason=3 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=54b5629c0b8f781cd1490be3537f6518 connie=SM-A310F_OPEN_EUR_bc8670f7329a1e68878c20eb540d6c89 androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23400:Starting kernel at 0x40205000...
+23405:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /WDT2_RST (0x800000)
+23418:s5p_check_dump_gpr: RST_STAT(0x800000)
+23443:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+23471:pit_check_signature (PIT) valid.
+23578:s5p_check_reboot_mode: INFORM3 = 0 ... skip
+23599:s5p_check_upload: MAGIC(0x0), RST_STAT(0x800000)
+23613:check_pm_status: normal reset, do not enter LPM mode.
+23662:pit_check_signature (BOOT) invalid.
+23664:Set invalid sign flag
+23687:         hw_rev: 0x00000002
+23693:         hw_rev: 0x00000002
+23694:     hw_rev_end: 0x00000007
+23698:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23736:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=3 sec_reset.reset_reason=3 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=3594c9e04349171b68273ce0a44ee5ec connie=SM-A310F_OPEN_EUR_232761295a9e0157dab13b8536a39aa0 androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23742:Starting kernel at 0x40205000...
+23747:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /WDT2_RST (0x800000)
+23760:s5p_check_dump_gpr: RST_STAT(0x800000)
+23785:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+23813:pit_check_signature (PIT) valid.
+23920:s5p_check_reboot_mode: INFORM3 = 0 ... skip
+23941:s5p_check_upload: MAGIC(0x0), RST_STAT(0x800000)
+23955:check_pm_status: normal reset, do not enter LPM mode.
+24004:pit_check_signature (BOOT) invalid.
+24006:Set invalid sign flag
+24029:         hw_rev: 0x00000002
+24035:         hw_rev: 0x00000002
+24036:     hw_rev_end: 0x00000007
+24040:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+24078:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=3 sec_reset.reset_reason=3 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=a891ccd125d99c722d45addd3d27f868 connie=SM-A310F_OPEN_EUR_d658a87cd2c5e14740fa98768cd81cb9 androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+24084:Starting kernel at 0x40205000...
+24089:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /WDT2_RST (0x800000)
+24102:s5p_check_dump_gpr: RST_STAT(0x800000)
+24127:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+24155:pit_check_signature (PIT) valid.
+24262:s5p_check_keypad: recovery mode
+24264:set_oneshot_recovery: recovery mode set! sys_bootm=0x80000
+24265:s5p_check_reboot_mode: INFORM3 = 0 ... skip
+24286:s5p_check_upload: MAGIC(0x0), RST_STAT(0x800000)
+24293:mach_board_main: recovery set!(0x80000)
+24301:check_pm_status: normal reset, do not enter LPM mode.
+24352:pit_check_signature (RECOVERY) invalid.
+24354:Set invalid sign flag
+24377:         hw_rev: 0x00000002
+24383:         hw_rev: 0x00000002
+24384:     hw_rev_end: 0x00000007
+24388:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+24428:ATAG_CMDLINE: e4 54410009 'console=ram loglevel=4 bootmode=2 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 sysscope=XXXXXXXXXX lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=3 sec_reset.reset_reason=3 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+24434:Starting kernel at 0x40205000...

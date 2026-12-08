@@ -5,7 +5,7 @@ States: `not started` / `code written` / `works in QEMU` / `works on hardware`.
 A passing self-test on synthetic data is **not** hardware evidence.
 
 Current milestone: **M0 (Setup) complete** (2026-12-08). The project is now a fork of ios-a5xelte
-(branch `a3xelte`, see `docs/a3xelte-port-plan.md`). Next: **A1** run on hardware (`docs/a3xelte-a1.md`).
+(branch `a3xelte`, see `docs/a3xelte-port-plan.md`). A1 done on hardware. Next: make a watchdog reset go to TWRP (break the loop), then **A2**.
 Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our SM-A310F counts here.
 
 | Area | State | Evidence |
@@ -23,7 +23,9 @@ Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our 
 | Stock BOOT format documented (`docs/a3xelte-bootimg.md`) | works on hardware (format read from the phone's BOOT) | `hwlogs/m0-bootimg-report.md`, `hwlogs/m0-boot-stock.sha256` |
 | UART jig wiring / voltage | not planned | owner has no jig (2026-12-08). Feedback goes through the screen, `/proc/last_kmsg` and `/proc/reset_reason` read in TWRP |
 | Fork of orhunnx/ios-a5xelte (`a3xelte` branch, base `003f32f`) | code written | `git log`; port plan `docs/a3xelte-port-plan.md` |
-| A1 probe on SM-A310F (EL, 4 KiB MMU, watchdog `0x101C0000`, marker, reboot to TWRP) | code written | `shim/a3xelte/`, `tools/a3xelte-pack-probe.py`, `tools/a3xelte-read-probe-log.py`; builds; packed BOOT checked with the unpacker (header id OK, stock ramdisk/DT byte-identical). Not run on hardware. |
+| A1 probe on SM-A310F: EL1, 4 KiB MMU, marker, reboot to TWRP | **works on hardware** | `hwlogs/a1-probe-20261208-180437/probe_record.txt` (EL1, MMU result 4, both record copies checksum OK) and its `last_kmsg.txt:22937-23096` (S-Boot: our image started, then SW_RST with INFORM3 recovery, TWRP) |
+| Watchdog `0x101C0000` resets a hang | **works on hardware** | `hwlogs/a1-hold-20261208-180836/`: S-Boot `WDT2_RST (0x800000)` four times (`last_kmsg.txt:22721` on); timeout ≈32.3 s from counter cross-check |
+| Hang → TWRP automatically (redirect on watchdog reset) | not started | Needed because a watchdog reset clears INFORM3 and the hang loops through BOOT (`hwlogs/a1-hold-20261208-180836/last_kmsg.txt:22894`) |
 | A2 loader + XNU entry marker, a3xelte RAM window + ADT, 720×1280 console | not started | – |
 | A3 4 cores, GICv2, timer, RAM-disk root, eMMC read | not started | – |
 | A4 iOS 16.7.x (iPhone 8) root on USERDATA p23, log ring on SYSTEM p20, launchd → SpringBoard | not started | – |

@@ -1,0 +1,25 @@
+record at file offset 0x3fad8: checksum OK
+record at file offset 0x402d8: checksum OK
+copies agree
+
+CurrentEL           EL1
+SCTLR at entry      0x30c5183e  (MMU off)
+x0 (FDT) / x1-x3    0x48000000 / 0x0 0x0 0x40205000
+Image address       0x40205000
+MIDR / MPIDR        0x410fd033 / 0x80000000
+ID_AA64MMFR0/PFR0   0x1122 / 0x2222
+CNTFRQ_EL0          0
+CNTPCT delta        2600000 in 4030000 loop reads
+watchdog tick rate  2030 Hz if the counter is 26 MHz (DTS) -> timeout ~32.3 s
+FDT magic word      0xedfe0dd0
+result              0x4  4 KiB MMU enabled
+TCR / SCTLR after   0x80a03520 / 0x30c5183f
+RST_STAT at entry   0x20000000  SW_RST
+INFORM3 at entry    0x0
+PMU 0x408 / 0x40c   0xffffffff / 0xffffffff  (before arming)
+WDT at entry        WTCON 0x8021 WTDAT 0x8000 WTCNT 0x8a7  (S-Boot left it running)
+WDT after arming    WTCON 0xff39 WTCNT 0xffff -> 0xff34
+PERIS gate          0xdff  (pclk_wdt bit1 on)
+VBAR_EL1            0x43e00800
+ESS write pointer   0x469bc8f3
+variant / stage     probe / 7 (done, SWRESET requested)

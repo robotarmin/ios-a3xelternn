@@ -51,7 +51,7 @@ Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
 | Keys | Home `gpa2-5`, power/volume | Home `gpa2-5`, power `gpa2-7`, vol `gpa2-0/1` (to compare) | `0118` | DTS `:166-194` |
 | DTBH board revision | `SBOOT_HW_REV = 4` | **2** (entry hw_rev 2–7) | `tools/a5xelte-pack-probe.py:20` | `sboot_log_excerpt.txt:256` |
 | Stock DTB | A5's | ours, from `stock/boot-stock.img` (never committed) | packers' reference BOOT argument | `hwlogs/m0-bootimg-report.md` |
-| Entry / load | EL1, Image `0x40205000`, FDT `0x48000000`, ramdisk `0x42000000` | same addresses observed; EL still to confirm | – | `sboot_log_excerpt.txt:221,256,298-300` |
+| Entry / load | EL1, Image `0x40205000`, FDT `0x48000000`, ramdisk `0x42000000` | same addresses observed; **EL1 confirmed** (`hwlogs/a1-probe-20261208-180437/probe_record.txt`) | – | `sboot_log_excerpt.txt:221,256,298-300` |
 | Log page | `0x469FF000` (last page of ESS `log_kernel`) | same region exists (`log_kernel` `0x46800000`+2 MiB) | `shim/a5xelte/*.S`, `xnu_boot.c:10` | `hwlogs/.../dmesg.txt:90` |
 | eMMC | DW-MMC `0x13540000`, GPT SYSTEM p20 / USERDATA p23 | same controller; p20 = 3000 MiB, p23 = 11376 MiB | patches `0104`, `0108`, `0110` | `hwlogs/.../proc_partitions.txt` |
 | Userland | iPhone 8 Plus 16.7.16 (`d211ap`) | iPhone 8 16.7.x (to be chosen: `d20ap`/`d201ap`) | `tools/mkadt_a5xelte.py`, userland tweaks | owner decision |

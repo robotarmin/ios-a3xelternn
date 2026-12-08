@@ -21,6 +21,7 @@ Shorthands used below:
 - `QDTSI` = `kernel:arch/arm64/boot/dts/exynos7580-q.dtsi`
 - `DEFCONFIG` = `kernel:arch/arm64/configs/lineageos_a3xelte_defconfig`
 - `hw:` = `hwlogs/m0-hwinfo-20261208-172904/`. **Observed on the real phone** (TWRP 3.2.3-0, bootloader A310FXXS5CTJ2), not just read from source.
+- `a1:` = `hwlogs/a1-probe-20261208-180437/probe_record.txt`; `a1h:` = `hwlogs/a1-hold-20261208-180836/`. Our A1 probe's own record on the phone.
 
 ## 0. Which device tree applies
 
@@ -44,7 +45,7 @@ Shorthands used below:
 | "Exynos 7578" name | Not in the source. The source only says Exynos7580 plus a quad DTSI. Treat 7578 as a marketing name. | – |
 | CPU clock left by S-Boot | `PLL_CPU = 806MHz` (S-Boot). Under TWRP's kernel cpufreq reported max 1.7 GHz, current 1.2 GHz. Rule 4: the shim keeps what S-Boot left. | `hw:sboot_log_excerpt.txt:139`; `hw:cpufreq.txt` |
 | A53 revision (rNpM) | **r0p3** (implementer 0x41, part 0xd03, variant 0, revision 3); crypto extensions present (aes, pmull, sha1, sha2, crc32) | `hw:proc_cpuinfo.txt` |
-| Exception level at kernel entry | **UNKNOWN.** Linux 3.10 handles both EL2 and EL1 (`kernel:arch/arm64/kernel/head.S:133,165-169`) and does not log which one it got. The DT exposes GIC virtualization regions (`QDTSI:264-267`) but that doesn't prove S-Boot enters at EL2. **M1 shim reads `CurrentEL` and prints it.** | – |
+| Exception level at kernel entry | **EL1**, MMU off (SCTLR_EL1 `0x30c5183e`), x0 = FDT `0x48000000`, x3 = `0x40205000`, VBAR_EL1 left at `0x43e00800` (S-Boot). Same as the A5. | a1: `CurrentEL`, `SCTLR`, `x0`, `VBAR` (A1 probe on hardware, 2026-12-08) |
 | EL3 firmware | Present. 9 MiB reserved for "EL3 monitor, secure interpreter" | `kernel:arch/arm64/boot/dts/exynos7580-reserve-1500MB.dtsi:12` |
 
 ## 2. Memory
@@ -81,7 +82,7 @@ Shorthands used below:
 | Linux uses | `use-physical-timer` | `QDTSI:287` |
 | Kernel config | `CONFIG_ARM_ARCH_TIMER=y` | `DEFCONFIG:3253` |
 | Also present: Samsung MCT | `0x100B_0000`, SPIs 102–113 (Linux uses it as clockevent only) | `QDTSI:365-392` |
-| Does firmware set `CNTFRQ_EL0`? | **UNKNOWN.** M1 shim prints it. | – |
+| Does firmware set `CNTFRQ_EL0`? | **No: reads 0** (as on the A5). The counter itself runs: CNTPCT advanced 2,600,000 ticks during the probe's sample loop. Its rate is taken from the DTS (26 MHz); the watchdog cross-check below is consistent with it. | a1: `CNTFRQ_EL0`, `CNTPCT delta` |
 
 ## 5. UART (debug console)
 
@@ -112,8 +113,8 @@ Shorthands used below:
 | Registers | WTCON 0x00, WTDAT 0x04, WTCNT 0x08, WTCLRINT 0x0C; WTCON: RSTEN bit0, INTEN bit2, ENABLE bit5, DIV bits[4:3] (3=÷128), PRESCALE bits[15:8] | `kernel:drivers/watchdog/s3c2410_wdt.h:19-22,28-38` |
 | PMU gating of the reset | To actually reset, clear the bit in `PMU+0x408` (AUTOMATIC_DISABLE_WDT) **and** in `PMU+0x40C` (MASK_WDT_RESET_REQUEST) | `kernel:arch/arm64/mach-exynos/pmu.c:198-209`; `regs-pmu-exynos7580.h:97-98` |
 | Watchdog clock | `pclk_wdt` (clock id 1030), gate `CMU_PERI 0x139F0000 + 0x900` (EN_PCLK_PERIS) bit 1, parent `dout_aclk_peri_66`, flag `CLK_IGNORE_UNUSED` | `kernel:drivers/clk/samsung/clk-exynos7580.c:1252-1253`; `kernel:arch/arm64/mach-exynos/include/mach/regs-clock-exynos7580.h:32,394`; `kernel:drivers/clk/samsung/clk-exynos7580.c:67`; `QDTSI:733` |
-| Watchdog input frequency | **UNKNOWN.** Needed to compute a timeout. A1 arms prescaler 256 / divider 128 / count 0xFFFF and samples WTCNT against the arch counter (26 MHz per DTS); the `hold` test is also timed with a stopwatch. Estimate at 66 MHz: ~32.5 s. | – |
-| Does S-Boot leave the watchdog running? | **Apparently not.** When Linux probed it, the driver reported "watchdog inactive, reset disabled" (TWRP kernel). Our shim must arm it itself. | `hw:dmesg.txt:975` |
+| Watchdog input frequency | **≈66.5 MHz measured** relative to the arch counter (assumed 26 MHz): at ÷256 ÷128 the counter ran 2030 Hz, so count `0xFFFF` = **≈32.3 s**. Matches the `dout_aclk_peri_66` parent name. Same value on two runs. | a1 and `a1h:probe_record.txt` (`watchdog tick rate`) |
+| Does S-Boot leave the watchdog running? | **Running but harmless:** at entry WTCON `0x8021` (enabled, reset bit set, prescaler 0x80, ÷16), WTDAT `0x8000`, while PMU `0x408` and `0x40C` are `0xffffffff`, so its reset request is masked. (Linux later reported "inactive", `hw:dmesg.txt:975`.) Our shim re-programs it and unmasks bit 23; that reset **works**. | a1: `WDT at entry`, `PMU 0x408 / 0x40c`; a1h |
 
 ## 7. Power management unit (PMU) and reset
 
@@ -122,8 +123,8 @@ Shorthands used below:
 | PMU base (used by the Linux kernel) | **`0x1046_0000`** | `kernel:arch/arm64/mach-exynos/include/mach/map.h:103`, mapped at `kernel:arch/arm64/mach-exynos/common.c:453-454` |
 | Conflict | a firmware-only CAL header says `0x105C_0000` (that address is `EXYNOS_PA_CHIPID5` in `map.h:77`). We trust the kernel's iodesc. | `kernel:arch/arm64/mach-exynos/include/mach/pmu_cal_sys_exynos7580.h:20-22` |
 | Software reset | write 1 to `PMU+0x400` (SWRESET) | `regs-pmu-exynos7580.h:95`; `kernel:arch/arm64/mach-exynos/common.c:819-820` |
-| Reset status | `PMU+0x404` (RST_STAT). S-Boot logs it on every boot: seen `0x10000` = PINRST (keys held ~7 s) and `0x20000000` = SW_RST. The watchdog value is **UNKNOWN**; the A1 `hold` test will show it. The kernel source defines no RST_STAT bit names. | `regs-pmu-exynos7580.h:96`; `hw:last_kmsg.txt` (`s5p_check_upload` lines); `hw:sboot_log_excerpt.txt:159` |
-| Reboot to recovery (Samsung path) | `PMU+0x808` (INFORM2) = `0x12345678` ("don't enter LPM"), `PMU+0x80C` (INFORM3) = `0x12345670` + mode 4 = `0x12345674`, then SWRESET. The generic Exynos `INFORM_RECOVERY 0xf` path in `common.c` is not what S-Boot reads on this phone (the A5 port uses the Samsung value and reached TWRP). Whether INFORM3 survives a **watchdog** reset is **UNKNOWN**; A1 `hold` answers it. | `kernel:arch/arm64/mach-exynos/include/mach/regs-pmu-exynos7580.h:136-137`; `kernel:drivers/staging/samsung/sec_reboot.c:118,123,141,162-164` |
+| Reset status | `PMU+0x404` (RST_STAT). S-Boot logs it on every boot: seen `0x10000` = PINRST (keys held ~7 s) and `0x20000000` = SW_RST. Watchdog reset of `0x101C0000`: **`0x800000`**, which S-Boot prints as `WDT2_RST (0x800000)` (`a1h:last_kmsg.txt:22721`, probe record `RST_STAT at entry`). The kernel source defines no RST_STAT bit names. | `regs-pmu-exynos7580.h:96`; `hw:last_kmsg.txt` (`s5p_check_upload` lines); `hw:sboot_log_excerpt.txt:159` |
+| Reboot to recovery (Samsung path) | `PMU+0x808` (INFORM2) = `0x12345678` ("don't enter LPM"), `PMU+0x80C` (INFORM3) = `0x12345670` + mode 4 = `0x12345674`, then SWRESET. The generic Exynos `INFORM_RECOVERY 0xf` path in `common.c` is not what S-Boot reads on this phone (the A5 port uses the Samsung value and reached TWRP). After SWRESET it works (`a1:` run; S-Boot: "INFORM3 = 12345674 ... setting REBOOT_MODE to 4", `hwlogs/a1-probe-20261208-180437/last_kmsg.txt:23096`). **A watchdog reset clears INFORM3** ("INFORM3 = 0 ... skip", `a1h:last_kmsg.txt:22894`), so after a watchdog reset S-Boot boots BOOT again: a hang loops until the user holds the TWRP keys. | `kernel:arch/arm64/mach-exynos/include/mach/regs-pmu-exynos7580.h:136-137`; `kernel:drivers/staging/samsung/sec_reboot.c:118,123,141,162-164` |
 
 We **don't touch** PMIC regulators or CPU clocks (rule 4).
 
@@ -198,3 +199,18 @@ modem, Wi-Fi, NFC, camera. We read these nodes only to keep away from them.
 | Reset reason on cmdline | `sec_debug.reset_reason=7` (RPON). The code names are 1 SPON, 2 WPON (watchdog), 3 DPON, 4 KPON, 5 MPON, 6 PPON, 7 RPON, 8 BPON, 9 NPON, 10 TPON (`/proc/reset_reason` doesn't exist in TWRP, but the cmdline value does) | `hw:proc_cmdline.txt`; `kernel:drivers/staging/samsung/sec_debug_reset_reason.c:22-31,45-63` |
 | RAM content across a warm reset | Survives, with **some bit errors** (e.g. `swcpper` for `swapper` in old `last_kmsg` entries). Anything our shim leaves in RAM for TWRP to read **needs a checksum and redundancy**. | `hw:last_kmsg.txt` |
 | `/dev/mem` in TWRP | absent (busybox `devmem` exists but has nothing to open) | `hw:devmem.txt` |
+
+## 14. A1 probe results (hardware, 2026-12-08)
+
+Evidence: `hwlogs/a1-probe-20261208-180437/` (probe, self-reboot to TWRP) and
+`hwlogs/a1-hold-20261208-180836/` (hold, watchdog resets). Decoded records are in `probe_record.txt`.
+
+| fact | value | source |
+|---|---|---|
+| CPU | MIDR `0x410fd033` (Cortex-A53 r0p3), boot CPU MPIDR `0x80000000` | a1 |
+| Memory model | ID_AA64MMFR0 `0x1122` (4 KiB granule yes, 16 KiB no), PFR0 `0x2222` | a1 |
+| 4 KiB MMU | enabled from our tables: TCR `0x80a03520`, SCTLR `0x30c5183f` (identical to the A5 result) | a1 `result 0x4` |
+| pclk_wdt gate | already on (`0x139F0900` = `0xdff`), the probe did not write it | a1 `PERIS gate` |
+| Log page `0x469FF000` | survives SWRESET and watchdog reset (both copies, checksums OK). **Risk:** it lies in the ESS `log_kernel` ring, and the ring write pointer moved from `0x469bc8f3` to `0x46811bbe` between the runs, so it passes over this page. A later record can be overwritten by S-Boot/kernel log text | a1, a1h `ESS write pointer` |
+| Time from `adb reboot` in TWRP to TWRP again (probe) | 27 s | session timing |
+

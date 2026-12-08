@@ -1,0 +1,80 @@
+22115:<7>[   16.730766] I[0:       recovery: 2102] usb: config_buf f->acm0
+22116:<7>[   16.730775] I[0:       recovery: 2102] usb: config_buf f->Function FS Gadget
+22117:<7>[   16.730783] I[0:       recovery: 2102] usb: set_interface_count next_interface_id=4
+22118:<6>[   16.733689] I[0:       recovery: 2102] android_usb gadget: high-speed config #1: android
+22119:<7>[   16.733699] I[0:       recovery: 2102] usb: set_config e mtp[0]
+22120:<7>[   16.733723] I[0:       recovery: 2102] usb: set_config e acm0[1]
+22121:<7>[   16.733737] I[0:       recovery: 2102] usb: set_config e acm0[2]
+22122:<7>[   16.733760] I[0:       recovery: 2102] usb: set_config e Function FS Gadget[3]
+22123:<7>[   16.733780] I[0:       recovery: 2102] usb: SET_CON
+22124:<7>[   16.733788] I[0:       recovery: 2102] usb: set_config_number multi config_num=0(zero base)
+22127:<6>[   17.155512]  [2:       recovery: 2142] mtp_open
+22152:<6>[   24.088869]  [0:       recovery: 2102] [VIB] sec_vib_enable 80ms
+22154:<14>[   24.135650]  [3:           init:    1] init: processing action (sys.usb.config=none) from (/init.recovery.usb.rc:8)
+22155:<14>[   24.135692]  [3:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2141) process group...
+22161:<6>[   24.136024]  [0:       recovery: 2142] mtp_release
+22163:<6>[   24.136046]  [0:       recovery: 2142] mtp_open
+22167:<14>[   24.136390]  [3:           init:    1] init: Service 'adbd' (pid 2141) killed by signal 9
+22168:<14>[   24.136414]  [3:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2141) process group...
+22170:<6>[   24.139917]  [1:       recovery: 2149] mtp_release
+22171:<14>[   24.140531]  [3:           init:    1] init: processing action (sys.usb.config=adb) from (/init.recovery.usb.rc:36)
+22214:<7>[   24.264797] I[0:       recovery: 2102] usb: Reset interrupt
+22215:<7>[   24.264820] I[0:       recovery: 2102] 	 OTG core got reset (1)!!
+22216:<7>[   24.327119] I[0:       recovery: 2102] usb: GET_DES
+22219:<7>[   24.331000] I[0:       recovery: 2102] usb: Reset interrupt
+22220:<7>[   24.411993] I[0:       recovery: 2102] usb: GET_DES
+22221:<7>[   24.412229] I[0:       recovery: 2102] usb: set_config_number single config num=0
+22222:<7>[   24.412241] I[0:       recovery: 2102] usb: config_buf f->Function FS Gadget
+22223:<7>[   24.412251] I[0:       recovery: 2102] usb: set_interface_count next_interface_id=1
+22224:<7>[   24.412359] I[0:       recovery: 2102] usb: set_config_number single config num=0
+22225:<7>[   24.412369] I[0:       recovery: 2102] usb: config_buf f->Function FS Gadget
+22226:<7>[   24.412378] I[0:       recovery: 2102] usb: set_interface_count next_interface_id=1
+22227:<6>[   24.414782] I[0:       recovery: 2102] android_usb gadget: high-speed config #1: android
+22228:<7>[   24.414792] I[0:       recovery: 2102] usb: set_config e Function FS Gadget[0]
+22229:<7>[   24.414812] I[0:       recovery: 2102] usb: SET_CON
+22230:<7>[   24.414820] I[0:       recovery: 2102] usb: set_config_number single config num=0
+22526:<14>[   46.178044]  [3:           init:    1] init: Sending signal 9 to service 'ueventd' (pid 1448) process group...
+22528:<14>[   46.178509]  [3:           init:    1] init: Sending signal 9 to service 'recovery' (pid 2102) process group...
+22531:<14>[   46.178981]  [3:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2151) process group...
+22586:<6>[   46.542573]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_input_close: users=0
+22587:<6>[   46.542616]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_input_close: sar_enable(0)
+22588:<6>[   46.542658]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: [TK] abov_sar_olny_mode : sar only mode, cmd=20
+22589:<3>[   46.543444]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(2)
+22590:<3>[   46.556647]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(1)
+22591:<3>[   46.569971]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(0)
+22592:<3>[   46.582603]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_sar_olny_mode fail(-6), retry 3
+22593:<3>[   46.606649]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(2)
+22594:<3>[   46.620002]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(1)
+22595:<3>[   46.633320]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(0)
+22596:<3>[   46.645907]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_sar_olny_mode fail(-6), retry 2
+22597:<3>[   46.669986]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(2)
+22599:<3>[   46.683858]  [0:       recovery: 2102] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(1)
+22616:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /SW_RST (0x20000000)
+22633:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+22662:pit_check_signature (PIT) valid.
+22770:s5p_check_reboot_mode: INFORM3 = 12345670 ... setting REBOOT_MODE to 0
+22792:s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+22805:check_pm_status: normal reset, do not enter LPM mode.
+22854:pit_check_signature (BOOT) invalid.
+22856:Set invalid sign flag
+22882:         hw_rev: 0x00000002
+22888:         hw_rev: 0x00000002
+22889:     hw_rev_end: 0x00000007
+22893:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+22931:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=f847b9541897f966ce8d1019fab29f57 connie=SM-A310F_OPEN_EUR_e1160e5bf1ee606d2fd327c80721867e androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+22937:Starting kernel at 0x40205000...
+22942:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /SW_RST (0x20000000)
+22959:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+22988:pit_check_signature (PIT) valid.
+23096:s5p_check_reboot_mode: INFORM3 = 12345674 ... setting REBOOT_MODE to 4
+23118:s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+23124:mach_board_main: recovery set!(0x80000)
+23132:check_pm_status: normal reset, do not enter LPM mode.
+23183:pit_check_signature (RECOVERY) invalid.
+23185:Set invalid sign flag
+23208:         hw_rev: 0x00000002
+23214:         hw_rev: 0x00000002
+23215:     hw_rev_end: 0x00000007
+23219:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23259:ATAG_CMDLINE: e4 54410009 'console=ram loglevel=4 bootmode=2 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 sysscope=XXXXXXXXXX lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23265:Starting kernel at 0x40205000...
