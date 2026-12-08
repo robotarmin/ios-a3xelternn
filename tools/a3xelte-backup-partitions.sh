@@ -6,7 +6,7 @@
 # no write to any device node. Output: backups/<timestamp>/ on this PC.
 #
 #   tools/a3xelte-backup-partitions.sh            # every partition, incl. USERDATA (~12 GB)
-#   tools/a3xelte-backup-partitions.sh --no-userdata
+#   tools/a3xelte-backup-partitions.sh --no-userdata   # also skips SYSTEM (both empty here)
 #
 # See docs/a3xelte-recovery.md section 2 for the full procedure.
 set -euo pipefail
@@ -69,13 +69,16 @@ dump() {  # <device-node> <outfile>
     echo "MISMATCH $(basename "$f") device=$dh host=$hh" | tee -a "$out/ERRORS.txt"
     return 1
   fi
-  echo "$hh  $(basename "$f")" >> "$out/${HASH^^}SUMS"
+  echo "$hh  $(basename "$f")" >> "$out/$(echo $HASH | tr a-z A-Z)S"
 }
 
 fail=0
 for n in $names; do
   if [ "$n" = "USERDATA" ] && [ $SKIP_USERDATA = 1 ]; then
     echo "  skipping USERDATA (--no-userdata)"; continue
+  fi
+  if [ "$n" = "SYSTEM" ] && [ $SKIP_USERDATA = 1 ]; then
+    echo "  skipping SYSTEM (--no-userdata: no OS installed)"; continue
   fi
   dump "$BYNAME/$n" "$out/$n.img" || fail=1
 done
@@ -90,7 +93,7 @@ done
 # Partition table area: first 8 MiB of the user area (GPT/PIT live here).
 echo "  reading first 8 MiB of mmcblk0 -> disk_head_8M.img"
 adb exec-out "dd if=/dev/block/mmcblk0 bs=1048576 count=8 2>/dev/null" > "$out/disk_head_8M.img"
-$HOSTHASH "$out/disk_head_8M.img" >> "$out/${HASH^^}SUMS.host-only"
+$HOSTHASH "$out/disk_head_8M.img" >> "$out/$(echo $HASH | tr a-z A-Z)S.host-only"
 
 # Backup GPT: last 1 MiB of the user area (a repartition rewrites it too).
 sectors=$(ash "cat /sys/block/mmcblk0/size")
@@ -98,7 +101,7 @@ skip=$(( sectors / 2048 - 1 ))
 echo "  reading last 1 MiB of mmcblk0 (from MiB $skip) -> disk_tail_1M.img"
 adb exec-out "dd if=/dev/block/mmcblk0 bs=1048576 skip=$skip count=1 2>/dev/null" > "$out/disk_tail_1M.img"
 echo "$sectors" > "$out/mmcblk0_sectors.txt"
-$HOSTHASH "$out/disk_tail_1M.img" >> "$out/${HASH^^}SUMS.host-only"
+$HOSTHASH "$out/disk_tail_1M.img" >> "$out/$(echo $HASH | tr a-z A-Z)S.host-only"
 ash "for d in /sys/block/mmcblk0/mmcblk0p*; do echo \${d##*p} \$(grep PARTNAME \$d/uevent) \$(cat \$d/start) \$(cat \$d/size); done" > "$out/partition_geometry.txt"
 
 if [ $fail = 0 ]; then
