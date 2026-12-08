@@ -1,0 +1,136 @@
+a3xelte: service the loader's watchdog from a kernel thread (a3wdt, a3wdt_max)
+
+The a3xelte loader arms the Exynos7580 watchdog (0x101c0000) at its longest
+timeout, about 32 s (hwlogs/a1-hold-redirect-*), so every kernel test ended in
+a watchdog reset and TWRP. iOS userland needs minutes. A kernel thread started
+from IOFindBSDRoot reloads WTCNT every 5 s; a hung or panicked kernel stops
+reloading and is still reset. a3wdt_max=<s> ends an unattended run after that
+time; a3wdt=0 disables the thread.
+diff --git a/bsd/conf/files b/bsd/conf/files
+index eda6913..eb65a0e 100644
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -106,6 +106,7 @@ bsd/dev/random/randomdev.c		standard
+ bsd/dev/memdev.c			standard
+ bsd/dev/sweet_ufs.c			standard
+ bsd/dev/a5xelte_emmc.c			standard
++bsd/dev/a3xelte_wdt.c			standard
+ bsd/dev/sweet_sample.c			standard
+ bsd/dev/sweet_keys.c			standard
+ bsd/dev/sweet_touch.c			standard
+diff --git a/bsd/dev/a3xelte_wdt.c b/bsd/dev/a3xelte_wdt.c
+new file mode 100644
+index 0000000..72460d4
+--- /dev/null
++++ b/bsd/dev/a3xelte_wdt.c
+@@ -0,0 +1,94 @@
++/*
++ * a3xelte (SM-A310F): keep the Exynos7580 watchdog serviced while XNU runs.
++ *
++ * The a3xelte loader arms the quad-cluster watchdog at 0x101c0000 with its
++ * longest timeout (about 32 s; prescaler 255, divider 128, WTDAT 0xffff) and
++ * unmasks its reset in the PMU. A watchdog reset sends the phone back to TWRP.
++ * This kernel thread reloads WTCNT every 5 s, so a running kernel is not reset,
++ * while a hung or panicked kernel (thread no longer scheduled) still is.
++ *
++ * Boot-arg a3wdt_max=<seconds>: stop reloading after that time, so an
++ * unattended test run ends in TWRP. a3wdt=0 disables this thread (the
++ * loader's watchdog then resets the phone after about 32 s).
++ */
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <kern/thread.h>
++#include <kern/clock.h>
++#include <pexpert/pexpert.h>
++
++extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
++extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
++extern void thread_deallocate(thread_t);
++extern int hz;
++
++#define A3_WDT_PA       0x101c0000ul
++#define A3_WDT_WTCNT    0x08u
++#define A3_WDT_PERIOD_S 5u
++
++static volatile uint32_t *a3_wdt;
++static uint32_t a3_wdt_max_s;
++static int a3_wdt_chan;
++
++static void
++a3_wdt_reload(void)
++{
++	a3_wdt[A3_WDT_WTCNT / 4] = 0xffffu;
++	__asm__ volatile ("dsb sy" ::: "memory");
++}
++
++static void
++a3_wdt_thread(__unused void *arg, __unused wait_result_t wr)
++{
++	uint64_t elapsed = 0;
++	for (;;) {
++		a3_wdt_reload();
++		(void)tsleep(&a3_wdt_chan, PZERO, "a3wdt", hz * A3_WDT_PERIOD_S);
++		elapsed += A3_WDT_PERIOD_S;
++		if (a3_wdt_max_s && elapsed >= a3_wdt_max_s) {
++			printf("A3XELTE WDT: a3wdt_max=%u s reached, letting the watchdog reset the phone\n",
++			    a3_wdt_max_s);
++			return;
++		}
++	}
++}
++
++void a3xelte_wdt_start(void);
++
++void
++a3xelte_wdt_start(void)
++{
++	static int started;
++	uint32_t enable = 1;
++	thread_t thread;
++
++	if (started) {
++		return;
++	}
++	started = 1;
++	(void)PE_parse_boot_argn("a3wdt", &enable, sizeof(enable));
++	(void)PE_parse_boot_argn("a3wdt_max", &a3_wdt_max_s, sizeof(a3_wdt_max_s));
++	if (!enable) {
++		printf("A3XELTE WDT: disabled by a3wdt=0\n");
++		return;
++	}
++	a3_wdt = (volatile uint32_t *)ml_io_map(A3_WDT_PA, 0x1000);
++	if (a3_wdt == NULL) {
++		printf("A3XELTE WDT: map failed\n");
++		return;
++	}
++	a3_wdt_reload();
++	if (kernel_thread_start(a3_wdt_thread, NULL, &thread) != KERN_SUCCESS) {
++		printf("A3XELTE WDT: thread start failed\n");
++		return;
++	}
++	thread_deallocate(thread);
++	if (a3_wdt_max_s) {
++		printf("A3XELTE WDT: reloading every %u s, stopping after %u s\n",
++		    A3_WDT_PERIOD_S, a3_wdt_max_s);
++	} else {
++		printf("A3XELTE WDT: reloading every %u s, no time limit\n", A3_WDT_PERIOD_S);
++	}
++}
++#endif /* ARM64_BOARD_CONFIG_A5XELTE */
+diff --git a/iokit/bsddev/IOKitBSDInit.cpp b/iokit/bsddev/IOKitBSDInit.cpp
+index 297c1ad..d2e39fd 100644
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -770,6 +770,11 @@ IOFindBSDRoot( char * rootName, unsigned int rootNameSize,
+ 	}
+ 
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	{
++	/* a3xelte: take over the loader's watchdog before any long userland work. */
++	extern void a3xelte_wdt_start(void);
++	a3xelte_wdt_start();
++	}
+ 	{
+ 	uint32_t emmcprobe = 0;
+ 	PE_parse_boot_argn("emmcprobe", &emmcprobe, sizeof(emmcprobe));

@@ -1,0 +1,55 @@
+a3xelte: framebuffer service geometry from the ADT (720x1280 on the SM-A310F)
+
+A5 patch 0109 hard-codes the AppleCLCD scanout buffer as 1080x1920 with
+4320-byte rows at 0x67000000. The SM-A310F panel buffer at that address is
+720x1280 with 2880-byte rows (3.7 MB); a 1080x1920 present would write 8.3 MB.
+Read reg/width/height/stride from the ADT node a5xelte-fbcon
+(tools/mkadt_a3xelte.py), as pe_serial.c's fbcon already does; the A5 values
+remain the fallback. Scaling iOS's 1080x1920 layout to the panel is separate.
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index a2daa87..094bfbc 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -48,6 +48,7 @@ extern "C" int sweet_console_muted;     /* osfmk/console/serial_console.c */
+ #include <IOKit/IOTimerEventSource.h>
+ #include <IOKit/system.h>
+ #include <pexpert/pexpert.h>
++#include <pexpert/device_tree.h>
+ #include <kern/clock.h>
+ #include <sys/proc.h>
+ 
+@@ -170,6 +171,34 @@ AppleCLCD::start(IOService *provider)
+ 	fWidth = 1080;
+ 	fHeight = 1920;
+ 	fRowBytes = 4320;
++	{
++		/* a3xelte: take the panel geometry from the ADT node the loader and
++		 * the serial fbcon use (SM-A310F: 720x1280, 2880-byte rows), so no
++		 * write leaves the scanout buffer. A5 values stay the fallback. */
++		DTEntry fb;
++		uint64_t const *reg;
++		uint32_t const *v;
++		unsigned int size;
++		if (SecureDTFindEntry("name", "a5xelte-fbcon", &fb) == kSuccess &&
++		    SecureDTGetProperty(fb, "reg", (void const **)&reg, &size) == kSuccess && size >= 16) {
++			uint32_t w = 0, h = 0, stride = 0;
++			if (SecureDTGetProperty(fb, "width", (void const **)&v, &size) == kSuccess && size >= 4) {
++				w = *v;
++			}
++			if (SecureDTGetProperty(fb, "height", (void const **)&v, &size) == kSuccess && size >= 4) {
++				h = *v;
++			}
++			if (SecureDTGetProperty(fb, "stride", (void const **)&v, &size) == kSuccess && size >= 4) {
++				stride = *v;
++			}
++			if (w && h && stride >= w * 4 && (uint64_t)stride * h <= reg[1]) {
++				fPhys = reg[0];
++				fWidth = w;
++				fHeight = h;
++				fRowBytes = stride;
++			}
++		}
++	}
+ #else
+ 	fPhys = video.v_baseAddr;
+ 	fWidth = (uint32_t)video.v_width;
