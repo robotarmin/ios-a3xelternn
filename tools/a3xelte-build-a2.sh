@@ -13,6 +13,7 @@ cmdline=${A2_CMDLINE:-debug=0xc serial=3 cpus=1 keepsyms=1}
 case " $cmdline" in
     *emmc*|*a5log*|*" rd="*) echo "refused: storage boot-arg in '$cmdline'" >&2; exit 1 ;;
 esac
+python3 "$root/tools/a3xelte-check-lse.py" "$kernel" || { echo "refused: kernel has LSE atomics (A53 traps them)" >&2; exit 1; }
 mkdir -p "$out"
 sh "$root/shim/a3xelte/build-xnu-boot.sh"
 python3 "$root/tools/mkadt_a3xelte.py" "$out/a3xelte.adt"

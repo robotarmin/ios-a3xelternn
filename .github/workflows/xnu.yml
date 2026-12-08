@@ -64,9 +64,12 @@ jobs:
           p.write_text(s)
           PY
           grep -n 'a3xelte-apply' dxb/build.sh
-          # libfirehose_kernel is built arm64e-only; the SWEET kernel is plain arm64
-          sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
-          grep -c 'VALID_ARCHS="x86_64 arm64e arm64"' dxb/build.sh
+          # libfirehose_kernel (libdispatch, linked into XNU) is built arm64e-only with
+          # Apple-CPU code generation: LSE atomics the Cortex-A53 cannot execute (A2 run
+          # hwlogs/a2-xnu-ram-*: ldadd in __firehose_buffer_tracepoint_flush). Build plain
+          # arm64 for the A53, flags as the A5 port's tools/a5xelte-build-firehose.sh.
+          sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS=arm64 VALID_ARCHS=arm64 OTHER_CFLAGS="-mkernel -nostdinc -Wno-packed -mcpu=cortex-a53 -march=armv8-a+crypto"/' dxb/build.sh
+          grep -c 'OTHER_CFLAGS="-mkernel -nostdinc -Wno-packed -mcpu=cortex-a53' dxb/build.sh
           ls dxb/patches
 
       - name: Deps
@@ -131,6 +134,8 @@ jobs:
           cp -R dxb/fakeroot/System/Library/Kernels/. out/ 2>/dev/null || true
           ls -la out
           (cd out && shasum -a 256 kernel.* > SHA256SUMS) || true
+          # Cortex-A53 is ARMv8.0: fail the job on any LSE atomic in kernel code.
+          python3 tools/a3xelte-check-lse.py out/kernel.development.a5xelte
 
       - uses: actions/upload-artifact@v4
         if: always()
