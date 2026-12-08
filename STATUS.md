@@ -5,7 +5,7 @@ States: `not started` / `code written` / `works in QEMU` / `works on hardware`.
 A passing self-test on synthetic data is **not** hardware evidence.
 
 Current milestone: **M0 (Setup) complete** (2026-12-08). The project is now a fork of ios-a5xelte
-(branch `a3xelte`, see `docs/a3xelte-port-plan.md`). A1 done on hardware. Next: make a watchdog reset go to TWRP (break the loop), then **A2**.
+(branch `a3xelte`, see `docs/a3xelte-port-plan.md`). A1 done on hardware, including hang → watchdog → TWRP. Next: **A2** (loader + XNU entry marker).
 Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our SM-A310F counts here.
 
 | Area | State | Evidence |
@@ -25,7 +25,7 @@ Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our 
 | Fork of orhunnx/ios-a5xelte (`a3xelte` branch, base `003f32f`) | code written | `git log`; port plan `docs/a3xelte-port-plan.md` |
 | A1 probe on SM-A310F: EL1, 4 KiB MMU, marker, reboot to TWRP | **works on hardware** | `hwlogs/a1-probe-20261208-180437/probe_record.txt` (EL1, MMU result 4, both record copies checksum OK) and its `last_kmsg.txt:22937-23096` (S-Boot: our image started, then SW_RST with INFORM3 recovery, TWRP) |
 | Watchdog `0x101C0000` resets a hang | **works on hardware** | `hwlogs/a1-hold-20261208-180836/`: S-Boot `WDT2_RST (0x800000)` four times (`last_kmsg.txt:22721` on); timeout ≈32.3 s from counter cross-check |
-| Hang → TWRP automatically (redirect on watchdog reset) | not started | Needed because a watchdog reset clears INFORM3 and the hang loops through BOOT (`hwlogs/a1-hold-20261208-180836/last_kmsg.txt:22894`) |
+| Hang → TWRP automatically (redirect on watchdog reset) | **works on hardware** | `hwlogs/a1-hold-redirect-20261208-181241/last_kmsg.txt:24483-24984`: hold image hangs, `WDT2_RST`, INFORM3 = 0, our image redirects, `SW_RST` + "INFORM3 = 12345674 ... REBOOT_MODE to 4", TWRP after 85 s with no keys. The hung run's record survived (`probe_record.txt`, stage 8, both copies OK). Needed because a watchdog reset clears INFORM3 (`hwlogs/a1-hold-20261208-180836/last_kmsg.txt:22894`) |
 | A2 loader + XNU entry marker, a3xelte RAM window + ADT, 720×1280 console | not started | – |
 | A3 4 cores, GICv2, timer, RAM-disk root, eMMC read | not started | – |
 | A4 iOS 16.7.x (iPhone 8) root on USERDATA p23, log ring on SYSTEM p20, launchd → SpringBoard | not started | – |

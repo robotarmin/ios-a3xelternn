@@ -53,8 +53,8 @@ tools/a3xelte-capture-a1.sh a1-probe
 
 Same with `boot-a1-hold.img`. **Start a stopwatch when the screen goes dark after the Samsung logo.**
 First run (2026-12-08, without step 0): the watchdog reset worked, but INFORM3 was cleared and the phone
-looped until Vol Up + Home + Power. With step 0 the expected path is: hang, ~32 s, watchdog reset, our
-image redirects, TWRP. Note which one and the
+looped until Vol Up + Home + Power. With step 0 (2026-12-08, `hwlogs/a1-hold-redirect-20261208-181241`): hang, watchdog reset, our image redirects,
+TWRP after 85 s from `adb reboot`, no keys pressed. Note which one and the
 time. Then `tools/a3xelte-capture-a1.sh a1-hold`.
 
 ## If something goes wrong
