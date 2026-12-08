@@ -14,9 +14,12 @@ if the panel accepts the console, text and green blocks on the screen. Only BOOT
    `XNU ENTRY: / MMU ON: / FP ENABLE: / TUNABLES: / ARM INIT:`.
 6. Jump to XNU, MMU off. XNU writes `XNUELTE1` to `0x469FF100`, then draws a green block
    next to `XNU ENTRY:` (x=240), later blocks per checkpoint (patch `xnu/a3xelte/0300`).
-7. Nothing services the watchdog: ~32 s after step 3 the phone resets, the loader sees bit 23, TWRP starts.
+7. Console copy (patch `0301`): the loader picks a 256 KiB window in the ESS log_kernel buffer about 1 MiB
+   ahead of S-Boot's write pointer (`0x46000200`) and appends `a3ram=<pa>`; XNU's framebuffer console also
+   writes every character there. `xnu_record.txt` prints that text after the record.
+8. Nothing services the watchdog: ~32 s after step 3 the phone resets, the loader sees bit 23, TWRP starts.
 
-Command line: `debug=0xc serial=3 cpus=1 keepsyms=1`. `tools/a3xelte-build-a2.sh` refuses `emmc*`, `a5log` and
+Command line: `debug=0xc serial=3 cpus=1 keepsyms=1` (+ `a3ram=` from the loader). `tools/a3xelte-build-a2.sh` refuses `emmc*`, `a5log` and
 `rd=`, so XNU never opens the eMMC in A2 (the driver only starts with `emmcprobe=1` or `rd=emmcroot0`).
 
 ## Build (PC only)
