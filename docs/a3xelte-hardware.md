@@ -111,8 +111,8 @@ Shorthands used below:
 | Interpretation | two watchdogs, one per cluster. Type 0 maps to `CPU_WDTRESET` (bit 23) and type 1 to `APL_WDTRESET` (bit 24) | `kernel:arch/arm64/mach-exynos/pmu.c:174-191`; `kernel:arch/arm64/mach-exynos/include/mach/regs-pmu-exynos7580.h:1356-1357` |
 | Registers | WTCON 0x00, WTDAT 0x04, WTCNT 0x08, WTCLRINT 0x0C; WTCON: RSTEN bit0, INTEN bit2, ENABLE bit5, DIV bits[4:3] (3=÷128), PRESCALE bits[15:8] | `kernel:drivers/watchdog/s3c2410_wdt.h:19-22,28-38` |
 | PMU gating of the reset | To actually reset, clear the bit in `PMU+0x408` (AUTOMATIC_DISABLE_WDT) **and** in `PMU+0x40C` (MASK_WDT_RESET_REQUEST) | `kernel:arch/arm64/mach-exynos/pmu.c:198-209`; `regs-pmu-exynos7580.h:97-98` |
-| Watchdog clock | `pclk_wdt` (clock id 1030) | `kernel:drivers/clk/samsung/clk-exynos7580.c:67`; `QDTSI:733` |
-| Watchdog input frequency | **UNKNOWN.** Needed to compute a timeout. M1 plan: max prescaler/divider, measure the real time to reset with a stopwatch, log it. | – |
+| Watchdog clock | `pclk_wdt` (clock id 1030), gate `CMU_PERI 0x139F0000 + 0x900` (EN_PCLK_PERIS) bit 1, parent `dout_aclk_peri_66`, flag `CLK_IGNORE_UNUSED` | `kernel:drivers/clk/samsung/clk-exynos7580.c:1252-1253`; `kernel:arch/arm64/mach-exynos/include/mach/regs-clock-exynos7580.h:32,394`; `kernel:drivers/clk/samsung/clk-exynos7580.c:67`; `QDTSI:733` |
+| Watchdog input frequency | **UNKNOWN.** Needed to compute a timeout. A1 arms prescaler 256 / divider 128 / count 0xFFFF and samples WTCNT against the arch counter (26 MHz per DTS); the `hold` test is also timed with a stopwatch. Estimate at 66 MHz: ~32.5 s. | – |
 | Does S-Boot leave the watchdog running? | **Apparently not.** When Linux probed it, the driver reported "watchdog inactive, reset disabled" (TWRP kernel). Our shim must arm it itself. | `hw:dmesg.txt:975` |
 
 ## 7. Power management unit (PMU) and reset
@@ -122,8 +122,8 @@ Shorthands used below:
 | PMU base (used by the Linux kernel) | **`0x1046_0000`** | `kernel:arch/arm64/mach-exynos/include/mach/map.h:103`, mapped at `kernel:arch/arm64/mach-exynos/common.c:453-454` |
 | Conflict | a firmware-only CAL header says `0x105C_0000` (that address is `EXYNOS_PA_CHIPID5` in `map.h:77`). We trust the kernel's iodesc. | `kernel:arch/arm64/mach-exynos/include/mach/pmu_cal_sys_exynos7580.h:20-22` |
 | Software reset | write 1 to `PMU+0x400` (SWRESET) | `regs-pmu-exynos7580.h:95`; `kernel:arch/arm64/mach-exynos/common.c:819-820` |
-| Reset status | `PMU+0x404` (RST_STAT). S-Boot logs it on every boot: seen `0x10000` = PINRST (keys held ~7 s) and `0x20000000` = SW_RST. The watchdog value is **UNKNOWN**; the M1 test will show it. | `regs-pmu-exynos7580.h:96`; `hw:last_kmsg.txt` (`s5p_check_upload` lines); `hw:sboot_log_excerpt.txt:159` |
-| Reset-reason register for "reboot recovery" etc. | **UNKNOWN** (`INFORM` register offset not traced yet; values 0xf recovery, 0xd ramdump) | `kernel:arch/arm64/mach-exynos/common.c:810-812` |
+| Reset status | `PMU+0x404` (RST_STAT). S-Boot logs it on every boot: seen `0x10000` = PINRST (keys held ~7 s) and `0x20000000` = SW_RST. The watchdog value is **UNKNOWN**; the A1 `hold` test will show it. The kernel source defines no RST_STAT bit names. | `regs-pmu-exynos7580.h:96`; `hw:last_kmsg.txt` (`s5p_check_upload` lines); `hw:sboot_log_excerpt.txt:159` |
+| Reboot to recovery (Samsung path) | `PMU+0x808` (INFORM2) = `0x12345678` ("don't enter LPM"), `PMU+0x80C` (INFORM3) = `0x12345670` + mode 4 = `0x12345674`, then SWRESET. The generic Exynos `INFORM_RECOVERY 0xf` path in `common.c` is not what S-Boot reads on this phone (the A5 port uses the Samsung value and reached TWRP). Whether INFORM3 survives a **watchdog** reset is **UNKNOWN**; A1 `hold` answers it. | `kernel:arch/arm64/mach-exynos/include/mach/regs-pmu-exynos7580.h:136-137`; `kernel:drivers/staging/samsung/sec_reboot.c:118,123,141,162-164` |
 
 We **don't touch** PMIC regulators or CPU clocks (rule 4).
 

@@ -5,7 +5,7 @@ States: `not started` / `code written` / `works in QEMU` / `works on hardware`.
 A passing self-test on synthetic data is **not** hardware evidence.
 
 Current milestone: **M0 (Setup) complete** (2026-12-08). The project is now a fork of ios-a5xelte
-(branch `a3xelte`, see `docs/a3xelte-port-plan.md`). Next: **A1**, the upstream `probe4k` adapted to our phone.
+(branch `a3xelte`, see `docs/a3xelte-port-plan.md`). Next: **A1** run on hardware (`docs/a3xelte-a1.md`).
 Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our SM-A310F counts here.
 
 | Area | State | Evidence |
@@ -23,7 +23,7 @@ Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our 
 | Stock BOOT format documented (`docs/a3xelte-bootimg.md`) | works on hardware (format read from the phone's BOOT) | `hwlogs/m0-bootimg-report.md`, `hwlogs/m0-boot-stock.sha256` |
 | UART jig wiring / voltage | not planned | owner has no jig (2026-12-08). Feedback goes through the screen, `/proc/last_kmsg` and `/proc/reset_reason` read in TWRP |
 | Fork of orhunnx/ios-a5xelte (`a3xelte` branch, base `003f32f`) | code written | `git log`; port plan `docs/a3xelte-port-plan.md` |
-| A1 `probe4k` on SM-A310F (EL, 4 KiB MMU, watchdog `0x101C0000`, marker, reboot to TWRP) | not started | – |
+| A1 probe on SM-A310F (EL, 4 KiB MMU, watchdog `0x101C0000`, marker, reboot to TWRP) | code written | `shim/a3xelte/`, `tools/a3xelte-pack-probe.py`, `tools/a3xelte-read-probe-log.py`; builds; packed BOOT checked with the unpacker (header id OK, stock ramdisk/DT byte-identical). Not run on hardware. |
 | A2 loader + XNU entry marker, a3xelte RAM window + ADT, 720×1280 console | not started | – |
 | A3 4 cores, GICv2, timer, RAM-disk root, eMMC read | not started | – |
 | A4 iOS 16.7.x (iPhone 8) root on USERDATA p23, log ring on SYSTEM p20, launchd → SpringBoard | not started | – |
