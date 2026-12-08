@@ -11,7 +11,7 @@ on:
         default: DEVELOPMENT
       machine_config:
         description: xnu MACHINE_CONFIG
-        default: SWEET
+        default: A5XELTE
       keep_going:
         description: make -k (collect all compile errors in one run)
         default: "true"
@@ -30,7 +30,7 @@ env:
   DXB_SHA: 663906528d1cd5ea8fde7de6f16de73db9511549
   MACOS_VERSION: ${{ inputs.macos_version || '13.5' }}
   KERNEL_CONFIG: ${{ inputs.kernel_config || 'DEVELOPMENT' }}
-  MACHINE_CONFIG: ${{ inputs.machine_config || 'SWEET' }}
+  MACHINE_CONFIG: ${{ inputs.machine_config || 'A5XELTE' }}
 
 jobs:
   build:
@@ -46,8 +46,21 @@ jobs:
           git init -q dxb
           git -C dxb fetch -q --depth 1 "$DXB_REPO" "$DXB_SHA"
           git -C dxb checkout -q FETCH_HEAD
-          # 12.5-14.3 use the top-level patches dir; ours go next to blacktop's
-          cp xnu/patches/*.patch xnu/patches/*.sh dxb/patches/
+          # 12.5-14.3 use the top-level patches dir. build.sh runs our staging
+          # scripts from there; our patches are applied by the a3xelte applier
+          # (series file, tolerant of the upstream patch quirks, stops on failure)
+          # instead of build.sh's strict skip-on-failure loop.
+          cp xnu/patches/*.sh dxb/patches/
+          python3 - <<'PY'
+          import pathlib
+          p = pathlib.Path("dxb/build.sh"); s = p.read_text()
+          start = '        for PATCH in "${PATCH_DIR}"/*.patch; do\n'
+          i = s.index(start); j = s.index("        done\n", i) + len("        done\n")
+          s = s[:i] + ('        python3 "$GITHUB_WORKSPACE/tools/a3xelte-apply-xnu-patches.py" . '
+                       '"$GITHUB_WORKSPACE/xnu/a3xelte-series.txt" "${PATCH_DIR}" || exit 1\n') + s[j:]
+          p.write_text(s)
+          PY
+          grep -n 'a3xelte-apply' dxb/build.sh
           # libfirehose_kernel is built arm64e-only; the SWEET kernel is plain arm64
           sed -i '' 's/ARCHS="x86_64 arm64e" VALID_ARCHS="x86_64 arm64e"/ARCHS="x86_64 arm64e arm64" VALID_ARCHS="x86_64 arm64e arm64"/' dxb/build.sh
           grep -c 'VALID_ARCHS="x86_64 arm64e arm64"' dxb/build.sh
