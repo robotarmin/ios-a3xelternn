@@ -1,0 +1,94 @@
+a3xelte: console copy in Samsung log RAM (boot-arg a3ram=)
+
+The A2 run panicked after the framebuffer console came up, and the panic text
+is on screen too briefly to read. The SM-A310F has no UART wired and TWRP has no
+/dev/mem; the only RAM it exposes after a reset is the 2 MiB ESS log_kernel
+buffer at 0x46800000 (/proc/last_kmsg), where the loader's record already
+survives watchdog resets (hwlogs/a1-hold-redirect-*, hwlogs/a2-xnu-*).
+
+The loader chooses a 256 KiB window in that buffer away from S-Boot's write
+pointer and passes it as a3ram=<pa>. fbcon_probe maps it uncached and every
+character the framebuffer console prints is also stored there. Read back with
+tools/a3xelte-read-xnu-log.py. Without a valid a3ram= nothing changes.
+diff --git a/pexpert/arm/pe_serial.c b/pexpert/arm/pe_serial.c
+index ed7dccd..45dcef6 100644
+--- a/pexpert/arm/pe_serial.c
++++ b/pexpert/arm/pe_serial.c
+@@ -752,6 +752,57 @@ fbcon_init(void)
+ 	}
+ }
+ 
++#if defined(A5XELTE)
++/*
++ * a3xelte: copy of the console text in RAM that survives a watchdog reset.
++ * The SM-A310F loader picks a 256 KiB window inside the Samsung ESS
++ * log_kernel buffer (0x46800000-0x469fefff), away from S-Boot's write
++ * pointer, and passes its physical address as boot-arg a3ram=. TWRP's
++ * /proc/last_kmsg shows the whole buffer after the next boot. Uncached
++ * mapping, so every byte reaches DRAM without cache maintenance.
++ * Layout: "A3XLOG01", u32 ring size, u32 0, u64 bytes written, then text.
++ */
++#define A3RAM_SIZE      0x40000u
++#define A3RAM_HDR       64u
++#define A3RAM_LO        0x46800000ull
++#define A3RAM_HI        0x469ff000ull
++static volatile uint8_t *a3ram_base;
++static uint64_t a3ram_total;
++
++static void
++a3ram_probe(void)
++{
++	uint64_t pa = 0;
++	if (!PE_parse_boot_argn("a3ram", &pa, sizeof(pa)) || (pa & 0xfff) ||
++	    pa < A3RAM_LO || pa + A3RAM_SIZE > A3RAM_HI) {
++		return;
++	}
++	volatile uint8_t *base = (volatile uint8_t *)ml_io_map(pa, A3RAM_SIZE);
++	if (base == NULL) {
++		return;
++	}
++	static const char magic[8] = {'A', '3', 'X', 'L', 'O', 'G', '0', '1'};
++	for (unsigned i = 0; i < 8; i++) {
++		base[i] = (uint8_t)magic[i];
++	}
++	*(volatile uint32_t *)(base + 8) = A3RAM_SIZE - A3RAM_HDR;
++	*(volatile uint32_t *)(base + 12) = 0;
++	*(volatile uint64_t *)(base + 16) = 0;
++	a3ram_base = base;
++}
++
++static void
++a3ram_putc(uint8_t c)
++{
++	if (a3ram_base == NULL) {
++		return;
++	}
++	a3ram_base[A3RAM_HDR + a3ram_total % (A3RAM_SIZE - A3RAM_HDR)] = c;
++	a3ram_total++;
++	*(volatile uint64_t *)(a3ram_base + 16) = a3ram_total;
++}
++#endif /* A5XELTE */
++
+ static unsigned int
+ fbcon_transmit_ready(void)
+ {
+@@ -761,6 +812,9 @@ fbcon_transmit_ready(void)
+ static void
+ fbcon_transmit_data(uint8_t c)
+ {
++#if defined(A5XELTE)
++	a3ram_putc(c);
++#endif
+ 	if (c == '\r') {
+ 		fbcon_col = 0;
+ 		return;
+@@ -838,6 +892,9 @@ fbcon_probe(void)
+ 	if (!fbcon_width || !fbcon_height || fbcon_stride < fbcon_width * 4) {
+ 		return;
+ 	}
++#if defined(A5XELTE)
++	a3ram_probe();
++#endif
+ 	sweet_early_mark(17, "fbcon config read; mapping");
+ 	fbcon_base = (volatile uint32_t *)ml_io_map_wcomb(reg[0], reg[1]);
+ 	sweet_early_mark(18, "fbcon mapping returned");

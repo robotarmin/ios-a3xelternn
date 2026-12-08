@@ -102,6 +102,39 @@ static void clean_bytes(uintptr_t start, uintptr_t end)
     __asm__ volatile("dsb sy" : : : "memory");
 }
 
+/* Console copy for XNU patch 0301 (boot-arg a3ram=). The window lies in the
+ * ESS log_kernel buffer 0x46800000-0x469fefff (TWRP /proc/last_kmsg) about
+ * 1 MiB ahead of S-Boot's write pointer at 0x46000200 (A1: ESS write pointer),
+ * so the S-Boot runs before TWRP do not reach it. Returns 0 if the pointer is
+ * not inside the buffer. */
+#define ESS_PTR 0x46000200UL
+#define KLOG_BASE 0x46800000UL
+#define KLOG_USABLE 0x1ff000UL /* last page is this loader's log */
+#define A3RAM_SIZE 0x40000UL
+static uintptr_t a3ram_window(void)
+{
+    uintptr_t ptr = a3_rd32(ESS_PTR);
+    if (ptr < KLOG_BASE || ptr >= KLOG_BASE + 0x200000UL)
+        return 0;
+    uintptr_t off = ((ptr - KLOG_BASE + 0x100000UL) & 0x1fffffUL) & ~0xfffUL;
+    if (off + A3RAM_SIZE > KLOG_USABLE)
+        off = 0;
+    return KLOG_BASE + off;
+}
+
+static unsigned append_hex(volatile char *dst, unsigned pos, const char *key, uint64_t v)
+{
+    while (*key && pos < BOOT_LINE_LENGTH - 1)
+        dst[pos++] = *key++;
+    for (int sh = 60; sh >= 0; sh -= 4) {
+        unsigned d = (v >> sh) & 0xf;
+        if (pos < BOOT_LINE_LENGTH - 1)
+            dst[pos++] = (char)(d < 10 ? '0' + d : 'a' + d - 10);
+    }
+    dst[pos] = 0;
+    return pos;
+}
+
 static int magic_ok(const char *value)
 {
     const char *want = "SWEETXNU";
@@ -189,6 +222,22 @@ uintptr_t a3_prepare_xnu(uintptr_t fdt, volatile uint64_t *log)
     ba->deviceTreeLength = (uint32_t)p->adt_size;
     for (unsigned i = 0; i < BOOT_LINE_LENGTH; ++i)
         ba->CommandLine[i] = p->cmdline[i];
+    uintptr_t ring = a3ram_window();
+    log[40] = ring;
+    log[41] = a3_rd32(ESS_PTR);
+    if (ring) {
+        unsigned len = 0;
+        while (len < BOOT_LINE_LENGTH - 1 && ba->CommandLine[len])
+            ++len;
+        if (len + 24 < BOOT_LINE_LENGTH) {
+            append_hex(ba->CommandLine, len, " a3ram=0x", ring);
+            for (unsigned i = 0; i < 64; i += 8)
+                *(volatile uint64_t *)(ring + i) = 0; /* stale header from an older run */
+            clean_bytes(ring, ring + 64);
+        } else {
+            log[40] = 0;
+        }
+    }
     ba->memSizeActual = p->mem_size;
     clean_bytes(adt_pa, ba_pa + PAGE_SIZE);
 

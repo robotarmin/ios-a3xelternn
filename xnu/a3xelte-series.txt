@@ -122,3 +122,4 @@ xnu/patches/0117-a5xelte-hfs-rename-swap.patch
 
 # a3xelte patches on top of the upstream series
 xnu/a3xelte/0300-a3xelte-720x1280-early-screen.patch
+xnu/a3xelte/0301-a3xelte-ram-console-copy.patch
