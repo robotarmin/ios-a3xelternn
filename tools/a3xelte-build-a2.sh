@@ -19,7 +19,9 @@ python3 "$root/tools/a3xelte-check-lse.py" "$kernel" || { echo "refused: kernel 
 mkdir -p "$out"
 sh "$root/shim/a3xelte/build-xnu-boot.sh"
 python3 "$root/tools/mkadt_a3xelte.py" "$out/a3xelte.adt"
-python3 "$root/tools/mkpayload.py" "$kernel" "$out/a3xelte.adt" "$out/payload.bin" --cmdline "$cmdline"
+# A2_RAMDISK=IMAGE: HFS+ RAM disk for rd=md0 (mkpayload adds /chosen/memory-map/RAMDisk).
+python3 "$root/tools/mkpayload.py" "$kernel" "$out/a3xelte.adt" "$out/payload.bin" --cmdline "$cmdline" \
+    ${A2_RAMDISK:+--ramdisk "$A2_RAMDISK"}
 python3 "$root/tools/a3xelte-pack-probe.py" --ramdisk "$out/payload.bin" \
     "$root/stock/boot-stock.img" "$root/shim/a3xelte/out/xnu/Image" "$out/boot-a2-xnu.img"
 python3 - "$out/payload.bin" <<'PY'
@@ -30,7 +32,7 @@ vb, entry, adt_off, adt_size, kend, phys, mem = struct.unpack_from('<7Q', p, 0x1
 cl = p[0x48:0x48 + 608].split(b'\0')[0].decode()
 assert magic == b'SWEETXNU' and ver == 1
 assert phys == 0x80000000 and mem == 0x10000000, (hex(phys), hex(mem))
-kernel_pa_end = phys + (kend - vb)
+kernel_pa_end = phys + (kend - vb)  # includes the RAM disk segment when present
 assert kernel_pa_end + adt_size + 0x2000 < phys + mem
 print(f'payload: {len(p)} bytes, {nsegs} segs, entry PA {phys + entry - vb:#x}, '
       f'kernel end PA {kernel_pa_end:#x}, cmdline "{cl}"')
