@@ -28,10 +28,10 @@ Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
    milestone that needs them, each write announced first. Never: RECOVERY p11 (TWRP), EFS p3, CPEFS,
    PARAM p9, RADIO, CDMA-RADIO, m9kefs1-3, PERSISTENT, PERSDATA, BOTA0/1, sboot/eMMC boot areas, the GPT.
    Partition numbers are verified from our phone: `hwlogs/m0-hwinfo-20261208-172904/by_name.txt`.
-2. No PMIC regulator writes and no clock raises (CPU, MIF, G3D). This blocks the A5's touch-power
-   (`0119`–`0123`, LDO33) and GPU-power (`0129` BUCK4) patches and its clock experiments
-   (`0130` G3D clock, `0227` GPU 400 MHz; the later PLL/MIF trials in `docs/a5xelte-0251-gpu-opp.md` and
-   `docs/a5xelte-0257-mif-port.md`) until the owner decides otherwise per item.
+2. ~~No PMIC regulator writes and no clock raises~~: **lifted by the owner 2026-12-08** ("ignore rule 4").
+   The A5's touch-power (`0119`–`0123`, LDO33), GPU-power (`0129` BUCK4), clock (`0130`, `0227`) and
+   later PLL/MIF work may be ported. Working practice: regulator voltages and clock rates come from this
+   phone's own Samsung DT / kernel tables (cited), never from guesses or from the A5 alone.
 3. Every BOOT image arms the watchdog at **our** address (see the table below), and failures reboot to TWRP.
 4. Recovery: TWRP is always reachable (Vol Up + Home + Power). BOOT is restored with
    `heimdall flash --BOOT stock/boot-stock.img` (`docs/a3xelte-recovery.md` R2).

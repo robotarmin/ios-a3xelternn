@@ -126,7 +126,7 @@ Shorthands used below:
 | Reset status | `PMU+0x404` (RST_STAT). S-Boot logs it on every boot: seen `0x10000` = PINRST (keys held ~7 s) and `0x20000000` = SW_RST. Watchdog reset of `0x101C0000`: **`0x800000`**, which S-Boot prints as `WDT2_RST (0x800000)` (`a1h:last_kmsg.txt:22721`, probe record `RST_STAT at entry`). The kernel source defines no RST_STAT bit names. | `regs-pmu-exynos7580.h:96`; `hw:last_kmsg.txt` (`s5p_check_upload` lines); `hw:sboot_log_excerpt.txt:159` |
 | Reboot to recovery (Samsung path) | `PMU+0x808` (INFORM2) = `0x12345678` ("don't enter LPM"), `PMU+0x80C` (INFORM3) = `0x12345670` + mode 4 = `0x12345674`, then SWRESET. The generic Exynos `INFORM_RECOVERY 0xf` path in `common.c` is not what S-Boot reads on this phone (the A5 port uses the Samsung value and reached TWRP). After SWRESET it works (`a1:` run; S-Boot: "INFORM3 = 12345674 ... setting REBOOT_MODE to 4", `hwlogs/a1-probe-20261208-180437/last_kmsg.txt:23096`). **A watchdog reset clears INFORM3** ("INFORM3 = 0 ... skip", `a1h:last_kmsg.txt:22894`), so after a watchdog reset S-Boot boots BOOT again: a hang loops until the user holds the TWRP keys. | `kernel:arch/arm64/mach-exynos/include/mach/regs-pmu-exynos7580.h:136-137`; `kernel:drivers/staging/samsung/sec_reboot.c:118,123,141,162-164` |
 
-We **don't touch** PMIC regulators or CPU clocks (rule 4).
+Rule 4 (no PMIC/clock changes) was lifted on 2026-12-08; values must come from the cited DT/kernel tables.
 
 ## 8. Storage
 
@@ -182,10 +182,10 @@ We **don't touch** PMIC regulators or CPU clocks (rule 4).
 | Does S-Boot block unsigned images? | **No.** For the custom recovery it logs `Verify_Binary_Signature: failed` → `Set invalid sign flag` and boots anyway. The warranty bit is already set. We expect the same for BOOT (confirm in M1). | `hw:sboot_log_excerpt.txt:221-228` |
 | Secondary CPUs at entry | With PSCI, only CPU0 should enter, but head.S still parks any CPU with MPIDR≠0 (`kernel:arch/arm64/kernel/head.S:127-130`). **The M1 shim must do the same.** | – |
 
-## 12. Things deliberately out of scope (rule 4)
+## 12. PMIC, clocks and other blocks (rule 4 lifted 2026-12-08)
 
 PMIC **S2MPU03** at I2C `0x66` (`DTS:666-667`, regulators `DTS:694-935`), S2MU003 charger/flash MFD (`DTS:579`), fuel gauge, CPU DVFS,
-modem, Wi-Fi, NFC, camera. We read these nodes only to keep away from them.
+modem, Wi-Fi, NFC, camera. Rule 4 was lifted by the owner on 2026-12-08: regulator and clock changes are allowed, using values from these DT nodes and the Samsung kernel tables.
 
 ## 13. Debug memory and no-UART feedback channels (observed on hardware)
 
