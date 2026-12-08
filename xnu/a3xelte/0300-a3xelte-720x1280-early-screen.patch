@@ -1,0 +1,138 @@
+a3xelte: early XNU screen output for the SM-A310F 720x1280 panel
+
+The A5 patches 0089-0092 draw the XNU checkpoint blocks, the assembly text
+and the early C console for a 1080x1920 panel (4320-byte rows). The SM-A310F
+S6E3AA2 panel is 720x1280 with 2880-byte rows at the same scanout address
+0x67000000 (hwlogs/m0-hwinfo-20261208-172904/display_sysfs.txt,
+docs/a3xelte-hardware.md section 10).
+
+- start.s: row stride 4320 -> 2880, the 2x-scale text step 8640 -> 5760, and
+  each checkpoint block address recomputed for the same (x=240, y=88..216)
+  position with the new stride.
+- sweet_early.c: console width 1080 -> 720 pixels, height 1920 -> 1280.
+
+Not changed here: SweetFramebuffer.cpp (iOS display bridge, 1080x1920) and
+SweetHID.cpp touch scaling. They run only with iOS userland (milestones A4/A5).
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+index 7da26d2..c839f22 100644
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -522,10 +522,10 @@ LEXT(start_first_cpu)
+ 	str		x11, [x10]
+ 	dsb		sy
+ 	/* XNU-owned green entry block on the Exynos DECON scanout buffer. */
+-	MOV64	x10, 0x6705d0c0
++	MOV64	x10, 0x6703e1c0
+ 	MOV64	x11, 0xff00ff00
+ 	mov		x12, #21
+-	mov		x15, #4320
++	mov		x15, #2880
+ La5_entry_row:
+ 	mov		x14, x10
+ 	mov		x13, #36
+@@ -710,7 +710,7 @@ Lkernelcache_base_found:
+ 	create_bootstrap_mapping x14, x15, x5, x3, x2, x9, x10, x11, x12, x13
+ 
+ #if defined(A5XELTE)
+-	/* Five 2 MiB blocks map the 1080x1920 scanout buffer VA=PA.
++	/* Five 2 MiB blocks map the scanout buffer (a3xelte: 720x1280 uses two) VA=PA.
+ 	 * Its L1 index differs from isolated XNU RAM, so this uses one extra
+ 	 * bootstrap L2 page. Mark it write-combined for DECON DMA visibility. */
+ 	MOV64	x0, 0x67000000
+@@ -892,10 +892,10 @@ common_start:
+ 
+ #if defined(A5XELTE)
+ 	/* Blue block: the 4 KiB MMU is active and the framebuffer alias works. */
+-	MOV64	x10, 0x6707ecc0
++	MOV64	x10, 0x670549c0
+ 	MOV64	x11, 0xff0000ff
+ 	mov		x12, #21
+-	mov		x15, #4320
++	mov		x15, #2880
+ La5_mmu_row:
+ 	mov		x14, x10
+ 	mov		x13, #36
+@@ -936,10 +936,10 @@ La5_mmu_pixel:
+ 
+ #if defined(A5XELTE)
+ 	/* fp_enabled: write directly to the DECON scanout alias. */
+-	MOV64	x10, 0x670a08c0
++	MOV64	x10, 0x6706b1c0
+ 	MOV64	x11, 0xff00ffff
+ 	mov	x12, #21
+-	mov	x15, #4320
++	mov	x15, #2880
+ La5_fp_enabled_row:
+ 	mov	x14, x10
+ 	mov	x13, #36
+@@ -971,10 +971,10 @@ La5_fp_enabled_pixel:
+ 
+ #if defined(A5XELTE)
+ 	/* tunables_done: write directly to the DECON scanout alias. */
+-	MOV64	x10, 0x670c24c0
++	MOV64	x10, 0x670819c0
+ 	MOV64	x11, 0xffff00ff
+ 	mov	x12, #21
+-	mov	x15, #4320
++	mov	x15, #2880
+ La5_tunables_done_row:
+ 	mov	x14, x10
+ 	mov	x13, #36
+@@ -1018,10 +1018,10 @@ La5_tunables_done_pixel:
+ 
+ #if defined(A5XELTE)
+ 	/* arm_init_jump: write directly to the DECON scanout alias. */
+-	MOV64	x10, 0x670e40c0
++	MOV64	x10, 0x670981c0
+ 	MOV64	x11, 0xffffff00
+ 	mov	x12, #21
+-	mov	x15, #4320
++	mov	x15, #2880
+ La5_arm_init_jump_row:
+ 	mov	x14, x10
+ 	mov	x13, #36
+@@ -1104,7 +1104,7 @@ La5_draw_text:
+ 	adrp	x3, EXT(iso_font)@page
+ 	add	x3, x3, EXT(iso_font)@pageoff
+ 	MOV64	x4, 0x67000000
+-	mov	x5, #4320
++	mov	x5, #2880
+ 	madd	x4, x2, x5, x4
+ 	add	x4, x4, x1, lsl #2
+ La5_text_next_char:
+@@ -1120,7 +1120,7 @@ La5_text_column:
+ 	lsl	w11, w11, w10
+ 	tst	w9, w11
+ 	b.eq	La5_text_skip_pixel
+-	mov	x13, #8640
++	mov	x13, #5760	/* two 2880-byte rows (a3xelte 720x1280) */
+ 	madd	x12, x8, x13, x4
+ 	add	x12, x12, x10, lsl #3
+ 	mov	w14, #-1
+diff --git a/osfmk/arm64/sweet_early.c b/osfmk/arm64/sweet_early.c
+index dcdbcf6..116ec5c 100644
+--- a/osfmk/arm64/sweet_early.c
++++ b/osfmk/arm64/sweet_early.c
+@@ -13,11 +13,11 @@
+ 
+ /* The bootstrap TTBR0 maps DECON scanout VA=PA until arm_vm_init. */
+ #define A5_FB ((volatile uint32_t *)(uintptr_t)0x67000000)
+-#define A5_STRIDE 1080u
++#define A5_STRIDE 720u /* a3xelte: 720x1280 panel, 2880-byte rows */
+ #define A5_SCALE 2u
+ #define A5_ROW_HEIGHT (16u * A5_SCALE)
+ #define A5_COL_WIDTH (8u * A5_SCALE)
+-#define A5_COLS (1080u / A5_COL_WIDTH)
++#define A5_COLS (720u / A5_COL_WIDTH)
+ extern unsigned char iso_font[256 * 16];
+ static unsigned int a5_row = 4, a5_col, a5_active = 1, a5_panicking;
+ 
+@@ -44,7 +44,7 @@ sweet_early_putc(char c)
+ 	}
+ 	if (c == '\n' || a5_col >= A5_COLS) {
+ 		a5_col = 0;
+-		a5_row = (a5_row + 1) % (1920u / A5_ROW_HEIGHT);
++		a5_row = (a5_row + 1) % (1280u / A5_ROW_HEIGHT);
+ 		a5_clear_row();
+ 		if (c == '\n') {
+ 			return;

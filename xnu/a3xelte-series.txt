@@ -119,3 +119,6 @@ xnu/patches/0114-a5xelte-gicv2-sgi-intid.patch
 xnu/patches/0115-a5xelte-eight-core-topology.patch
 xnu/patches/0116-a5xelte-container-entitlement-trace.patch
 xnu/patches/0117-a5xelte-hfs-rename-swap.patch
+
+# a3xelte patches on top of the upstream series
+xnu/a3xelte/0300-a3xelte-720x1280-early-screen.patch

@@ -1,0 +1,35 @@
+#!/bin/sh
+# Build the milestone A2 BOOT image (host only; never touches the phone).
+#   tools/a3xelte-build-a2.sh KERNEL [OUT_DIR]
+# KERNEL: kernel.development.a5xelte from the xnu.yml CI artifact (MACHINE_CONFIG=A5XELTE,
+# series xnu/a3xelte-series.txt). Writes OUT_DIR/{a3xelte.adt,payload.bin,boot-a2-xnu.img}.
+# The command line must not enable storage access (rule 1): emmcprobe, emmcroot, emmcwrite,
+# a5log and rd= are refused.
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+kernel=$1
+out=${2:-$root/out/a2}
+cmdline=${A2_CMDLINE:-debug=0xc serial=3 cpus=1 keepsyms=1}
+case " $cmdline" in
+    *emmc*|*a5log*|*" rd="*) echo "refused: storage boot-arg in '$cmdline'" >&2; exit 1 ;;
+esac
+mkdir -p "$out"
+sh "$root/shim/a3xelte/build-xnu-boot.sh"
+python3 "$root/tools/mkadt_a3xelte.py" "$out/a3xelte.adt"
+python3 "$root/tools/mkpayload.py" "$kernel" "$out/a3xelte.adt" "$out/payload.bin" --cmdline "$cmdline"
+python3 "$root/tools/a3xelte-pack-probe.py" --ramdisk "$out/payload.bin" \
+    "$root/stock/boot-stock.img" "$root/shim/a3xelte/out/xnu/Image" "$out/boot-a2-xnu.img"
+python3 - "$out/payload.bin" <<'PY'
+import struct, sys
+p = open(sys.argv[1], 'rb').read()
+magic, ver, nsegs = struct.unpack_from('<8sII', p, 0)
+vb, entry, adt_off, adt_size, kend, phys, mem = struct.unpack_from('<7Q', p, 0x10)
+cl = p[0x48:0x48 + 608].split(b'\0')[0].decode()
+assert magic == b'SWEETXNU' and ver == 1
+assert phys == 0x80000000 and mem == 0x10000000, (hex(phys), hex(mem))
+kernel_pa_end = phys + (kend - vb)
+assert kernel_pa_end + adt_size + 0x2000 < phys + mem
+print(f'payload: {len(p)} bytes, {nsegs} segs, entry PA {phys + entry - vb:#x}, '
+      f'kernel end PA {kernel_pa_end:#x}, cmdline "{cl}"')
+PY
+sha256sum "$out/boot-a2-xnu.img"
