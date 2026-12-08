@@ -9,7 +9,7 @@ set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 kernel=$1
 out=${2:-$root/out/a2}
-cmdline=${A2_CMDLINE:-debug=0xc serial=3 cpus=1 keepsyms=1 -noprogress}
+cmdline=${A2_CMDLINE:-debug=0xc serial=3 cpus=4 keepsyms=1 -noprogress}
 case " $cmdline" in
     *emmc*|*a5log*|*" rd="*) echo "refused: storage boot-arg in '$cmdline'" >&2; exit 1 ;;
 esac

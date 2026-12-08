@@ -1,0 +1,123 @@
+record at file offset 0xb1a7e
+CurrentEL / SCTLR    EL1 / 0x30c5183e
+x0 (FDT) / Image     0x48000000 / 0x40205000
+status               0x5  boot_args ready, jumping to XNU
+initrd               0x42000000..0x42fbd690
+phys_base / mem_size 0x80000000 / 0x10000000
+entry PA / segs      0x81415488 / 10
+boot_args PA         0x824ae000
+last segment         10 (segment done)
+WTCON at entry       0x8021
+WDT after arming     WTCON 0xff39 WTDAT 0xffff WTCNT 0xffff
+display result       0x1  console drawn
+DSIM step / addrmode 9 / 0x0
+display regs         state=0x5 power=0x3000f dsim_status=0x8010040f dsim_config=0x1440707f dsim_size=0x850002d0 decon=0x7 fb_start=0x67000000 sysmmu=0x0 clk_gate=0x7a7 dsim_status_after=0x8010010f decon_after=0x7 fb_start_after=0x67000000 sysmmu_after=0x0
+a3ram window / ESS   0x46847000 / 0x46947be5
+XNU console copy     6274 bytes written:
+------------------------------------------------------------------------
+Darwin Kernel Version 22.6.0: Mon Aug 14 05:06:07 UTC 2023; runner:xnu-8796.141.3
+pmap_startup() init/release time: 9443 microsec
+pmap_startup() delayed init/release of 0 pages
+vm_page_bootstrap: 55169 free pages, 10367 wired pages, (up to 0 of which are delayed free)
+VM boostrap: 73 maps, 153 entries and 128 holes available
+Maximum number of VM swap files: 100
+ipc_kernel_copy_map     : 0xfffffff0008a5000 - 0xfffffff0010a5000 (8M)
+gIOKitPageableFixed3    : 0xfffffff03a000000 - 0xfffffff040000000 (96M)
+io_submap               : 0xfffffff040000000 - 0xfffffff040800000 (8M)
+zone_meta               : 0xfffffff040800000 - 0xfffffff0468fc000 (96M)
+kmem_data_range         : 0xfffffff0468fc000 - 0xfffffff3b5374000 (13G)
+kmem_ptr_range          : 0xfffffff3b5374000 - 0xfffffff4dc534000 (4721M)
+compressor              : 0xfffffff4dc534000 - 0xfffffff5dc5ad000 (4096M)
+mb                      : 0xfffffff5dc5ad000 - 0xfffffff5e05ad000 (64M)
+gIOKitPageableFixed2    : 0xfffffff5e05ad000 - 0xfffffff5e65ad000 (96M)
+kmem_ptr_range_meta     : 0xfffffff5e65ad000 - 0xfffffff5e668b000 (888K)
+gIOKitPageableFixed1    : 0xfffffff5e668b000 - 0xfffffff5ec68b000 (96M)
+bufferhdr               : 0xfffffff5ec68b000 - 0xfffffff5ec72e000 (652K)
+gIOKitPageableFixed0    : 0xfffffff5ec72e000 - 0xfffffff5f272e000 (96M)
+zones                   : 0xfffffff5f272e000 - 0xfffffffbf272e000 (24G)
+kmem_sprayqtn_range     : 0xfffffffbf272e000 - 0xfffffffbf94ba000 (109M)
+ipc_kernel_map          : 0xfffffffbf94ba000 - 0xfffffffbfd4ba000 (64M)
+bsd_pageable            : 0xfffffffbfd4ba000 - 0xfffffffbff5fc000 (33M)
+kmem_large_ranges[1]    : 0 - 0 (0B)
+kmem_large_ranges[2]    : 0 - 0 (0B)
+kmem_large_ranges[3]    : 0 - 0 (0B)
+kmem_large_ranges[4]    : 0xfffffffbf34df800 - 0xfffffffbf94ba000 (95M)
+kmem_large_ranges[5]    : 0xfffffff0b464b000 - 0xfffffff3b5374000 (12G)
+"vm_compressor_mode" is 4
+zone_init: pgzalloc  0xfffffff5f272e000:0xfffffff5f279b000 (436K) [54 slots]
+zone_init: map VM    0xfffffff5f279b000:0xfffffff6d8df1000 (3686M)
+zone_init: map RO    0xfffffff6d8df1000:0xfffffff725ab8000 (1228M)
+zone_init: map GEN0  0xfffffff725ab8000:0xfffffff80c10e000 (3686M)
+zone_init: map GEN1  0xfffffff80c10e000:0xfffffff8f2764000 (3686M)
+zone_init: map GEN2  0xfffffff8f2764000:0xfffffff9d8dba000 (3686M)
+zone_init: map GEN3  0xfffffff9d8dba000:0xfffffffabf410000 (3686M)
+zone_init: map DATA  0xfffffffabf410000:0xfffffffbf272e000 (4915M)
+zone_init: metadata  0xfffffff040810000:0xfffffff046810000 (96M)
+zone_init: metabits  0xfffffff046810000:0xfffffff0468ec000 (880K)
+zone_init: extra     0:0 (0B)
+VM bootstrap done: 61 maps, 112 entries and 116 holes left
+Firehose configured: 16 chunks, 8 io pages
+Long logs support configured: size: 16384
+Log queues configured: slot count: 32, per-slot size: 32768, total size: 1048576
+OSLog stream configured: stream: 8192 bytes, cache: 2112 bytes
+OSLog stream verification: 0
+standard timeslicing quantum is 10000 us
+standard background quantum is 2500 us
+mig_table_max_displ = 54 mach_kobj_count = 374
+debug_log_init: Error!! gPanicBase is still not initialized
+debug_log_init: Error!! gPanicBase is still not initialized
+kdp_core zlib memory 0x7000
+Serial requested, consistent debug disabled or debug boot arg not present, configuring debugging over serial
+iBoot version: a3xelte-entry
+iBoot Stage 2 version: a3xelte-entry
+"name" not a kext
+"AAPL,phandle" not a kext
+A5XELTE AMFI: built-in interface registered (XML entitlements)
+calling mpo_policy_init for vnguard
+Security policy loaded: Guarded vnode policy (vnguard)
+SWEET: trust caches unavailable (Image4/AMFI not installed)
+keepsyms boot arg specified; keeping linkedit segment for symbols.
+No POST boot-arg set.
+A5XELTE: starting device-tree platform expert
+SWEET AKS: AppleKeyStore registered (no passcode, unlocked)
+SWEET WDT: IOWatchdog registered (accepts check-ins, never fires)
+SWEET SURF: IOCoreSurfaceRoot registered
+A5XELTE CPU: requested=4 selected=4 (limit=8)
+A5XELTE CPU: cpu=0 mpidr=0x0 came alive; SGI1 OK
+A5XELTE CPU: cpu=1 CPU_ON target=0x1 entry_pa=0x81417000 context=1
+A5XELTE CPU: cpu=1 PSCI CPU_ON rc=0
+A5XELTE CPU: cpu=1 mpidr=0x1 came alive; SGI1 OK
+A5XELTE CPU: cpu=2 CPU_ON target=0x2 entry_pa=0x81417000 context=2
+A5XELTE CPU: cpu=2 PSCI CPU_ON rc=0
+A5XELTE CPU: cpu=2 mpidr=0x2 came alive; SGI1 OK
+A5XELTE CPU: cpu=3 CPU_ON target=0x3 entry_pa=0x81417000 context=3
+A5XELTE CPU: cpu=3 PSCI CPU_ON rc=0
+A5XELTE: platform expert registered
+A5XELTE CPU: cpu=3 mpidr=0x3 came alive; SGI1 OK
+A5XELTE CPU: 4/4 CPUs initialized, SGI1 verified
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California. All rights reserved.
+
+MAC Framework successfully initialized
+SWEET FB: AppleCLCD 1080x1920 stride 4320 at 0x67000000, default surface 1, presented as 1080x1920
+using 1121 buffer headers and 1121 cluster IO buffer headers
+ktriage_register_subsystem_strings: set subsystem 8 strings
+calling mpo_policy_init for A5XELTE AMFI
+Security policy loaded: A5XELTE built-in Mobile File Integrity (A5XELTE AMFI)
+A5XELTE AMFI: platform binary policy registered (0)
+calling mpo_policy_init for Sandbox
+Security policy loaded: A5XELTE permissive sandbox stand-in (Sandbox)
+A5XELTE Sandbox: permissive policy registered (0)
+SWEET HFS: hfs-627.100.6 registered
+mcache: 4 CPU(s), 64 bytes CPU cache line size
+mbinit: done [64 MB total pool size, (42/21) split]
+dlil_init: Waiting for all the create dlil kernel threads to get scheduled at least once.
+dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding.
+ifnet_attach: All kernel threads created for interface lo0 have been scheduled at least once. Proceeding.
+ifnet_attach: Waiting for all kernel threads created for interface gif0 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface gif0 have been scheduled at least once. Proceeding.
+skip attaching fsw to lo0 using legacy TX modelifnet_attach: All kernel threads created for interface stf0 have been scheduled at least once. Proceeding.
+Waiting on <dict ID="0"><key>IOProviderClass</key><string ID="1">IOMedia</string><key>Content</key><string ID="2">Apple_HFS</string></dict>
+
+------------------------------------------------------------------------
+XNU marker           XNUELTE1 present: XNU's first instructions ran
