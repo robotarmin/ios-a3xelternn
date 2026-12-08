@@ -1,0 +1,20 @@
+a3xelte: limit the HFS hard-link repair notes to 8, as on SWEET
+
+The iOS root is built on Linux (tools/mkiosroot.sh); Linux hfsplus does not set
+kHFSHasLinkChainBit on hard links, so every catalog lookup of one repairs the
+flag in memory and prints "hfs: set hardlink bit on vol=iOSRoot ...". Patch 0041
+limits that to 8 notes on SWEET only; on A5XELTE the first eMMC-root boot spent
+its time scrolling these lines on the framebuffer console (owner report,
+2026-12-08). Same limit for A5XELTE.
+diff --git a/bsd/sweet_hfs/core/hfs_catalog.c b/bsd/sweet_hfs/core/hfs_catalog.c
+--- a/bsd/sweet_hfs/core/hfs_catalog.c
++++ b/bsd/sweet_hfs/core/hfs_catalog.c
+@@ -757,7 +757,7 @@
+ }
+ 
+ 
+-#if defined(ARM64_BOARD_CONFIG_SWEET)
++#if defined(ARM64_BOARD_CONFIG_SWEET) || defined(ARM64_BOARD_CONFIG_A5XELTE)
+ /*
+  * SWEET: hard links made by Linux tools lack kHFSHasLinkChainBit and every
+  * lookup of them repairs (in memory) and reports it again; the console

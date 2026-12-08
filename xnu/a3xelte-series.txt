@@ -125,3 +125,4 @@ xnu/a3xelte/0300-a3xelte-720x1280-early-screen.patch
 xnu/a3xelte/0301-a3xelte-ram-console-copy.patch
 xnu/a3xelte/0302-a3xelte-watchdog-service-thread.patch
 xnu/a3xelte/0303-a3xelte-framebuffer-geometry-from-adt.patch
+xnu/a3xelte/0304-a3xelte-hfs-link-notes-limit.patch
