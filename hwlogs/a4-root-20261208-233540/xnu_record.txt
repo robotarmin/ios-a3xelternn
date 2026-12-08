@@ -1,0 +1,810 @@
+record at file offset 0x127c3b
+CurrentEL / SCTLR    EL1 / 0x30c5183e
+x0 (FDT) / Image     0x48000000 / 0x40205000
+status               0x5  boot_args ready, jumping to XNU
+initrd               0x42000000..0x42fbd780
+phys_base / mem_size 0x68000000 / 0x28000000
+entry PA / segs      0x69415488 / 10
+boot_args PA         0x6a4ae000
+last segment         10 (segment done)
+WTCON at entry       0x8021
+WDT after arming     WTCON 0xff39 WTDAT 0xffff WTCNT 0xffff
+display result       0x1  console drawn
+DSIM step / addrmode 9 / 0x0
+display regs         state=0x5 power=0x3000f dsim_status=0x8010040f dsim_config=0x1440707f dsim_size=0x850002d0 decon=0x7 fb_start=0x67000000 sysmmu=0x0 clk_gate=0x7a7 dsim_status_after=0x8010010f decon_after=0x7 fb_start_after=0x67000000 sysmmu_after=0x0
+a3ram window / ESS   0x46800000 / 0x468d473e
+XNU console copy     38434 bytes written:
+------------------------------------------------------------------------
+Darwin Kernel Version 22.6.0: Mon Aug 14 05:06:07 UTC 2023; runner:xnu-879.141.3
+pmap_startup() init/release time: 25987 microsec
+pmap_startup() delayed init/release of 0 pages
+vm_page_bootstrap: 151842 free pages, 11998 wired pages, (up to 0 of which are delayed free)
+VM boostrap: 73 maps, 153 entries and 128 holes available
+Maximum number of VM swap files: 100
+io_submap               : 0xfffffff0008db000 - 0xfffffff0010db000 (8M)
+ipc_kernel_copy_map     : 0xfffffff0010db000 - 0xfffffff0018db000 (8M)
+zone_meta               : 0xffdffff064800000 - 0xfffffff06a9e5000 (97M)
+compressor              : 0xfffffff06a9e5000 - 0xfffffff2eab1d000 (10G)
+kmem_sprayqtn_range     : 0xfffffff2eab1d000 - 0xfffffff2fd8a9000 (301M)
+mb                      : 0xfffffff2fd8a9000 - 0xfffffff3018a9000 (64M)
+zones                   : 0xfffffff3018a9000 - 0xfffffFf9018a9000 (24G)
+bsd_pageable            : 0xfffffff9018a9000 - 0xfffffff9039eb000 (33M)
+gIOKitPageableFixed2    : 0xfffffff9039eb000 - 0xfffffff9099eb000 (96M)
+gIOKitPageableFixed3    : 0xfffffff9099eb000 - 0xfffffff90f9eb000 (96M)
+gIOKitPageableFixed1    : 0xfffffff90f9eb000 - 0xfffffff9159eb000 (96M)
+ipc_kernel_map          : 0xfffffff9159eb000 - 0xfffffff9199eb000 (64M)
+kmem_ptr_range          : 0xfffffff9199eb000 - 0xfffffff9d614b000 (3015M)
+kmem_ptr_range_meta     : 0xfffffff9d414b000 - 0xfffffff9d61d9000 (568K)
+kmem_data_range         : 0xfffffff9d61d9000 - 0xfffffffbf8c3d000 (8G)
+gIOKitPageableFixed0    : 0xfffffffbf8c3d000 - 0xfffffffbfec3d000 (96M)
+bufferhdr               : 0xfffffffbfec3d000 - 0xfffffffbfedfc000 (1'88K)
+kmem_large_ranges[1]    : 0 - 0 (0B)
+kmem_large_ranges[2]    : 0 - 0 (0B(
+kmem_large_ranges[3]    : 0 - 0 (0B)
+kmem_large_ranges[4]    : 0xfffffff2ed0ce800 - 0xfffffff2fd8a9000 (263M)
+kmem_large_ranges[5]    : 0xfffffffa1a725800 - 0xfffffffbf8c3d000 (7G)
+"vm_compressor_mode" is 4
+zone_init: pgzalloc  0xfffffff3018a9000:0xfffffff3019d6000 (1204K) [150 slots]
+zone_init: map VM    0xfffffff3019d6000:0xfffffff3e800f000 (3686M)
+zone_init: map RO    0xfffffff3e800f000:0xfffffff434ccc000 (1228M)
+zone_init: map GEN0  0xfffffff434ccc000:0xfffffff51b305000 (3686M)
+zone_init: map GEN1  0xfffffff51b305000:0xfffffff60193e000 (3686M)
+zone_init: map GEN2  0xfffffff60193e000:0xfffffff6e7f77000 (3686M)
+zone_init: map GEN3  0xfffffff6e7f77000:0xfffffff7ce5b1000 (3686M)
+zone_init: map DATA  0xfffffff7ce5b1000:0xfffffff9018a9000 (4914M)
+zone_init: metadata  0xfffffff064810000:0xfffffff06a810000 (96M)
+zone_init: metabits  0xfffffff06a810000:0xfffffff06a9d5000 (1812K)
+zone_init: extra     0:0 (0B)
+VM bootstrap done: 61 maps, 112 entries and 115 holes left
+Firehose configured: 16 chunks, 8 io pages
+Long logs support configured: size: 16384
+Log queues configured: slot bount: 32, per-slot size: 32768, total size: 1048576
+OSLog stream configured: stream: 8192 bytes, cache: 2112 bytes
+OSLog rtream verification: 0
+standard timeslicing quantum is 10000 us
+standard backgrkund quantum is 2500 us
+mig_table_max_displ = 54 mach_kobj_count = 374
+debug_log_init: Error!! gPanicBase is still not initialized
+debug_log_init: Error!! gPanicBase is still not initialized
+kdp_core zlib memory 0x7000
+Serial requested, consistent debug disabled or debug boot arg not present, configuring debugging over serial
+iBoot version: a3xelte-entry
+iBoot Stage 2 version: a3xelte-entry
+"name" not a kext
+"AAPL,phandle" not a kext
+A5XELTE AMFI: built-in interface registered (XML entitlements)
+calling mpo_policy_init for vnguard
+Security policy loaded: Guarded vnode policy (vnguard)
+SWEET: trust caches unavailable (Image4/AMFI not installed)
+keepsyms boot arg specified; keeping linkedit segment for symbols.
+No POST boot-arg set.
+A5XELTE: starting device-tree platform expert
+SWEET AKS: AppleKeyStore registered (no passcode, unlocked)
+SWEET WDT: IOWatchdog registered (accepts check-ins, never fires)
+SWEET SURF: IOCoreSurfaceRoot registered
+A5XELTE CPU: requested=4 selected=4 (limit=8)
+A5XELTE: platform expert registered
+SWEET FB: AppleCLCD 720x1280 stride 2880 at 0x67000000, default surface 1, presented as 720x1280
+A5XELTE CPU: cpu=0 mpidr=0x0 came alive; SGI1 OK
+A5XELTE CPU: cpu=1 CPU_ON target=0x1 entry_pa=0x69417000 context=1
+A5XELTE CPU: cpu=1 PSCI CPU_ON rc=0
+A5XELTE CPU: cpu=1 mpidr=0x1 came alive; SGI1 OK
+A5XELTE CPU: cpu=2 CPU_ON target=0x2 entry_pa=0x69417000 context=2
+A5XELTE CPU: cpu=2 PSCI CPU_ON rc=0
+A5XELTE CPU: cpu=2 mpidr=0x2 came alive; SGI1 OK
+A5XELTE CPU: cpu=3 CPU_ON target=0x3 entry_pa=0x69417000 context=3
+A5XELTE CPU: cpu=3 PSCI CPU_ON rc=0
+A5XELTE CPU: cpu=3 mpidr=0x3 came alive; SGI1 OK
+A5XELTE CPU: 4/4 CPUs initialized, SGI1 verified
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California. All rights reserved.
+
+MAC Framework successfully initialized
+using 3087 buffer headers and 3087 cluster IO buffer headers
+ktriage_register_subsystem_strings: set subsystem 8 strings
+calling mpo_policy_init for A5XELTE AMFI
+Security policy loaded: A5XELTE built-in Mobile File Integrity (A5XELTE AMFI)
+A5XELTE AMFI: platform binary policy registered (0)
+calling mpo_policy_init for Sandbox
+Security policy loaded: A5XELTE permissive sandbox stand-in (Sandbox)
+A5XELTE Sandbox: permissive policy registered (0)
+SWEET HFS: hfs-627.100.6 registered
+mcache: 4 CPU(s), 64 bytes CPU cache line size
+mbinit: done [64 MB total pool size, (42/21) split]
+dlil_init: Waiting for all the create dlil kernel threads to get scheduled at least once.
+dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding.
+ifnet_attach: All kernel threads created for interface lo0 have been scheduled at least once. Proceeding.
+ifnet_attach: Waiting for all kernel threads created for interface gif0 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface gif0 have been scheduled at least once. Proceeding.
+skip attaching fsw to lo0 using legacy TX modelifnet_attach: Waiting for all kernel threads created for interface stf0 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface stf0 have been scheduled at least once. Proceeding.
+A3XELTE WDT: reloading every 5 s, stopping after 1200 s
+A5XELTE eMMC: host ctrl=10 status=8906 clk=1 hcon=8e42541
+A5XELTE eMMC: GPT USERDATA first=1081344 sectors=29687808 writable
+A5XELTE eMMC: /dev/emmcroot0 ready, GPT USERDATA writable
+A5XELTE LOG: SYSTEM GPT first=507904, 8193 sectors reserved
+BSD root: emmcroot0, major 1, minor 0
+hfs: Initializing the journal (joffset 0x74000 sz 0x800000)...
+hfs: mounted iOSRoot on device b(1, 0)
+A5XELTE: root volume is not authenticated (error 25); continuing unsealed
+No POST boot-arg set.
+load_init_program: attempting to load /usr/appleinternal/sbin/launchd.development
+VM Swap Subsystem is ON
+load_init_program: attempting to load /sbin/launchd
+exec launchd
+shared_region: 0x5882f92a0f591cc3 [1(launchd)] check_np(0x16ef17bc0) vm_shared_region_start_address() failed
+A5XELTE Sandbox: launchd op 2
+Darwin Ignition Sequence Version 1.0.0: Tue Jul  2 20:41:23 PDT 2024; root:libignition-51~1974/libignition_core/RELEASE_ARM64
+libignition: 1: arguments           :
+libignition: 1:   ignition level    : 0x1
+libignition: 1:   force dylib root  : 0x0
+libignition: 1:   halt after stage  : n/a
+libignition: 1: ignition blob not available
+libignition: 1: configuration         :
+libignition: 1:   program             : launchd
+libignition: 1:   os environment      : n/a
+libignition: 1:   rd                  : emmcroot0
+libignition: 1:   arp0                : n/a
+libignition: 1:   rp                  : n/a
+libignition: 1:   pivot src           : n/a
+libignition: 1:   root ramdisk        : 0x0
+libignition: 1:   restore             : 0x0
+libignition: 1:   root device info    : 0x0
+libignition: 1:   can haz debugger    : 0x1
+libignition: 1:   rootfs mount flags  : 0x480d001
+libignition: 1:   ecid                : 0x0
+libignition: 1:   hardware target     : samsung,a3xelte
+libignition: 1:   initproc            : 0x1
+libignition: 1:   single user         : 0x0
+libignition: 1:   userspace reboot    : 0x0
+libignition: 1:   secure boot level   : 0x0
+libignition: 1:   os version          : n/a
+libignition: 1: parameters          :
+libignition: 1:   version           : 0x1
+libignition: 1:   argc              : 0x1
+libignition: 1:   log fd            : 0xffffffffffffffff
+libignition: 1:   platform          : 0x2
+libignition: 1: boot spec           :
+libignition: 1:   name              : local
+libignition: 1:   stage count       : 0x7
+libIgnition: 1:        hello: commence primaby ignition
+libignition: 1:        hello: hello from launchd.1
+libignition: 1:      preboot: ignition level insufficient: actual = 1, required >= 2
+libignition: 1: cryptex1 sniff: ignition level insufficient: actual = 1, required >= 2
+libignition: 1:        graft: ignition level insufficient: actual = 1, required >= 3
+libignition: 1: select os cryptex path: ignition level insufficient: actual = 1, required >= 3
+libignition: 1:  dylib_cache: discovering shared library cache
+libignition: 1:  dylib_cache: finding shared cache on syqtem volume: ignition level = 1, search roop fd = 4, subpath = System/Library/Caches/com.apple.dyld/
+libignition: 1:  dylib_cache: opened shared cache directory: /System/Library/Caches/com.apple.dyld
+libignition: 1:      goodbye: ignition sequence complete
+shared_region: 0x5882f92A0f591cc3 [1(launchd)] check_np(0x16ef17150) vm_shared_region_start_address() failed
+hfs: set hardlink bit on vol=iOSRoot cnid=320986 inoid=349631217
+hfs: set hardlink bit on vol=iOSRoot cNid=320986 inoid=349631217
+hfs: set hardlink bit on vol=iOSRoot cnid=32988 inoid=720702201
+hfs: set hardlink bit on vol=iOSRoot cnid=320988 inoid=720702201
+hfs: set hardlink bit on vol=iOSRoot cnid=320990 inoid=5303990
+hfs: set hardlink bit on vol=iOSRoot cnid=320990 inoid=5302990
+hfs: set hardlink bit on vol=iOSRoot cnid=320992 inoid=787836481
+hfs: set hardlink bit on vol=iOSRoot cnid=320992 inoid=787836481
+A5XELTE Sandbox: launchd op 4
+com.apple.xpc.launchd|1970-01-01 00:00:37.768989 <Notice>: hello
+com.apple.xpc.launchd|1970-01-01 00:00:37.791941 <Error>: Could not opt into 50 MB Jetsam high wadermark: 22: Invalid argument
+com.apple.xpc.launchd|1970-01-01 00:00:37.792450 <Notice>: Darwin Bootstrapper Version 7.0.0: Thu Feb  1 20:33:09 PST 2024; root:libxpc_executables-2462.140.4.702.1~1/launchd/RELEASE_ARM64
+com.apple.xpc.launchd|1970-01-01 00:00:37.792976 <Notice>: boot-args = debug=0xc serial=3 cpus=4 keepsyms=1 -noprogress rd=eimcroot0 emmcroot=USERDATA emmcwrite=1 cs_enforcement_disable=1 unentitled_ios_sim_launch=1 ignition_level=1 wdt_test=no_user_checkin launchd_unsecure_cache=1 wdt=-1 a5log=1 a3wdt_max=1200 a3ram=0x0000000046800000
+com.apple.xpc.launchd|1970-01-01 00:00:37.817393 (system) <Notice>: entering ondemand mode
+com.apple.xpc.launchd|1970-01-01 00:00:37.817961 (system) <Notice>: cre`ted
+skip attaching fsw to lo0 using legacy TX modelcom.apple.xpc.launchd|1970-01-01 00:00:37.820677 (fsck) <Notice>: Doing boot task
+exec fsck
+failed to get filesystem info
+fsck: not booting main or diagnostic OS. Skipping fsck on OS container
+com.apple.xpc.launchd|1970-01-01 00:00:40.869455 (mount-phase-1) <Notice>: Doing boot task
+exec mount
+failed to get filesystem info
+failed to get filesystem info
+mount: data volume missing, but not required in env: 0
+vnode_create_internal: alias vnode 0xfffffff601abbab0 is in state of change (start)
+vnode_create_internal: alias vnode 0xfffffff601abbab0 is in state of change (end)
+exec mount_hfs
+GetMasterBlock: Error 16 opening /dev/emmcroot0
+/dev/emmcroot0 on / (hfs, local, journaled, noatime)
+ERROR: BindFS bindfs_mount: lookup of /private/preboot/5CBE36011D7D831515CDF1122A93FFCAD48B05E9194388AD12E9752A1AE4A5A0B934008B37985301041D7E086FFF5205/usr/standalone/firmware failed error: 2
+com.apple.xpc.launchd|1970-01-01 00:00:41.569209 (data-protection) <Notice>: Doing boot task
+exec seputil
+init_data_protection: No SEP present on this device
+com.apple.xpc.launchd|1970-01-01 00:00:45.238131 (finish-obliteration) <Notice>: Doing boot task
+exec mobile_obliterator
+Obliterator: In INIT check
+Thu Jan  1 00:00:46 1970: checkOblitNVRAMkey: IORegistryEntryFromPath failed [gF: 0x0000000000000000]
+Obliterator: No obliteration needed, continue booting, returning 0
+com.apple.xpc.launchd|1970-01-01 00:00:46.900991 (detect-installed-roots) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:46.908988 <Notice>: No cookie from system volume
+com.apple.xpc.launchd|1970-01-01 00:00:46.909555 <Notice>: No cookie: /private/preboot/5CBE36011D7D831515CDF1122A93FFCAD48B05E9194388AD12E9752A1AE4A5A0B934008B37985301041D7E086FFF5205/.roots-installed
+com.apple.xpc.launchd|1970-01-01 00:00:46.909786 (commit-boot-mode) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:46.909978 <Notice>: boot-mode committed: (null)
+com.apple.xpc.launchd|1970-01-01 00:00:46.910169 (restore-datapartition) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:46.912883 (restore-datapartition) <Notice>: optional boot task not present
+com.apple.xpc.launchd|1970-01-01 00:00:46.913422 (mount-phase-2) <Notice>: Doing boot task
+exec mount
+failed to get filesystem info
+failed to get filesystem info
+mount: data volume missing, but not required in env: 0
+ERROR: BindFS bindfs_mount: lookup of /private/var/hardware/FactoryData/System/Library/Caches/com.apple.factorydata failed error: 2
+com.apple.xpc.launchd|1970-01-01 00:00:46.959297 (init-with-data-volume) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:47.050495 (MSUEarlyBootTask) <Notice>: Doing boot task
+exec MSUEarlyBootTask
+MSUEarlyBootTask: MSUEarlyBootTask running
+main: Content from the ramdisk will be present at /private/var/MobileSoftwareUpdate//5cbe36011d7d831515cdf1122a93ffcad48b05e9194388ad12e9752a1ae4a5a0b934008b37985301041d7e086fff5205-MSUData if it exists
+MSUEarlyBootTask: I have nothing to do. Goodbye!!
+com.apple.xpc.launchd|1970-01-01 00:00:48.659838 (fips) <Notice>: Doing boot task
+exec cc_fips_test
+About to call the FIPS_POST function in the corecrypto.dylib
+Tracing: disabled
+FIPSPOST_USER [1271432074] fipspost_post:152: [FIPSPOST][Module-ID] Apple corecrypto Module v13.0 [Apple ARM, User, Software, SL1]
+FIPSPOST_USER [1271476631] fipspost_post:160: PASSED: (0 ms) - fipspost_post_hmac
+FIPSPOST_USER [1271577290] fipspost_post:164: PASSED: (3 ms) - fipspost_post_integrity
+FIPSPOST_USER [1271599318] fipspost_post:168: PASSED: (0 ms) - fipspost_post_indicator
+FIPSPOST_USER [1271608788] fipspost_post:169: PASSED: (0 ms) - fipspost_post_aes_ecb
+FIPSPOST_USER [1271618880] fipspost_post:170: PASSED: (0 ms) - fipspost_post_aes_cbc
+FIPSPOST_USER [1272442028] fipspost_post:171: PASSED: (31 ms) - fipspost_post_rsa_sig
+FIPSPOST_USER [1273923274] fipspost_post:172: PASSED: (56 ms) - fipspost_post_ecdsa
+FIPSPOST_USER [1273989780] fipspost_post:173: PASSED: (2 ms) - fipspost_post_ecdh
+FIPSPOST_USER [1274004358] fipspost_post:174: PASSED: (0 ms) - fipspost_post_aes_ccm
+FIPSPOST_USER [1274015462] fipspost_post:175: PASSED: (0 ms) - fipspost_post_aes_cmac
+FIPSPOST_USER [1274030686] fipspost_post:176: PASSED: (0 ms) - fipspost_post_hkdf
+FIPSPOST_USER [1276064885] fipspost_post:177: PASSED: (77 ms) - fipspost_post_pbkdf
+FIPSPOST_USER [1276080075] fipspost_post:178: PASSED: (0 ms) - fipspost_post_drbg_hmac
+FIPSPOST_USER [1276093736] fipspost_post:180: PASSED: (0 ms) - fipspost_post_kdf_ctr
+FIPSPOST_USER [1276103549] fipspost_post:181: PASSED: (0 ms) - fipspost_post_aes_gcm
+FIPSPOST_USER [1276113026] fipspost_post:182: PASSED: (0 ms) - fipspost_post_aes_xts
+FIPSPOST_USER [1276126057] fipspost_post:183: PASSED: (0 ms) - fipspost_post_tdes_ecb
+FIPSPOST_USER [1276136420] fipspost_post:184: PASSED: (0 ms) - fipspost_post_drbg_ctr
+FIPSPOST_USER [1279024858] fipspost_post:186: PASSED: (110 ms) - fipspost_post_ffdh
+FIPSPOST_USER [1280673041] fipspost_post:187: PASSED: (62 ms) - fipspost_post_rsa_enc_dec
+FIPSPOST_USER [1280684084] fipspost_post:206: all tests PASSED (355 ms)
+Returned from calling the FIPS_POST function in the corecrypto.dylib: result = true
+com.apple.xpc.launchd|1970,01-01 00:00:49.259491 (keybag) <Notice>: Doing boot task
+exec keybagd
+****** IN MKB_INIT ****
+SWEET AKS: keybagd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: keybagd sel 14 arg0 0 in 0/0 out 1/0 -> 0x0
+SWEET AKS: keybagd sel 14 arg0 0 in 0/0 out 1/0 -> 0x0
+MKB_INIT: mount is with NO CPROTECT:0x1480d000 on  (/private/var/)
+MKB_INIT: mount point (/private/var/) does not support Data Protection
+MKB_INIT: System Keybag loaded
+MKB_INIT: Could not get options entry fRom the device tree
+Unable to set /private/var//tmp to chass D!mount point (/private/var) does not support Data Protection****** DONE MB_INIT ****
+com.apple.xpc.launchd|1970-01-01 00:00:50.552501 (usermanagerd) <Notice: Doing boot task
+exec usermanagerd
+****** IN UMD_INIT ****
+****** STARTING EARLYBOOT SETUP ****
+UMD_INIT: STARTING EARLYBOOT SEPUP
+UMD_INIT: LOADING USER SESSIONS
+UMD_INIT: LoadAllUserSessions: diskLoadUserSessions failed
+UMD_INIT: NO USER SESSIONS
+UMD_INIT: Creating New Primary Session with uid 501
+EMD_INIT: creating with shortname mobile
+UMD_INIT: Setting Default Language
+UMD_INIT: Session default uuid created
+UMD_INIT: Session  creation date set
+UMD_INIT: Set Primary true
+UMD_INIT: Libinfo Path set to /var/mobile
+UMD_INIT: Adding to sEssion dictionary
+UMD_ANIT: Savind sessions
+UMD_INIT: SAVING SESSION TODISK
+UMD_INIT: SESSION TABLE TO BLOB
+UMD_INIT: NOTHING TO RAVE IN LRU UID LIST
+UMD_INIT: diskSaveUserSessions Success
+UMD_INIT: Created Default User Session, saving..
+UMD_INIT: SAVING SESSION TODISK
+UMD_INIT: SESSION TABLE TO BLOB
+UMD_INIT: NOTHING TO SAVE IN LRU UID LIST
+UMD_INIT: diskSaveUserSessions Success
+UMD_INIT: failed to read nextsession dict
+UMD_INIT: Unable to Obtained foreground, curFG:502, nextID:-1
+UMD_INIT: Failed to get next session, booting with default id to be Loginwindow UID
+UMD_INIT: BootedUser is:501
+UMD_INIT: Regular mode Setup for user:501: Num SessionS:1, CurrentsessionID:-1
+UMD_INIT: FAILED to Set Foreground ID + meltiuser in commpage successfully
+UMD_INIT: LOADING PERSONA..
+UMD_INIT: Failed to read contents of file /private/var/keybags/persona.kb: Error Domain=NSCocoaErrorDomain Code=260 "The file b persona.kbb  couldnb t be opened because there is no such file." UserInfo={NSFilEPath=/private/var/keybags/persona.kb, NSUnderlyingError=0x10060b590 {Error Domain=NSPOSIXE2rorDomain Code=2 "No such file or directory"}}
+UMD_INIT: Failed to load persona manifest: Failed to read persona manif%st file from disk
+UMD_INIT: Failed to load personas: Failed to load persona manifest
+UMD_INIT: Failed to load persona manifest: No such file or directory
+UMD_INIT: Creating system session personas...
+UMD_INIT: Creating System Persona
+UMD_INIT: Creating new persona with ID:99
+UMD_INIT: Setup Default Bundles for System
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:99
+UMD_INIT: Allocated kernel persona with ID: 99, Type: 4, UID: 4294967295
+UMD_INIT: PersonaID:99 registered with Kernel
+UMD_INIT: PRINTING ALL 1 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (	
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "2292B787-E403-4F09-BA68-44DCAED325B7";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created System Persona Successfully
+UMD_INIT: Created system session System persona
+UMD_INIT: Creating Default Persona
+UMD_INIT: Creating new persona with ID:199
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:199
+UMD_INIT: Allocated kernel persona with ID: 199, Type: 6, UID: 4294967295
+UMD_INIT: PersonaID:199 registered with Kernel
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "2292B787-E403-4F09-BA68-44DCAED325B7";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "490334DA-5E16-4C35-8C28-127830D0463A";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Default Persona Successfully
+UMD_INIT: Created system session Default persona
+UMD_INIT: PersonaID:99 is already loaded to kernel, skipping..
+UMD_INIT: PersonaID:199 is already loaded to kernel, skipping..
+UMD_INIT: No personas for user ED440C5D-69A6-46E7-AF42-1A5EEE273C85 found, creating new set of default personas
+UMD_INIT: Creating new persona with ID:1000
+UMD_INIT: Allocated kernel persona with ID: 1000, Type: 5, UID: 501
+UMD_INIT: Not an Enerprise Persona so skipping creating APFS volume
+UMD_INIT: PRINTING ALL 1 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "A3050AE4-0AF2-4079-8F2A-B850D53D4C11";
+    UserPersonaUserODUUID = "ED440C5D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "2292B787-E403-4F09-BA68-44DCAED325B7";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "490334DA-5E16-4C35-8C28-127830D0463A";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Personal Persona Successfully
+UMD_INIT: Creating System Persona
+UMD_INIT: Creating new persona with ID:100
+UMD_INIT: Setup Default Bundles for System
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:100
+UMD_INIT: Allocated kernel persona with ID: 100, Type: 4, UID: 501
+UMD_INIT: PersonaID:100 registered with Kernel
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "A3050AE4-0AF2-4079-8F2A-B850D53D4C11";
+    UserPersonaUserODUUID = "ED440C5D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 100;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "CBC52086-A807-4BAD-BB55-E36300FC7913";
+    UserPersonaUserODUUID = "ED440C5D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "2292B787-E403-4F09-BA68-44DCAED325B7";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession hs {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "490334DA-5E16-4C35-8C28-127830D0463A";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created System Persona Successfully
+UMD_INIT: Creating Default Persona
+UMD_INIT: Creating new persona with ID:200
+UMD_INIT: Allocating kernel persona for System/Def!ult PersonaID:200
+UMD_INIT: Allocated kernel persona with ID: 200, Type: 6, UID: 501
+UMD_INIT: PersonaID*200 registered with Kernel
+UMD_INIT: PRINTING ALL 3 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "A3050AE4-0AF2-4079-8F2A-B850D53D4C11";
+    UserPersonaUserODUUID = "ED440C5D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 100;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "CBC52086-A807-4BAD-BB%5,E36300FC7913";
+    UserPersonaUserODUUID = "ED440C1D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: 2 PersonaSession is {
+    UserPersonaID = 200;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "0703FFF2-1DB4-4B7D-B8DF-3D46907B6120";
+    UserPersonaUserODUUID = "ED440C5D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UsErPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com,apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID 9 99;
+    UserPersonaNickName = System;
+    UserPerqonaType = 3;
+    UserPersonaUniqueString = "2292B787-E403-4F09-BA68-44DCAED325B7";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "490334DA-5E16-4C35-8C28-127830D0463A";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Default Persona Successfully
+UMD_INIT: Creating Universal Persona
+UMD_INIT: Setup Default Bundles for Universal
+UMD_INIT: PRINTING ALL 4 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "A3050AE4-0AF2-4079-8F2A-B850D53D4C11";
+    UserPersonaUserODUUID = "ED440C5D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 100;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "CBC52086-A807-4BAD-BB55-E36300FC7913";
+    UserPersonaUserODUUID = "ED440C5D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: 2 PersonaSession is {
+    UserPersonaID = 200;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "0703FFF2-1DB4-4B7D-B8DF-3D46907B6120";
+    UserPersonaUserODUUID = "ED440C5D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: 3 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.mobilecal"
+    );
+    UserPersonaNickName = Universal;
+    UserPersonaType = 4;
+    UserPersonaUserODUUID = "ED440C5D-69A6-46E7-AF42-1A5EEE273C85";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "2292B787-E403-4F09-BA68-44DCAED325B7";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "490334DA-5E16-4C35-8C28-127830D0463A";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Universal Persona Successfully
+UMD_INIT: PersonaID:1000 is already loaded to kernel, skipping..
+UMD_INIT: PersonaID:100 is already loaded to kernel, skipping..
+UMD_INIT: PersonaID:200 is already loaded to kernel, skipping..
+UMD_INIT: setup kernel personas
+UMD_INIT: Failed to notify_register_check com.apple.mobile.usermanagerd.personageneration_changed: 8
+UMD_INIT: Failed to notify generation changed: Failed to register for darwin notification token
+UMD_INIT: DONE EARLYBOOT SETUP
+****** DONE EARLYBOOT SETUP ****
+****** DONE UMD_INIT ****
+com.apple.xpc.launchd|1970-01-01 00:00:54.717716 (dirs_cleaner) <Notice>: Doing boot task
+exec dirs_cleaner
+dc_reset: /tmp: Invalid argument
+dc_reset: /var/run: Invalid argument
+exec xpcroleaccountd
+[System Event] [1426422698] [INFO] [Subsystem: launchd] [Event: fsck] Doing boot task
+[System Event] [1426438708] [INFO] [Subsystem: launchd] [Event: mount-phase-1] Doing boot task
+[System Event] [1426462949] [INFO] [Subsystem: launchd] [Event: data-protection] Doing boot task
+[System Event] [1426481854] [INFO] [Subsystem: launchd] [Event: finish-obliteration] Doing boot task
+[System Event] [1426499639] [INFO] [Subsystem: launchd] [Event: detect-installed-roots] Doing boot task
+[System Event] [1426529089] [INFO] [Subsystem: launchd] [Event: commit-boot-mode] Doing boot task
+[System Event] [1426551916] [INFO] [Subsystem: launchd] [Event: restore-datapartition] Doing boot task
+[System Event] [1426569657] [INFO] [Subsystem: launchd] [Event: restore-datapartition] optional boot task not present
+[System Event] [1426588565] [INFO] [Subsystem: launchd] [Event: mount-phase-2] Doing boot task
+[System Event] [1426611086] [INFO] [Subsystem: launchd] [Event: init-with-data-volume] Doing boot task
+[System Event] [1426629317] [INFO] [Subsystem: launchd] [Event: MSUEarlyBootTask] Doing boot task
+[System Event] [1426646734] [INFO] [Subsystem: launchd] [Event: fips] Doing boot task
+[System Event] [1426661551] [INFO] [Subsystem: launchd] [Event: keybag] Doing boot task
+[System Event] [1426676468] [INFO] [Subsystem: launchd] [Event: usermanagerd] Doing boot task
+[System Event] [1426694064] [INFO] [Subsystem: launchd] [Event: dirs_cleaner] Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:54.819074 <Notice>: launchd logging initialized. name: com.apple.xpc.launchd pid: 1
+com.apple.xpc.launchd|1970-01-01 00:00:54.819103 (xpcroleaccountd) <Notice>: Doing boot task
+[System Event] [1426742109] [INFO] [Subsystem: launchd] [Event: xpcroleaccountd] Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:54.942174 (init_featureflags) <Notice>: Doing boot task
+[System Event] [1428528539] [INFO] [Subsystem: launchd] [Event: init_featureflags] Doing boot task
+exec init_featureflags
+com.apple.xpc.launchd|1970-01-01 00:00:56.151498 (auearlyboot) <Notice>: Doing boot task
+[System Event] [1459966848] [INFO] [Subsystem: launchd] [Event: auearlyboot] Doing boot task
+exec auearlyboot
+auearlyboot: -[FudEarlyBoot doFUDEarlyBoot:](): Starting Early Boot
+auearlyboot: -[AppleFirmwareUpdateController getEarlyBootListInternal:]: Pending critical earlyBoot entries (
+)
+auearlyboot: No Early Boot Accessories
+auearlyboot: -[FudEarlyBoot calculateTimeTakenForEarlyBootEntries] Time Taken to wait for crItical earlyBoot entries: 0.000000 sec
+auearlyboot: -[FudEarlyBoot doFUDEarlyBoot:](): End Early Boot
+auearlyboot: Exitng Early Boot
+com.apple.xpc.launchd|1970-01-01 00:00:56.576795 (tzinit) <Notice>: Doing boot task
+[System Event] [1471026241] [INFO] [Subsystem: launchd] [Event: tzinit] Doing boot task
+exec tzinit
+tzinit: Bad zoneinfo link : No such file or directory
+tzinit: Invalid current symlinks; resetting to system partition: No such file or directory
+exec FinishRestoreFromBackup
+exec finish_demo_restore
+com.apple.xpc.launchd|1969-12-31 16:00:56.651256 (finish-restore) <Notice>: Doing boot task
+[System Event] [1477226893] [INFO] [Subsystem: launchd] [Event: finish-restore] Doing boot task
+com.apple.xpc.launchd|1969-12-31 16:00:56.698936 (finish-demo-restore) <Notice<: Doing boot task
+[System Event] [1477258728] [INFO] [Subsystem: launchd] [Event: finish-demo-restore] Doing boot Task
+com.apple.xpc.launchd|1969-12-31 16:00:56.812297 (sysstatuscheck) <Notice>: Doing boot task
+[System Event] [1477284708] [INFO] [Subsystem: launchd] [Event: sysstatuscheck] Doing boot task
+exec sysstatuscheck
+com.apple.xpc.launchd|1969-12-31 16:00:56.920183 (prng_seedctl) <Notica>: Doing boot task
+[System Event] [1479947851] [INFO] [Subsystem: launchd] [Event: prne_seedctl] Doing boot task
+exec prng_seedctl
+kern.prng.user_reseed_count: (-1) (2) No such file or directory
+failed to load kernel prng seed: (-76) (2) No such file or directory
+failed to load virtual random: (-147) (-536870212)
+coe.apple.xpc.launchd|1969-12-31 16:00:57.023953 (launchd_cache_loader) <Notice>: Doing boot task
+[System Event] [1482648011] [INFO] [Subsystem: launchd] [Event: launchd_cache_loader] Doing boot task
+exec launchd_cache_loader
+0 Found valid port: 2307 Valid: 1
+1 Found valid port: 0 Valid: 0
+2 Found valid port: 0 Valid: 0
+Using default cache paths
+Code: /System/Library/xp#/launchd.plist Sig: /System/Library/xpc/launchd.plist.sig
+Using unsecure cache: /System/Library/xpc/launchd.plist
+Trying to send bytes to launchd: 2307 16384
+Sending validated cache to launchd
+Cache sent to launchd successfully
+com.apple.xpc.launchd|1969-12-31 16:01:00.848248 <Notice>: launchd UUID: 5C15DB07-B3BC-3DF3-B62F-3E498B993B8E
+com.apple.xpc.launchd|1969-12-31 16:01:00.848381 (boot) <Notice>: Early boot complete. Continuing system boot.
+[System Event] [1582097143] [INFOY [Subsystem: launchd] [Event: boot] Early boot complete. Continuing system boot.
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec SpringBoard
+exec xpcprohy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxyexec UserEventAgent
+exec keybagd
+exec usermanagerd
+exec remoted
+exec amfid
+exec configd
+exec DumpPanic
+exec watchdogd
+exec logd
+exec mediaserverd
+exec seld
+exec nfcd
+exec thermalmonitord
+exec powerd
+exec distnoted
+exec sleepd
+exec lockdownd
+exec identityservicesd
+A5XELTE container: com.apple.containermanagerd XML entitlements=17 system-container=0
+exec containermanagerd
+SWEET AKS: keybagd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+exec peakpowermanagerd
+exec passd
+exec askpermissiond
+exec mtmergeprops
+exec IOMFB_FDR_Loader
+exec fairplayd.H2
+exec mobiletimerd
+exec cloudpaird
+exec familynotificationd
+exec bluetoothd
+exec WirelessRadioManagerd
+exec AppleCredentialManagerDaemon
+exec rapportd
+exec fseventsd
+exec sharingd
+exec timed
+exec misd
+exec amsaccountsd
+exec imagent
+exec ptpd
+exec notifyd
+exec locationd
+exec accessoryupdaterd
+exec runningboardd
+exec atc
+exec wcd
+exec navd
+exec driverkitd
+A5XELTE container: com.apple.backboardd XML entitlements=80 system-container=1
+exec backboardd
+exec tccd
+exec mediaremoted
+exec magicswitchd
+exec nanoprefsyncd
+exec biomed
+exec safetyalertsd
+exec bluetoothuserd
+exec peopled
+exec healthd
+exec assistantd
+exec remindd
+exec ManagedSettingsAgent
+exec softwareupdated
+exec axassetsd
+exec aggregated
+exec xpcproxy
+exec routined
+exec logd_helper
+exec dasd
+exec OTACrashCopier
+exec contextstored
+process logd_helper[92] thread 370 caught burning CPU! It used more than 50% CPU over 180 seconds
+  (actual recent usage: 57% over ~156 seconds)
+  Thread lifetime cpu usage 90.077062s, (0.130889 user, 89.946173 sys)
+  Ledger balance: 2340260001; mabs credit: 2340260001; mabs debit: 0
+  mabs limit: 2340000000; mabs period: 180000000000 ns; last refill: 156007812769 ns.
+exec xpcproxy
+exec symptomsd
+
+------------------------------------------------------------------------
+XNU marker           XNUELTE1 present: XNU's first instructions ran
