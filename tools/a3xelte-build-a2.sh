@@ -3,15 +3,17 @@
 #   tools/a3xelte-build-a2.sh KERNEL [OUT_DIR]
 # KERNEL: kernel.development.a5xelte from the xnu.yml CI artifact (MACHINE_CONFIG=A5XELTE,
 # series xnu/a3xelte-series.txt). Writes OUT_DIR/{a3xelte.adt,payload.bin,boot-a2-xnu.img}.
-# The command line must not enable storage access (rule 1): emmcprobe, emmcroot, emmcwrite,
-# a5log and rd= are refused. -noprogress: the macOS-target XNU otherwise asserts in pe_init.c:314 (no video size in boot_args).
+# The command line must not enable storage writes (rule 1): emmcwrite and a5log are refused. -noprogress: the macOS-target XNU otherwise asserts in pe_init.c:314 (no video size in boot_args).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 kernel=$1
 out=${2:-$root/out/a2}
 cmdline=${A2_CMDLINE:-debug=0xc serial=3 cpus=4 keepsyms=1 -noprogress}
+# Storage writes need emmcwrite=1 (USERDATA root) or a5log (SYSTEM ring): refused until the
+# milestone that writes those partitions. emmcprobe/emmcroot alone are read-only
+# (bsd/dev/a5xelte_emmc.c: emmc_write_sector refuses without those flags).
 case " $cmdline" in
-    *emmc*|*a5log*|*" rd="*) echo "refused: storage boot-arg in '$cmdline'" >&2; exit 1 ;;
+    *emmcwrite*|*a5log*) echo "refused: storage-write boot-arg in '$cmdline'" >&2; exit 1 ;;
 esac
 python3 "$root/tools/a3xelte-check-lse.py" "$kernel" || { echo "refused: kernel has LSE atomics (A53 traps them)" >&2; exit 1; }
 mkdir -p "$out"
