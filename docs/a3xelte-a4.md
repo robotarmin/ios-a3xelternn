@@ -27,7 +27,7 @@ pkexec /usr/bin/bash tools/mkiosroot.sh $I/087-86694-044.dmg $I/087-86588-047.dm
 pkexec /usr/bin/bash tools/a3xelte-a4-root.sh out/a4/ios-root.img
 A4=1 A2_CMDLINE="debug=0xc serial=3 cpus=4 keepsyms=1 -noprogress rd=emmcroot0 emmcroot=USERDATA emmcwrite=1 \
 cs_enforcement_disable=1 unentitled_ios_sim_launch=1 ignition_level=1 wdt_test=no_user_checkin \
-launchd_unsecure_cache=1 wdt=-1 a5log=1 a3wdt_max=300" \
+launchd_unsecure_cache=1 wdt=-1 a5log=1 a3wdt_max=600" \
     tools/a3xelte-build-a2.sh out/ci-RUN_ID/kernel.development.a5xelte out/a4
 ```
 
