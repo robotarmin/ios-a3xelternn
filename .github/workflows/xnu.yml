@@ -27,9 +27,8 @@ on:
       - "xnu/patches/**"
       - ".github/workflows/xnu.yml"
 
-concurrency:
-  group: xnu-${{ github.ref }}
-  cancel-in-progress: true
+# No concurrency group: runs on one branch build side by side (e.g. a cache fill next to
+# a kernel test build) instead of cancelling each other. Cancel stale runs by hand.
 
 env:
   DXB_REPO: https://github.com/blacktop/darwin-xnu-build
