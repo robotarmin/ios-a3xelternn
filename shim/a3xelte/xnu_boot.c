@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only
  * Minimal Samsung EL1/MMU-off loader for mkpayload.py version 1.
  * a3xelte (SM-A310F) copy of shim/a5xelte/xnu_boot.c: our watchdog, our
- * 256 MiB RAM window, 720x1280 display console. Single CPU, 4 KiB XNU.
+ * 640 MiB RAM window, 720x1280 display console. Single CPU, 4 KiB XNU.
  */
 #include <stdint.h>
 #include "../fdt.h"
@@ -9,10 +9,12 @@
 #include "watchdog.h"
 
 #define LOG_BASE 0x469ff000UL
-/* a3xelte (SM-A310F) XNU window. 0x80000000 is the A5 base (1 GiB aligned);
- * it ends below the modem carve-out at 0x90000000 (docs/a3xelte-hardware.md
- * section 2; live DT reserved-memory starts at 0x99000000). */
-#define RAM_BASE 0x80000000UL
+/* a3xelte (SM-A310F) XNU window, 640 MiB of plain System RAM: above S-Boot's
+ * framebuffer (0x67000000 + 720*1280*4) and below the modem carve-out at
+ * 0x90000000 (docs/a3xelte-hardware.md section 2; live DT reserved-memory
+ * starts at 0x99000000). A2 used 0x80000000-0x90000000. The BOOT payload
+ * (S-Boot puts it at 0x42000000) must end below RAM_BASE: checked below. */
+#define RAM_BASE 0x68000000UL
 #define RAM_END  0x90000000UL
 #define PAGE_SIZE 4096UL
 #define BOOT_LINE_LENGTH 608
@@ -163,7 +165,7 @@ uintptr_t a3_prepare_xnu(uintptr_t fdt, volatile uint64_t *log)
     log[10] = (uint64_t)-1;
     if (!fdt_chosen_u64(fdt, "linux,initrd-start", &rd_start) ||
         !fdt_chosen_u64(fdt, "linux,initrd-end", &rd_end) ||
-        rd_start < 0x40000000ULL || rd_end > RAM_END || rd_end <= rd_start)
+        rd_start < 0x40000000ULL || rd_end > RAM_BASE || rd_end <= rd_start)
         return 0;
     log[11] = rd_start;
     log[12] = rd_end;

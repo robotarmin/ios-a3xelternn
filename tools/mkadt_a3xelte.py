@@ -3,14 +3,17 @@
 
 Starts from tools/mkadt_a5xelte.py (same Exynos 7580 SoC, D211AP identity) and
 changes what differs on the SM-A310F (docs/a3xelte-hardware.md):
-  * dram-base 0x80000000, dram-size 0x10000000: the 256 MiB A2 window below the
-    modem carve-out at 0x90000000 (section 2).
+  * dram-base 0x68000000, dram-size 0x28000000 (640 MiB, A4; A2 used 0x80000000 +
+    256 MiB): plain System RAM between S-Boot's framebuffer (0x67000000 + 3.5 MiB)
+    and the modem carve-out at 0x90000000 (section 2). The ESS log (0x46000000),
+    the FDT (0x48000000), the BOOT payload (0x42000000) and the framebuffer all
+    stay outside it.
   * four Cortex-A53 cores, MPIDR 0..3, cluster 0 only (section 1, QDTSI:96-145).
   * 720x1280 display and early framebuffer, stride 2880 (section 10).
   * no gpu node (the A5 stage-1 G3D nub; GPU power is out of scope, rule 4).
 The `a5xelte-fbcon` / `a5xelte-emmc` node names stay: the kernel looks them up
 by those names (pexpert/arm/pe_serial.c). The eMMC node is inert unless the
-command line asks for emmcprobe/emmcroot, which the A2 packer refuses.
+command line asks for emmcprobe/emmcroot (A3+); writes need A4=1 in the packer.
 """
 import argparse
 from pathlib import Path
@@ -19,8 +22,8 @@ import adt
 import mkadt
 from mkadt_a5xelte import build as build_a5, child, set_prop
 
-DRAM_BASE = 0x80000000
-DRAM_SIZE = 0x10000000
+DRAM_BASE = 0x68000000
+DRAM_SIZE = 0x28000000
 WIDTH, HEIGHT = 720, 1280
 STRIDE = WIDTH * 4
 FB_BASE = 0x67000000

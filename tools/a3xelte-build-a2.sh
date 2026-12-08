@@ -38,7 +38,7 @@ magic, ver, nsegs = struct.unpack_from('<8sII', p, 0)
 vb, entry, adt_off, adt_size, kend, phys, mem = struct.unpack_from('<7Q', p, 0x10)
 cl = p[0x48:0x48 + 608].split(b'\0')[0].decode()
 assert magic == b'SWEETXNU' and ver == 1
-assert phys == 0x80000000 and mem == 0x10000000, (hex(phys), hex(mem))
+assert phys == 0x68000000 and mem == 0x28000000, (hex(phys), hex(mem))
 kernel_pa_end = phys + (kend - vb)  # includes the RAM disk segment when present
 assert kernel_pa_end + adt_size + 0x2000 < phys + mem
 print(f'payload: {len(p)} bytes, {nsegs} segs, entry PA {phys + entry - vb:#x}, '
