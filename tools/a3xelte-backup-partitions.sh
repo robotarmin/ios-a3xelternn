@@ -92,6 +92,15 @@ echo "  reading first 8 MiB of mmcblk0 -> disk_head_8M.img"
 adb exec-out "dd if=/dev/block/mmcblk0 bs=1048576 count=8 2>/dev/null" > "$out/disk_head_8M.img"
 $HOSTHASH "$out/disk_head_8M.img" >> "$out/${HASH^^}SUMS.host-only"
 
+# Backup GPT: last 1 MiB of the user area (a repartition rewrites it too).
+sectors=$(ash "cat /sys/block/mmcblk0/size")
+skip=$(( sectors / 2048 - 1 ))
+echo "  reading last 1 MiB of mmcblk0 (from MiB $skip) -> disk_tail_1M.img"
+adb exec-out "dd if=/dev/block/mmcblk0 bs=1048576 skip=$skip count=1 2>/dev/null" > "$out/disk_tail_1M.img"
+echo "$sectors" > "$out/mmcblk0_sectors.txt"
+$HOSTHASH "$out/disk_tail_1M.img" >> "$out/${HASH^^}SUMS.host-only"
+ash "for d in /sys/block/mmcblk0/mmcblk0p*; do echo \${d##*p} \$(grep PARTNAME \$d/uevent) \$(cat \$d/start) \$(cat \$d/size); done" > "$out/partition_geometry.txt"
+
 if [ $fail = 0 ]; then
   echo "OK: all partitions verified against on-device $HASH."
 else

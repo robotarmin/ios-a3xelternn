@@ -21,6 +21,7 @@ Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
 | XNU build | GitHub Actions macOS runner (`.github/workflows/xnu.yml`) on the owner's GitHub fork. |
 | UART | None (no jig). Feedback goes through the screen and `/proc/last_kmsg` in TWRP. |
 | Backups | Full and EFS backup waived (no OS installed). Only BOOT was read (`stock/boot-stock.img`). |
+| Repartition | **Owner decision 2026-12-08**, after a full verified backup: one `heimdall flash --repartition` with the phone's own PIT edited by `tools/a3xelte-pit.py` (SYSTEM 3000 → 64 MiB, HIDDEN 200 → 16 MiB, CACHE moved, USERDATA to the end of the eMMC, about 14,499 MiB). Entries 1–19 unchanged. A one-off exception to "never write the GPT / never `--repartition`". |
 
 ## iOS root size vs USERDATA (measured 2026-12-08)
 
