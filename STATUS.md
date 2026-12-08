@@ -28,6 +28,6 @@ Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our 
 | Hang → TWRP automatically (redirect on watchdog reset) | **works on hardware** | `hwlogs/a1-hold-redirect-20261208-181241/last_kmsg.txt:24483-24984`: hold image hangs, `WDT2_RST`, INFORM3 = 0, our image redirects, `SW_RST` + "INFORM3 = 12345674 ... REBOOT_MODE to 4", TWRP after 85 s with no keys. The hung run's record survived (`probe_record.txt`, stage 8, both copies OK). Needed because a watchdog reset clears INFORM3 (`hwlogs/a1-hold-20261208-180836/last_kmsg.txt:22894`) |
 | A2 loader + XNU entry marker, a3xelte RAM window + ADT, 720×1280 console | not started | – |
 | A3 4 cores, GICv2, timer, RAM-disk root, eMMC read | not started | – |
-| A4 iOS 16.7.x (iPhone 8) root on USERDATA p23, log ring on SYSTEM p20, launchd → SpringBoard | not started | – |
+| A4 iOS 16.7.16 (iPhone 8 Plus) root on USERDATA p23, log ring on SYSTEM p20, launchd → SpringBoard | not started | – |
 | A5 display bridge 720×1280, keys, IST3032C touch | not started | – |
 | XNU CI build (GitHub Actions on owner's fork) | not started | needs `gh` + fork |

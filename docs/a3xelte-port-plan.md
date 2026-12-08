@@ -15,8 +15,8 @@ Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
 
 | Topic | Decision |
 |---|---|
-| iOS version | iOS 16.7.x (XNU 8796), as the A5 port. iOS 12.5.7 / n56ap is the fallback. |
-| IPSW | **iPhone 8**, iOS 16.7.x (750×1334, the closest Apple panel to our 720×1280). The A5 used iPhone 8 Plus, so the device identity in the ADT must be adapted. |
+| iOS version | iOS 16.7.16 (20H392, XNU 8796), as the A5 port. iOS 12.5.7 / n56ap is the fallback. |
+| IPSW | **iPhone 8 Plus**, `iPhone_5.5_P3_16.7.16_20H392_Restore.ipsw` (`D211AP`), the exact file the A5 port reached the home screen with. Changed 2026-12-08 from iPhone 8: upstream staging, ADT identity and userland fixes are keyed to it, and 1080×1920 scales to 720×1280 at exactly 2/3. Its memory limits assume 3 GB; ours is 1.5 GB (jetsam tuning in A4). iPhone 8 (`iPhone_4.7_P3`) stays the fallback. |
 | iOS root | **Internal eMMC**, like the A5: iOS root on USERDATA p23, log ring on SYSTEM p20. This replaces the original microSD rule. |
 | XNU build | GitHub Actions macOS runner (`.github/workflows/xnu.yml`) on the owner's GitHub fork. |
 | UART | None (no jig). Feedback goes through the screen and `/proc/last_kmsg` in TWRP. |
@@ -54,7 +54,7 @@ Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
 | Entry / load | EL1, Image `0x40205000`, FDT `0x48000000`, ramdisk `0x42000000` | same addresses observed; **EL1 confirmed** (`hwlogs/a1-probe-20261208-180437/probe_record.txt`) | – | `sboot_log_excerpt.txt:221,256,298-300` |
 | Log page | `0x469FF000` (last page of ESS `log_kernel`) | same region exists (`log_kernel` `0x46800000`+2 MiB) | `shim/a5xelte/*.S`, `xnu_boot.c:10` | `hwlogs/.../dmesg.txt:90` |
 | eMMC | DW-MMC `0x13540000`, GPT SYSTEM p20 / USERDATA p23 | same controller; p20 = 3000 MiB, p23 = 11376 MiB | patches `0104`, `0108`, `0110` | `hwlogs/.../proc_partitions.txt` |
-| Userland | iPhone 8 Plus 16.7.16 (`d211ap`) | iPhone 8 16.7.x (to be chosen: `d20ap`/`d201ap`) | `tools/mkadt_a5xelte.py`, userland tweaks | owner decision |
+| Userland | iPhone 8 Plus 16.7.16 (`d211ap`) | same IPSW; display bridge scales 1080×1920 to 720×1280 | `tools/mkadt_a5xelte.py`, userland tweaks | owner decision 2026-12-08 |
 | RAM pressure | 2 GB | 1.5 GB, so jetsam limits need care | – | – |
 
 ## Milestones (replace the original M1–M5)
@@ -64,7 +64,7 @@ Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
 | **A1** | `probe4k` on our phone: EL, 4 KiB MMU, CNTFRQ, marker in `last_kmsg`, auto-reboot to TWRP. Watchdog moved to `0x101C0000`. | `shim/a5xelte/probe4k.S`, `build-probe4k.sh`, `tools/a5xelte-pack-probe.py` | BOOT |
 | **A2** | Loader + XNU entry marker (`XNUELTE1`) with our RAM window and an a3xelte ADT. First XNU text on the 720×1280 screen. | `build-xnu-boot.sh`, `mkadt_a5xelte.py` → `mkadt_a3xelte.py`, CI `xnu.yml` | BOOT |
 | **A3** | 4 cores, GICv2 SGI, timer, RAM-disk root mount, eMMC read. | patches `0082`–`0112` | BOOT |
-| **A4** | iOS 16 (iPhone 8) root on USERDATA, log ring on SYSTEM, launchd → SpringBoard. | `0104`–`0110`, root staging tools | BOOT, SYSTEM, USERDATA |
+| **A4** | iOS 16.7.16 (iPhone 8 Plus) root on USERDATA, log ring on SYSTEM, launchd → SpringBoard. | `0104`–`0110`, root staging tools | BOOT, SYSTEM, USERDATA |
 | **A5** | Display bridge at 720×1280, keys, IST3032C touch (PMIC question first). | `0109`, `0118`–`0123` | BOOT |
 | later | GPU (Mali-T720 work upstream), battery, Wi-Fi | upstream GPU series | – |
 
