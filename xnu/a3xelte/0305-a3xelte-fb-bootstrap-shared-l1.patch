@@ -1,0 +1,39 @@
+a3xelte: early framebuffer mapping reuses the RAM's L2 table when they share an L1 slot
+
+A5 patch 0089 maps the 0x67000000 scanout buffer VA=PA with create_bootstrap_mapping,
+which always allocates a new L2 page and overwrites the L1 entry. With XNU RAM at
+0x68000000 (same 1 GiB slot as the framebuffer) that replaced the VA=PA table of the
+running kernel: hwlogs/a4-root-20261208-224033 shows XNUELTE1 (before the MMU) and
+nothing after, then WDT2_RST. If the slot already holds a table, add the five 2 MiB
+blocks to it (they lie below RAM); otherwise behave as before (RAM at 0x80000000).
+diff --git a/osfmk/arm64/start.s b/osfmk/arm64/start.s
+--- a/osfmk/arm64/start.s
++++ b/osfmk/arm64/start.s
+@@ -716,11 +716,26 @@
+ 	MOV64	x0, 0x67000000
+ 	mov		x4, x0
+ 	mov		x5, #5
++	/* a3xelte: XNU RAM may start in the scanout buffer's 1 GiB L1 slot
++	 * (0x68000000 + 640 MiB). A new L2 page would then replace the VA=PA
++	 * table that maps the running kernel. Reuse the existing table instead;
++	 * the five blocks (0x67000000-0x679fffff) lie below XNU RAM. */
++	and		x10, x0, #(ARM_TT_L1_INDEX_MASK)
++	lsr		x10, x10, #(ARM_TT_L1_SHIFT)
++	add		x10, x1, x10, lsl #(TTE_SHIFT)
++	ldr		x11, [x10]
++	tbz		x11, #0, La3_fb_new_l2
++	and		x9, x11, #(ARM_TTE_TABLE_MASK)
++	create_l2_block_entries x0, x4, x9, x5, x6, x10, x11, x12
++	b		La3_fb_l2_ready
++La3_fb_new_l2:
+ 	create_bootstrap_mapping x0, x4, x5, x1, x2, x6, x10, x11, x12, x13
++	mov		x9, x2
++La3_fb_l2_ready:
+ 	MOV64	x10, 0x67000000
+ 	and		x11, x10, #(ARM_TT_L2_INDEX_MASK)
+ 	lsr		x11, x11, #(ARM_TT_L2_SHIFT)
+-	add		x12, x2, x11, lsl #TTE_SHIFT
++	add		x12, x9, x11, lsl #TTE_SHIFT
+ 	mov		x13, #5
+ La5_fb_attr:
+ 	ldr		x11, [x12]

@@ -126,3 +126,4 @@ xnu/a3xelte/0301-a3xelte-ram-console-copy.patch
 xnu/a3xelte/0302-a3xelte-watchdog-service-thread.patch
 xnu/a3xelte/0303-a3xelte-framebuffer-geometry-from-adt.patch
 xnu/a3xelte/0304-a3xelte-hfs-link-notes-limit.patch
+xnu/a3xelte/0305-a3xelte-fb-bootstrap-shared-l1.patch

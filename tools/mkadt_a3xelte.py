@@ -8,7 +8,7 @@ changes what differs on the SM-A310F (docs/a3xelte-hardware.md):
     0x68000000:0x28000000 (640 MiB, crossing the 1 GiB boundary at 0x80000000) stopped
     XNU before its console (hwlogs/a4-root-20261208-224033: XNUELTE1, then WDT2_RST).
   * four Cortex-A53 cores, MPIDR 0..3, cluster 0 only (section 1, QDTSI:96-145).
-  * 720x1280 display and early framebuffer, stride 2880 (section 10).
+  * 720x1280 display and early framebuffer, stride 2880 (section 10); display-scale 2.
   * no gpu node (the A5 stage-1 G3D nub; GPU power is out of scope, rule 4).
 The `a5xelte-fbcon` / `a5xelte-emmc` node names stay: the kernel looks them up
 by those names (pexpert/arm/pe_serial.c). The eMMC node is inert unless the
@@ -39,6 +39,9 @@ def build():
     set_prop(chosen, 'dram-size', mkadt.u64(DRAM_SIZE))
     set_prop(chosen, 'firmware-version', mkadt.cstr('a3xelte-entry'))
     set_prop(chosen, 'system-firmware-version', mkadt.cstr('a3xelte-entry'))
+    # MobileGestalt screen scale (tools/mkadt.py sets 3 for 1080-wide panels):
+    # 720x1280 @2x = 360x640 points, the same layout the A5 got at 1080x1920 @3x.
+    set_prop(chosen, 'display-scale', mkadt.u32(2))
     cpus = child(root, 'cpus')
     keep = {mkadt.cstr(f'cpu{i}') for i in range(4)}
     cpus.children = [n for n in cpus.children if n.prop('name') in keep]
@@ -62,6 +65,7 @@ def check(root):
     chosen = child(root, 'chosen')
     assert chosen.prop('dram-base') == mkadt.u64(DRAM_BASE)
     assert chosen.prop('dram-size') == mkadt.u64(DRAM_SIZE)
+    assert chosen.prop('display-scale') == mkadt.u32(2)
     cpus = child(root, 'cpus')
     regs = sorted(int.from_bytes(n.prop('reg'), 'little') for n in cpus.children)
     assert regs == [0, 1, 2, 3], regs

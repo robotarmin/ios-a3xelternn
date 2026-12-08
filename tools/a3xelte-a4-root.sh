@@ -4,8 +4,10 @@
 #
 #  1. tools/sweet-root-tweaks.py: the userland changes that took SWEET to the home screen
 #     (no _PanicOnCrash, no CommCenter, containers, Setup/migration skipped, audio).
-#  2. tools/patch-launchd-plist.py: SpringBoard and backboardd stdout/stderr (and their
-#     os_log/NSLog mirrors) to /dev/console, so the a5log SYSTEM ring records why they die.
+#  2. SpringBoard and backboardd keep launchd's stock output (no StandardOut/ErrorPath):
+#     a /dev/console redirect stops launchd from starting backboardd (SWEET NOTES.md,
+#     boot 0047n; seen again here: hwlogs/a4-root-20261208-225250, no exec backboardd),
+#     and SpringBoard then loops without a display. Removes the redirect if present.
 #  3. fsck.hfsplus verify (-y; see the note at the end on -n); image handed back to OWNER (default: the pkexec caller).
 # Idempotent. Touches only IMAGE.
 set -euo pipefail
@@ -21,8 +23,22 @@ mount -t hfsplus -o loop,force "$img" "$mnt"
 python3 -I "$root/tools/sweet-root-tweaks.py" "$mnt"
 plist=$mnt/System/Library/xpc/launchd.plist
 read -r uid gid mode < <(stat -c '%u %g %a' "$plist")
-python3 -I "$root/tools/patch-launchd-plist.py" "$plist" "$mnt/launchd.plist.new" \
-    com.apple.SpringBoard com.apple.backboardd
+python3 -I - "$plist" "$mnt/launchd.plist.new" <<'EOF'
+import plistlib, sys
+src, dst = sys.argv[1:]
+p = plistlib.load(open(src, 'rb'))
+for job in p['LaunchDaemons'].values():
+    if job.get('Label') in ('com.apple.SpringBoard', 'com.apple.backboardd'):
+        for k in ('StandardOutPath', 'StandardErrorPath'):
+            job.pop(k, None)
+        env = job.get('EnvironmentVariables', {})
+        for k in ('OS_ACTIVITY_DT_MODE', 'CFLOG_FORCE_STDERR'):
+            env.pop(k, None)
+        if 'EnvironmentVariables' in job and not env:
+            del job['EnvironmentVariables']
+        print(job['Label'], 'StandardOutPath', job.get('StandardOutPath'), 'env', job.get('EnvironmentVariables'))
+plistlib.dump(p, open(dst, 'wb'), fmt=plistlib.FMT_BINARY)
+EOF
 mv "$mnt/launchd.plist.new" "$plist"
 chown "$uid:$gid" "$plist"; chmod "$mode" "$plist"
 df -h "$mnt"
