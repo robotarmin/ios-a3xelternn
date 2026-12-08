@@ -5,7 +5,8 @@
 #
 # Resumable: chunks whose on-phone hash already matches are skipped, so a rerun after
 # a USB drop (seen 2026-12-08: VBUS lost 9 min into a single 15 GB stream) only
-# rewrites what is missing. A failed chunk is retried after waiting for adb.
+# rewrites what is missing. A failed chunk is retried after waiting for adb. All-zero
+# chunks are written by the phone from /dev/zero instead of crossing USB.
 #
 # The image must be exactly the size of USERDATA (GPT since 2026-12-08: 29,687,808
 # sectors = 15,200,157,696 bytes), a multiple of 4 MiB, and start with an HFS+/HFSX
@@ -33,7 +34,8 @@ sig=$(dd if="$img" bs=1 skip=1024 count=2 2>/dev/null)
 case "$sig" in H+|HX) ;; *) echo "image has no HFS+/HFSX header at 1024 ('$sig')" >&2; exit 1 ;; esac
 blocks=$(( isize / BS )); chunks=$(( (blocks + PER - 1) / PER ))
 start=$(date +%s); written=0
-for (( i = 0; i < chunks; i++ )); do
+# START=N: begin at chunk N (chunks before it were verified by an earlier run of this script).
+for (( i = ${START:-0}; i < chunks; i++ )); do
     skip=$(( i * PER )); count=$(( blocks - skip < PER ? blocks - skip : PER ))
     want=$(dd if="$img" bs=$BS skip=$skip count=$count 2>/dev/null | sha256sum | cut -d' ' -f1)
     for try in 1 2 3 4; do
@@ -41,8 +43,13 @@ for (( i = 0; i < chunks; i++ )); do
         [ "$got" = "$want" ] && break
         [ "$try" = 4 ] && { echo "chunk $i/$chunks: still differs after 3 writes" >&2; exit 1; }
         echo "chunk $i/$chunks: writing (try $try)"
-        dd if="$img" bs=$BS skip=$skip count=$count 2>/dev/null |
-            adb shell -T "dd of=$node bs=$BS seek=$skip 2>/dev/null; sync" || {
+        if [ "$want" = "$(dd if=/dev/zero bs=$BS count=$count 2>/dev/null | sha256sum | cut -d' ' -f1)" ]; then
+            # all-zero chunk (free space): the phone writes it from /dev/zero, nothing over USB
+            ash "dd if=/dev/zero of=$node bs=$BS seek=$skip count=$count 2>/dev/null; sync" >/dev/null
+        else
+            dd if="$img" bs=$BS skip=$skip count=$count 2>/dev/null |
+                adb shell -T "dd of=$node bs=$BS seek=$skip 2>/dev/null; sync"
+        fi || {
             echo "chunk $i: transfer failed; waiting for TWRP adb..." >&2
             adb wait-for-recovery; check_phone; }
         written=$(( written + 1 ))

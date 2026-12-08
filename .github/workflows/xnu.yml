@@ -18,6 +18,9 @@ on:
       runner:
         description: GitHub runner label (macos-15 = Apple silicon, often queued; macos-15-intel = Intel)
         default: macos-15-intel
+      incremental:
+        description: reuse the cached object tree of the last successful build (false = clean build)
+        default: "true"
   push:
     branches: [main, codex/a5xelte-bringup]
     paths:
@@ -61,8 +64,15 @@ jobs:
           i = s.index(start); j = s.index("        done\n", i) + len("        done\n")
           s = s[:i] + ('        python3 "$GITHUB_WORKSPACE/tools/a3xelte-apply-xnu-patches.py" . '
                        '"$GITHUB_WORKSPACE/xnu/a3xelte-series.txt" "${PATCH_DIR}" || exit 1\n') + s[j:]
+          # Incremental builds: before build_xnu, give unchanged sources their cached mtimes
+          # back (or wipe the cached objects for a full build); see the script's docstring.
+          old = '        build_xnu\n'
+          assert s.count(old) == 1
+          s = s.replace(old, '        python3 -I "$GITHUB_WORKSPACE/tools/a3xelte-ci-incremental.py" '
+                        '"${WORK_DIR}/xnu-prev" "${WORK_DIR}/xnu" "${BUILD_DIR}" "${FAKEROOT_DIR}" || exit 1\n' + old)
           p.write_text(s)
           PY
+          grep -n 'a3xelte-ci-incremental' dxb/build.sh
           grep -n 'a3xelte-apply' dxb/build.sh
           # libfirehose_kernel (libdispatch, linked into XNU) is built arm64e-only with
           # Apple-CPU code generation: LSE atomics the Cortex-A53 cannot execute (A2 run
@@ -82,16 +92,48 @@ jobs:
           ls -d /Applications/Xcode*.app
           XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
           echo "DEVELOPER_DIR=$XC/Contents/Developer" >> "$GITHUB_ENV"
+          echo "XCODE_NAME=$(basename "$XC" .app)" >> "$GITHUB_ENV"
           sudo xcode-select -s "$XC"
           xcodebuild -version
           xcrun --find iig
 
+      # Object tree + fakeroot (mig, ctf tools, libfirehose, headers) + the patched source they
+      # were built from. Saved only after a successful build; the newest one is restored.
+      - name: Restore build cache
+        if: ${{ inputs.incremental != 'false' }}
+        uses: actions/cache/restore@v4
+        with:
+          key: xnu-obj-v1-${{ runner.arch }}-${{ env.XCODE_NAME }}-${{ env.MACOS_VERSION }}-${{ env.KERNEL_CONFIG }}-${{ env.MACHINE_CONFIG }}-${{ env.DXB_SHA }}-${{ hashFiles('.github/workflows/xnu.yml', 'tools/a3xelte-apply-xnu-patches.py', 'xnu/patches/*.sh') }}-${{ github.run_id }}
+          restore-keys: xnu-obj-v1-${{ runner.arch }}-${{ env.XCODE_NAME }}-${{ env.MACOS_VERSION }}-${{ env.KERNEL_CONFIG }}-${{ env.MACHINE_CONFIG }}-${{ env.DXB_SHA }}-${{ hashFiles('.github/workflows/xnu.yml', 'tools/a3xelte-apply-xnu-patches.py', 'xnu/patches/*.sh') }}-
+          path: |
+            dxb/build/xnu.obj
+            dxb/build/xnu.sym
+            dxb/fakeroot
+            dxb/xnu-prev
+
       - name: Build
+        id: build
         working-directory: dxb
         env:
+          A3_INCREMENTAL: ${{ inputs.incremental || 'true' }}
           # keep going after errors so one run reports every compile failure
           MAKEFLAGS: ${{ inputs.keep_going == 'false' && '' || '-k' }}
         run: bash build.sh
+
+      - name: Snapshot patched source for the cache
+        if: ${{ steps.build.outcome == 'success' }}
+        run: rsync -a --delete --exclude .git dxb/xnu/ dxb/xnu-prev/
+
+      - name: Save build cache
+        if: ${{ steps.build.outcome == 'success' }}
+        uses: actions/cache/save@v4
+        with:
+          key: xnu-obj-v1-${{ runner.arch }}-${{ env.XCODE_NAME }}-${{ env.MACOS_VERSION }}-${{ env.KERNEL_CONFIG }}-${{ env.MACHINE_CONFIG }}-${{ env.DXB_SHA }}-${{ hashFiles('.github/workflows/xnu.yml', 'tools/a3xelte-apply-xnu-patches.py', 'xnu/patches/*.sh') }}-${{ github.run_id }}
+          path: |
+            dxb/build/xnu.obj
+            dxb/build/xnu.sym
+            dxb/fakeroot
+            dxb/xnu-prev
 
       - name: Package build tree for local compiles
         if: always()
