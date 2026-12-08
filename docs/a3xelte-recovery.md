@@ -210,3 +210,12 @@ Then restore HIDDEN/CACHE from the backup images if wanted (`dd` to the by-name 
 boot because of the GPT, upload the **unmodified** signed PIT from download mode:
 `heimdall flash --repartition --pit backups/20261208-210456/device.pit --BOOT backups/20261208-210456/BOOT.img` (untested).
 
+## TWRP build in RECOVERY (since 2026-12-08)
+
+RECOVERY holds `twrp-3.2.3-0-a3xelte-adbfix` rebuilt by `tools/a3xelte-twrp-settings-on-cache.py`
+(owner-approved RECOVERY write): settings on `/cache` (`/cache/TWRP/.twrps`), no `/data` entry, so TWRP
+never mounts, formats or factory-resets USERDATA (the iOS root). sha256 `a54b3d4c…40d5`, 29,134,864 bytes;
+a copy is in the owner's Downloads folder. The original image (sha256 `d7423105…a68b`) is in Downloads and in
+`backups/20261208-210456/RECOVERY.img`. To go back: from download mode
+`heimdall flash --RECOVERY <original twrp .img>`.
+
