@@ -1,0 +1,12 @@
+== /sys/class/mmc_host/mmc0
+/sys/devices/13540000.dwmmc0/mmc_host/mmc0
+/sys/class/mmc_host/mmc0/mmc0:0001
+AJNB3R
+MMC
+XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+== /sys/class/mmc_host/mmc1
+/sys/devices/13550000.dwmmc1/mmc_host/mmc1
+/sys/class/mmc_host/mmc1/mmc*:*
+== /sys/class/mmc_host/mmc2
+/sys/devices/13560000.dwmmc2/mmc_host/mmc2
+/sys/class/mmc_host/mmc2/mmc*:*

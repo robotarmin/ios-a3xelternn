@@ -1,0 +1,78 @@
+# a3xelte (SM-A310F) port plan, based on ios-a5xelte
+
+Decision 2026-12-08: this repository is a fork of
+[orhunnx/ios-a5xelte](https://github.com/orhunnx/ios-a5xelte) (branch `main`, base commit
+`003f32f`), the Galaxy A5 (2016) port. That port's README reports XNU 8796 + iOS 16 to the home
+screen on a physical SM-A510F, with touch and keys (README, 2026-10-21). Its evidence log is
+`A5XELTE_PROGRESS.md` and `docs/a5xelte-bringup.md`. Our work lives on branch `a3xelte`.
+The A5 files stay untouched as the reference. New files use the `a3xelte` prefix.
+
+Other forks checked 2026-12-08: `deiseil/ios-a5xelte` is upstream plus one CI tweak.
+`Xsoleils/ios-a5xelte` `main` is still the donor baseline `11da58b`; its active work is the
+Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
+
+## Owner decisions (2026-12-08)
+
+| Topic | Decision |
+|---|---|
+| iOS version | iOS 16.7.x (XNU 8796), as the A5 port. iOS 12.5.7 / n56ap is the fallback. |
+| IPSW | **iPhone 8**, iOS 16.7.x (750×1334, the closest Apple panel to our 720×1280). The A5 used iPhone 8 Plus, so the device identity in the ADT must be adapted. |
+| iOS root | **Internal eMMC**, like the A5: iOS root on USERDATA p23, log ring on SYSTEM p20. This replaces the original microSD rule. |
+| XNU build | GitHub Actions macOS runner (`.github/workflows/xnu.yml`) on the owner's GitHub fork. |
+| UART | None (no jig). Feedback goes through the screen and `/proc/last_kmsg` in TWRP. |
+| Backups | Full and EFS backup waived (no OS installed). Only BOOT was read (`stock/boot-stock.img`). |
+
+## Safety rules for this branch
+
+1. Writable partitions: **BOOT p10** (any test image). **SYSTEM p20** and **USERDATA p23** only in the
+   milestone that needs them, each write announced first. Never: RECOVERY p11 (TWRP), EFS p3, CPEFS,
+   PARAM p9, RADIO, CDMA-RADIO, m9kefs1-3, PERSISTENT, PERSDATA, BOTA0/1, sboot/eMMC boot areas, the GPT.
+   Partition numbers are verified from our phone: `hwlogs/m0-hwinfo-20261208-172904/by_name.txt`.
+2. No PMIC regulator writes and no clock raises (CPU, MIF, G3D). This blocks the A5's touch-power
+   (`0119`–`0123`, LDO33) and GPU-power (`0129` BUCK4) patches and its clock experiments
+   (`0130` G3D clock, `0227` GPU 400 MHz; the later PLL/MIF trials in `docs/a5xelte-0251-gpu-opp.md` and
+   `docs/a5xelte-0257-mif-port.md`) until the owner decides otherwise per item.
+3. Every BOOT image arms the watchdog at **our** address (see the table below), and failures reboot to TWRP.
+4. Recovery: TWRP is always reachable (Vol Up + Home + Power). BOOT is restored with
+   `heimdall flash --BOOT stock/boot-stock.img` (`docs/a3xelte-recovery.md` R2).
+5. Evidence rules from STATUS.md apply: "works on hardware" needs a log in `hwlogs/`.
+
+## What differs from the A5 (verified on our phone, not assumed)
+
+| Item | A5 (SM-A510F) in upstream | a3xelte (SM-A310F) | Where it's hardcoded upstream | Evidence for our value |
+|---|---|---|---|---|
+| CPU clusters | 8 cores, 2 clusters; 4 tested | 4 cores, cluster 0 only (`exynos7580-q.dtsi`) | XNU SMP patches (`0112`+) | `docs/a3xelte-hardware.md` §1 |
+| **Watchdog** | `0x101B0000` | **`0x101C0000`**, PMU reset bit 23 (`CPU_WDTRESET`) | `shim/a5xelte/watchdog.h:18`, `shim/a5xelte/xnu_boot.c:142-149` | quad DTSI `:729-737`; TWRP iomem lists `101c0000` (`hwlogs/.../proc_iomem.txt`) |
+| **RAM** | 2 GB, XNU window `0x80000000–0xA0000000` (opt. `0xAE000000`) | 1527 MiB `0x40000000–0x9F6FFFFF`. **Modem `0x90000000`+92 MiB, ION/MFC `0x99000000`+, EL3 `0x9F700000`** sit inside the A5 window | `shim/a5xelte/xnu_boot.c:11-21`, `tools/mkadt_a5xelte.py`, `tools/a5xelte-pack-metal-boot.py`, `tools/test-a5xelte-ram-window.py` | `hwlogs/.../sboot_log_excerpt.txt:279-282`; reserve-1500MB DTSI |
+| XNU window candidate | – | `0x68000000–0x90000000` (640 MiB): above framebuffer `0x67000000`+3.5 MiB, below the modem. **Crosses the 1 GiB boundary at `0x80000000`**; check the loader's `mmu4k.c` tables first. Fallback `0x68000000–0x80000000` (384 MiB). | – | to verify |
+| Panel | 1080×1920, stride 4320 | **720×1280, stride 2880**, S6E3AA2, command mode + HW trigger | `tools/mkadt_a5xelte.py`, patches `0082`, `0089`, `0109`, `0154`, `0170` | `hwlogs/.../display_sysfs.txt`, `sboot_log_excerpt.txt:199` |
+| Framebuffer | `0x67000000` | `0x67000000` (same) | – | `hwlogs/.../proc_cmdline.txt` |
+| Touch | Zinitix ZT7538, PMIC LDO33 power | **Imagis IST3032C**, I2C `0x50` on `i2c@13850000`, IRQ `gpa1-1`, rail `tsp_avdd` | patches `0118`–`0123`, `0207` | DTS `:419-437` |
+| Keys | Home `gpa2-5`, power/volume | Home `gpa2-5`, power `gpa2-7`, vol `gpa2-0/1` (to compare) | `0118` | DTS `:166-194` |
+| DTBH board revision | `SBOOT_HW_REV = 4` | **2** (entry hw_rev 2–7) | `tools/a5xelte-pack-probe.py:20` | `sboot_log_excerpt.txt:256` |
+| Stock DTB | A5's | ours, from `stock/boot-stock.img` (never committed) | packers' reference BOOT argument | `hwlogs/m0-bootimg-report.md` |
+| Entry / load | EL1, Image `0x40205000`, FDT `0x48000000`, ramdisk `0x42000000` | same addresses observed; EL still to confirm | – | `sboot_log_excerpt.txt:221,256,298-300` |
+| Log page | `0x469FF000` (last page of ESS `log_kernel`) | same region exists (`log_kernel` `0x46800000`+2 MiB) | `shim/a5xelte/*.S`, `xnu_boot.c:10` | `hwlogs/.../dmesg.txt:90` |
+| eMMC | DW-MMC `0x13540000`, GPT SYSTEM p20 / USERDATA p23 | same controller; p20 = 3000 MiB, p23 = 11376 MiB | patches `0104`, `0108`, `0110` | `hwlogs/.../proc_partitions.txt` |
+| Userland | iPhone 8 Plus 16.7.16 (`d211ap`) | iPhone 8 16.7.x (to be chosen: `d20ap`/`d201ap`) | `tools/mkadt_a5xelte.py`, userland tweaks | owner decision |
+| RAM pressure | 2 GB | 1.5 GB, so jetsam limits need care | – | – |
+
+## Milestones (replace the original M1–M5)
+
+| # | Goal | Built from upstream | Writes |
+|---|---|---|---|
+| **A1** | `probe4k` on our phone: EL, 4 KiB MMU, CNTFRQ, marker in `last_kmsg`, auto-reboot to TWRP. Watchdog moved to `0x101C0000`. | `shim/a5xelte/probe4k.S`, `build-probe4k.sh`, `tools/a5xelte-pack-probe.py` | BOOT |
+| **A2** | Loader + XNU entry marker (`XNUELTE1`) with our RAM window and an a3xelte ADT. First XNU text on the 720×1280 screen. | `build-xnu-boot.sh`, `mkadt_a5xelte.py` → `mkadt_a3xelte.py`, CI `xnu.yml` | BOOT |
+| **A3** | 4 cores, GICv2 SGI, timer, RAM-disk root mount, eMMC read. | patches `0082`–`0112` | BOOT |
+| **A4** | iOS 16 (iPhone 8) root on USERDATA, log ring on SYSTEM, launchd → SpringBoard. | `0104`–`0110`, root staging tools | BOOT, SYSTEM, USERDATA |
+| **A5** | Display bridge at 720×1280, keys, IST3032C touch (PMIC question first). | `0109`, `0118`–`0123` | BOOT |
+| later | GPU (Mali-T720 work upstream), battery, Wi-Fi | upstream GPU series | – |
+
+## Prerequisites on the PC (owner)
+
+```sh
+sudo pacman -S --needed aarch64-linux-gnu-gcc dtc github-cli
+gh auth login
+```
+Then fork `orhunnx/ios-a5xelte` on GitHub (public repos get free macOS minutes) and tell me the fork name.
+Pushing branch `a3xelte` there is an outward-facing step. I'll ask before doing it.

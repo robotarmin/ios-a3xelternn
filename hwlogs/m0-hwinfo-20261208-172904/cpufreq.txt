@@ -1,0 +1,8 @@
+/sys/devices/system/cpu/cpu0
+1700000
+1200000
+/sys/devices/system/cpu/cpu1
+1700000
+1200000
+/sys/devices/system/cpu/cpu2
+/sys/devices/system/cpu/cpu3

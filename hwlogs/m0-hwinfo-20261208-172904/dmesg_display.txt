@@ -1,0 +1,409 @@
+<6>[    0.000000]  [0:        swapper:    0] --- Parse LCD TYPE ---
+<6>[    0.000000]  [0:        swapper:    0] LCDTYPE : 00400002
+<5>[    0.000000]  [0:        swapper:    0] Kernel command line: console=ram loglevel=4 bootmode=2 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 sysscope=XXXXXXXXXX lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXX snd_soc_core.pmdown_time=1000
+<6>[    0.372954]  [0:      swapper/0:    1] IOVMM: Created debugfs entry at debugfs/iovmm
+<6>[    0.401987]  [0:      swapper/0:    1] platform 144a0000.fimc_is_sensor: --> 14660000.sysmmu
+<6>[    0.402012]  [0:      swapper/0:    1] exynos-sysmmu 14660000.sysmmu: device node[0] : fimc_is_sensor
+<6>[    0.402033]  [0:      swapper/0:    1] exynos-sysmmu 14660000.sysmmu: ar[0] = {-1, -1, -1, -1, -1, -1}
+<6>[    0.402053]  [0:      swapper/0:    1] exynos-sysmmu 14660000.sysmmu: aw[3]= {0, 1, 2, -1, -1, -1}
+<6>[    0.402125]  [0:      swapper/0:    1] platform 144b0000.fimc_is_sensor: --> 14660000.sysmmu
+<6>[    0.402146]  [0:      swapper/0:    1] exynos-sysmmu 14660000.sysmmu: device node[0] : fimc_is_sensor
+<6>[    0.402166]  [0:      swapper/0:    1] exynos-sysmmu 14660000.sysmmu: ar[0] = {-1, -1, -1, -1, -1, -1}
+<6>[    0.402186]  [0:      swapper/0:    1] exynos-sysmmu 14660000.sysmmu: aw[3]= {0, 1, 2, -1, -1, -1}
+<6>[    0.402205]  [0:      swapper/0:    1] exynos-sysmmu 14660000.sysmmu: [OK]
+<6>[    0.402430]  [0:      swapper/0:    1] platform 14580000.fimc_is: --> 14670000.sysmmu
+<6>[    0.402452]  [0:      swapper/0:    1] exynos-sysmmu 14670000.sysmmu: device node[0] : fimc_is
+<6>[    0.402472]  [0:      swapper/0:    1] exynos-sysmmu 14670000.sysmmu: ar[1] = {0, -1, -1, -1, -1, -1}
+<6>[    0.402493]  [0:      swapper/0:    1] exynos-sysmmu 14670000.sysmmu: aw[2]= {0, 2, -1, -1, -1, -1}
+<6>[    0.402562]  [0:      swapper/0:    1] exynos-sysmmu 14670000.sysmmu: device node[1] : fimc_is
+<6>[    0.402583]  [0:      swapper/0:    1] exynos-sysmmu 14670000.sysmmu: ar[0] = {-1, -1, -1, -1, -1, -1}
+<6>[    0.402603]  [0:      swapper/0:    1] exynos-sysmmu 14670000.sysmmu: aw[3]= {1, 3, 5, -1, -1, -1}
+<6>[    0.402621]  [0:      swapper/0:    1] exynos-sysmmu 14670000.sysmmu: [OK]
+<6>[    0.402814]  [0:      swapper/0:    1] platform 14580000.fimc_is: --> 14680000.sysmmu
+<6>[    0.402836]  [0:      swapper/0:    1] exynos-sysmmu 14680000.sysmmu: device node[0] : fimc_is
+<6>[    0.402856]  [0:      swapper/0:    1] exynos-sysmmu 14680000.sysmmu: ar[0] = {-1, -1, -1, -1, -1, -1}
+<6>[    0.402876]  [0:      swapper/0:    1] exynos-sysmmu 14680000.sysmmu: aw[0]= {-1, -1, -1, -1, -1, -1}
+<6>[    0.402894]  [0:      swapper/0:    1] exynos-sysmmu 14680000.sysmmu: [OK]
+<6>[    0.403085]  [0:      swapper/0:    1] platform 14580000.fimc_is: --> 14690000.sysmmu
+<6>[    0.403107]  [0:      swapper/0:    1] exynos-sysmmu 14690000.sysmmu: device node[0] : fimc_is
+<6>[    0.403127]  [0:      swapper/0:    1] exynos-sysmmu 14690000.sysmmu: ar[0] = {-1, -1, -1, -1, -1, -1}
+<6>[    0.403148]  [0:      swapper/0:    1] exynos-sysmmu 14690000.sysmmu: aw[0]= {-1, -1, -1, -1, -1, -1}
+<6>[    0.403166]  [0:      swapper/0:    1] exynos-sysmmu 14690000.sysmmu: [OK]
+<6>[    0.403363]  [0:      swapper/0:    1] platform 14830000.decon_fb: --> 14860000.sysmmu
+<6>[    0.403385]  [0:      swapper/0:    1] exynos-sysmmu 14860000.sysmmu: device node[0] : decon_fb
+<6>[    0.403405]  [0:      swapper/0:    1] exynos-sysmmu 14860000.sysmmu: ar[4] = {0, 1, 2, 8, -1, -1}
+<6>[    0.403425]  [0:      swapper/0:    1] exynos-sysmmu 14860000.sysmmu: aw[0]= {-1, -1, -1, -1, -1, -1}
+<6>[    0.403443]  [0:      swapper/0:    1] exynos-sysmmu 14860000.sysmmu: [OK]
+<6>[    0.403667]  [0:      swapper/0:    1] platform 12c00000.scaler: --> 12c90000.sysmmu
+<6>[    0.403689]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: device node[0] : scaler
+<6>[    0.403710]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: ar[0] = {-1, -1, -1, -1, -1, -1}
+<6>[    0.403730]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: aw[0]= {-1, -1, -1, -1, -1, -1}
+<6>[    0.403804]  [0:      swapper/0:    1] platform 12c20000.jpeg: --> 12c90000.sysmmu
+<6>[    0.403827]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: device node[0] : jpeg
+<6>[    0.403847]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: ar[0] = {-1, -1, -1, -1, -1, -1}
+<6>[    0.403867]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: aw[0]= {-1, -1, -1, -1, -1, -1}
+<6>[    0.403923]  [0:      swapper/0:    1] platform 12c10000.scaler: --> 12c90000.sysmmu
+<6>[    0.403943]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: device node[1] : scaler
+<6>[    0.403963]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: ar[0] = {-1, -1, -1, -1, -1, -1}
+<6>[    0.403983]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: aw[0]= {-1, -1, -1, -1, -1, -1}
+<6>[    0.404001]  [0:      swapper/0:    1] exynos-sysmmu 12c90000.sysmmu: [OK]
+<6>[    0.404203]  [0:      swapper/0:    1] platform 12800000.mfc0: --> 12840000.sysmmu
+<6>[    0.404225]  [0:      swapper/0:    1] exynos-sysmmu 12840000.sysmmu: device node[0] : mfc0
+<6>[    0.404245]  [0:      swapper/0:    1] exynos-sysmmu 12840000.sysmmu: ar[0] = {-1, -1, -1, -1, -1, -1}
+<6>[    0.404266]  [0:      swapper/0:    1] exynos-sysmmu 12840000.sysmmu: aw[0]= {-1, -1, -1, -1, -1, -1}
+<6>[    0.404284]  [0:      swapper/0:    1] exynos-sysmmu 12840000.sysmmu: [OK]
+<3>[    0.405036]  [0:      swapper/0:    1] platform 14580000.fimc_is: create IOVMM device node : fimc_is
+<3>[    0.405096]  [0:      swapper/0:    1] platform 144a0000.fimc_is_sensor: create IOVMM device node : fimc_is_sensor
+<3>[    0.405151]  [0:      swapper/0:    1] platform 144b0000.fimc_is_sensor: create IOVMM device node : fimc_is_sensor
+<3>[    0.405353]  [0:      swapper/0:    1] platform 14830000.decon_fb: create IOVMM device node : decon_fb
+<3>[    0.405540]  [0:      swapper/0:    1] platform 12c00000.scaler: create IOVMM device node : scaler
+<3>[    0.405583]  [0:      swapper/0:    1] platform 12c10000.scaler: create IOVMM device node : scaler
+<3>[    0.405643]  [0:      swapper/0:    1] platform 12c20000.jpeg: create IOVMM device node : jpeg
+<3>[    0.405846]  [0:      swapper/0:    1] platform 12800000.mfc0: create IOVMM device node : mfc0
+<6>[    0.451451]  [0:      swapper/0:    1] LCD_3P0: 3000 mV 
+<6>[    0.452146]  [0:      swapper/0:    1] LCD_1P8: 1800 mV 
+<4>[    2.417429]  [0:      swapper/0:    1] [ TSP ] ist30xx_parse_dt() lcdtype: 400002 
+<3>[    2.893114]  [0:      swapper/0:    1] samsung-i2s 11040000.i2s: RCLK_SRC=98304003Hz PSR=4, RCLK=512fs, BCLK=32fs
+<6>[    2.930479]  [0:      swapper/0:    1] PM DOMAIN: pd-disp, Device : 14800000.dsim Registered
+<6>[    2.930497]  [0:      swapper/0:    1] dsim(0) probe start..
+<6>[    2.930528]  [0:      swapper/0:    1] /s6e3aa2_hd is founded
+<6>[    2.930538]  [0:      swapper/0:    1] LCD resolution: xres(720), yres(1280)
+<6>[    2.930655]  [0:      swapper/0:    1] exynos-mipi-dsi 14800000.dsim: using data lane count(4)
+<6>[    2.931187]  [0:      swapper/0:    1] dsim_set_panel_power_enable is not exist, so create it
+<6>[    2.931196]  [0:      swapper/0:    1] dsim_set_panel_power_enable is empty, so make list
+<6>[    2.943008]  [0:      swapper/0:    1] lcd panel: s6e3aa2_probe: was called
+<6>[    2.943202]  [0:      swapper/0:    1] exynos-mipi-dsi 14800000.dsim: rx fifo : 1600031c, response : 1c, rx_size : 3
+<6>[    2.943215]  [0:      swapper/0:    1] lcd panel: dsim_read_hl_data: addr: 4, ret: 3
+<6>[    2.943500]  [0:      swapper/0:    1] exynos-mipi-dsi 14800000.dsim: rx fifo : 3f00231c, response : 1c, rx_size : 35
+<6>[    2.943516]  [0:      swapper/0:    1] lcd panel: dsim_read_hl_data: addr: c8, ret: 35
+<6>[    2.943769]  [0:      swapper/0:    1] exynos-mipi-dsi 14800000.dsim: rx fifo : 33000b1c, response : 1c, rx_size : 11
+<6>[    2.943783]  [0:      swapper/0:    1] lcd panel: dsim_read_hl_data: addr: a1, ret: 11
+<6>[    2.943972]  [0:      swapper/0:    1] exynos-mipi-dsi 14800000.dsim: rx fifo : 2900051c, response : 1c, rx_size : 5
+<6>[    2.943984]  [0:      swapper/0:    1] lcd panel: dsim_read_hl_data: addr: d6, ret: 5
+<6>[    2.944198]  [0:      swapper/0:    1] exynos-mipi-dsi 14800000.dsim: rx fifo : 2c001e1c, response : 1c, rx_size : 30
+<6>[    2.944212]  [0:      swapper/0:    1] lcd panel: dsim_read_hl_data: addr: b5, ret: 30
+<6>[    2.944424]  [0:      swapper/0:    1] exynos-mipi-dsi 14800000.dsim: rx fifo : 36001f1c, response : 1c, rx_size : 31
+<6>[    2.944438]  [0:      swapper/0:    1] lcd panel: dsim_read_hl_data: addr: b3, ret: 31
+<6>[    2.944634]  [0:      swapper/0:    1] lcd panel: aor: d420
+<6>[    2.944653]  [0:      swapper/0:    1] lcd panel: elvss: 1915511c
+<6>[    2.944681]  [0:      swapper/0:    1] lcd panel: acl: 2, brightness: 128, adaptive_control: 1
+<6>[    2.944697]  [0:      swapper/0:    1] lcd panel: hbm: 0, brightness: 128
+<6>[    2.944720]  [0:      swapper/0:    1] lcd panel: brightness: 128, bl: 53, nit: 183, lx: -1
+<6>[    2.945224]  [0:      swapper/0:    1] lcd panel: s6e3aa2_probe: done
+<6>[    2.945357]  [0:      swapper/0:    1] mdnie mdnie: STANDARD_UI
+<6>[    2.945368]  [0:      swapper/0:    1] mdnie mdnie: registered successfully
+<6>[    2.945378]  [0:      swapper/0:    1] lcd panel: s6e3aa2_a3xe_lcd_ctrl.c: dsim_panel_probe: done
+<6>[    2.945425]  [0:      swapper/0:    1] pclk_decon_int: 100 Mhz
+<6>[    2.945438]  [0:      swapper/0:    1] exynos-mipi-dsi 14800000.dsim: mipi-dsi driver(CMD mode) has been probed.
+<6>[    2.945794]  [0:      swapper/0:    1] PM DOMAIN: pd-disp, Device : 14830000.decon_fb Registered
+<6>[    2.945809]  [0:      swapper/0:    1] decon 14830000.decon_fb: exynos-iommu gpd_dev_ops inserted!
+<6>[    2.945826]  [0:      swapper/0:    1] decon 14830000.decon_fb: decon_probe start
+<6>[    2.946560]  [0:      swapper/0:    1] decon-int: ver4, max win7, command mode, hw trigger
+<6>[    2.947528]  [0:      swapper/0:    1] Decon: eint irq(557), gpio number(123), ret(0).
+<6>[    2.947772]  [0:      swapper/0:    1] exynos-decon0 entity init
+<6>[    2.947795]  [0:      swapper/0:    1] decon 14830000.decon_fb: allocating memory for display
+<6>[    2.947807]  [0:      swapper/0:    1] decon 14830000.decon_fb: real_size=921600 (720.1280), virt_size=1843200 (720.2560)
+<6>[    2.947818]  [0:      swapper/0:    1] decon 14830000.decon_fb: want 7372800 bytes for window[0]
+<6>[    2.950209]  [0:      swapper/0:    1] decon 14830000.decon_fb: alloated memory
+<6>[    2.950220]  [0:      swapper/0:    1] decon 14830000.decon_fb: fb start addr = 0x10000000
+<6>[    2.950236]  [0:      swapper/0:    1] decon window[0] create
+<6>[    2.950252]  [0:      swapper/0:    1] decon window[1] create
+<6>[    2.950264]  [0:      swapper/0:    1] decon window[2] create
+<6>[    2.950275]  [0:      swapper/0:    1] decon window[3] create
+<6>[    2.950285]  [0:      swapper/0:    1] decon window[4] create
+<6>[    2.950298]  [0:      swapper/0:    1] decon window[5] create
+<6>[    2.950309]  [0:      swapper/0:    1] decon window[6] create
+<6>[    2.950322]  [0:      swapper/0:    1] decon create links
+<6>[    2.950332]  [0:      swapper/0:    1] exynos-decon0[7] --> [0]exynos-mipi-dsi0-subdev link is created successfully
+<6>[    2.950527]  [0:      swapper/0:    1] Register V4L2 subdev nodes for DECON
+<4>[    2.951863]  [0:      swapper/0:    1] pclk_decon_int: 100 Mhz
+<4>[    2.951875]  [0:      swapper/0:    1] aclk_decon_int: 200 Mhz
+<4>[    2.951884]  [0:      swapper/0:    1] sclk_decon_int_eclk: 160 Mhz
+<4>[    2.951893]  [0:      swapper/0:    1] sclk_decon_int_vclk: 63 Mhz
+<4>[    2.951913]  [0:      swapper/0:    1] decon 14830000.decon_fb: state restore latency exceeded, new value 1186498 ns
+<6>[    2.951934]  [0:      swapper/0:    1] decon_register_esd_funcion +
+<6>[    2.951956]  [0:      swapper/0:    1] decon_register_esd_funcion: found gpio_pcd(135) success
+<6>[    2.951990]  [0:      swapper/0:    1] decon_register_esd_funcion: pcd_active is low, falling
+<6>[    2.952085]  [0:      swapper/0:    1] decon_register_esd_funcion -
+<6>[    2.952103]  [0:      swapper/0:    1] panel id : 400002
+<4>[    2.952144]  [0:      swapper/0:    1] decon 14830000.decon_fb: pm_stay_awake
+<6>[    2.952175]  [0:      swapper/0:    1] decon_esd_enable_interrupt: pcd(135) is high, 0
+<6>[    2.952187]  [0:      swapper/0:    1] decon registered successfully
+<4>[    3.339681]  [2:       recovery: 2102] PC is at 0x6fb7f30b80
+<4>[    3.339690]  [2:       recovery: 2102] LR is at 0x6fb7f49970
+<4>[    3.339699]  [2:       recovery: 2102] pc : [<0000006fb7f30b80>] lr : [<0000006fb7f49970>] pstate: 80000000
+<4>[    3.339739]  [2:       recovery: 2102] x25: 0000006fb7ffaa40 x24: 0000000000000000 
+<4>[    3.339769]  [2:       recovery: 2102] x19: 0000006fb7ffaa50 x18: 0000000000000000 
+<4>[    3.339797]  [2:       recovery: 2102] x13: 0000000000000000 x12: 0000006fb7e92300 
+<4>[    3.339812]  [2:       recovery: 2102] x11: 0000000000000000 x10: 0000006fb7ffa000 
+<4>[    3.339822]  [2:       recovery: 2102] x9 : 0000006fb800050c x8 : 0000000000000116 
+<6>[    3.423398]  [0:       recovery: 2102] lcd panel: aor: c00
+<6>[    3.423426]  [0:       recovery: 2102] lcd panel: elvss: 19154a1c
+<6>[    3.423450]  [0:       recovery: 2102] lcd panel: hbm: 192, brightness: 365
+<6>[    3.423476]  [0:       recovery: 2102] lcd panel: brightness: 365, bl: 80, nit: 600, lx: -1
+<6>[    3.426714]  [0:       recovery: 2102] lcd panel: aor: c00
+<6>[    3.426753]  [0:       recovery: 2102] lcd panel: brightness: 365, bl: 80, nit: 600, lx: -1
+<6>[    3.427140]  [0:       recovery: 2102]  decon_mmap : before: 0  ffffffc049ad1958 ffffffc04a842b00 ffffffc04b228c88 
+<6>[    3.427192]  [0:       recovery: 2102]  decon_mmap : before: 0  ffffffc049ad1958 ffffffc04a842b00 ffffffc04b228c88 
+<6>[    3.427192]  [0:       recovery: 2102]  <6>[    3.436627]  [0:       recovery: 2102] decon_blank ++ blank_mode : 4 
+<6>[    3.436634]  [0:       recovery: 2102] decon-int POWERDOWN mode: 0type (0: DSI)
+<6>[    3.436648]  [0:       recovery: 2102] decon_esd_disable_interrupt: pcd(135) is high, 0
+<6>[    3.451405]  [0:       recovery: 2102] dsim_disable ++
+<6>[    3.451436]  [0:       recovery: 2102] lcd panel: +dsim_panel_suspend
+<6>[    3.451443]  [0:       recovery: 2102] lcd panel: s6e3aa2_exit
+<6>[    3.614228]  [0:       recovery: 2102] lcd panel: -dsim_panel_suspend: 1
+<6>[    3.614546]  [0:       recovery: 2102] dsim_set_panel_power_disable is not exist, so create it
+<6>[    3.614552]  [0:       recovery: 2102] dsim_set_panel_power_disable is empty, so make list
+<4>[    3.614752]  [0:       recovery: 2102] LCD_1P8: Failed to create debugfs directory
+<4>[    3.614764]  [0:       recovery: 2102] LCD_3P0: Failed to create debugfs directory
+<6>[    3.615498]  [0:       recovery: 2102] dsim_disable --
+<6>[    3.615511]  [0:       recovery: 2102] decon_blank -- blank_mode : 4, 0
+<6>[    3.615548]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 4
+<6>[    3.615620]  [0:       recovery: 2102] decon_blank ++ blank_mode : 0 
+<6>[    3.615625]  [0:       recovery: 2102] decon-int UNBLANK mode: 0type (0: DSI)
+<4>[    3.615906]  [0:       recovery: 2102] decon 14830000.decon_fb: pm_stay_awake
+<6>[    3.615912]  [0:       recovery: 2102] dsim_enable ++
+<6>[    3.628455]  [0:       recovery: 2102] dsim_reset_panel is not exist, so create it
+<6>[    3.628472]  [0:       recovery: 2102] dsim_reset_panel is empty, so make list
+<6>[    3.652027]  [0:       recovery: 2102] lcd panel: +dsim_panel_displayon
+<6>[    3.652045]  [0:       recovery: 2102] lcd panel: s6e3aa2_init
+<6>[    3.674536]  [0:       recovery: 2102] exynos-mipi-dsi 14800000.dsim: rx fifo : 1600031c, response : 1c, rx_size : 3
+<6>[    3.674551]  [0:       recovery: 2102] lcd panel: dsim_read_hl_data: addr: 4, ret: 3
+<6>[    3.674619]  [0:       recovery: 2102] lcd panel: aor: c00
+<6>[    3.674635]  [0:       recovery: 2102] lcd panel: elvss: 19154a1c
+<6>[    3.674662]  [0:       recovery: 2102] lcd panel: acl: 2, brightness: 365, adaptive_control: 1
+<6>[    3.674676]  [0:       recovery: 2102] lcd panel: hbm: 192, brightness: 365
+<6>[    3.674697]  [0:       recovery: 2102] lcd panel: brightness: 365, bl: 80, nit: 600, lx: -1
+<6>[    3.797568]  [0:       recovery: 2102] lcd panel: s6e3aa2_displayon
+<6>[    3.797584]  [0:       recovery: 2102] lcd panel: -dsim_panel_displayon: 1
+<6>[    3.797623]  [0:       recovery: 2102] pclk_decon_int: 100 Mhz
+<6>[    3.797628]  [0:       recovery: 2102] dsim_enable --
+<6>[    3.797725]  [0:       recovery: 2102] decon_esd_enable_interrupt: pcd(135) is high, 0
+<6>[    3.797738]  [0:       recovery: 2102] decon_blank -- blank_mode : 0, 0
+<6>[    3.817695]  [0:       recovery: 2102] lcd panel: aor: c00
+<6>[    3.817723]  [0:       recovery: 2102] lcd panel: brightness: 365, bl: 80, nit: 600, lx: -1
+<6>[    3.817732]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 0
+<6>[    3.817779]  [0:       recovery: 2102] mdnie mdnie: STANDARD_UI
+<6>[    3.851192]  [0:       recovery: 2102] lcd panel: aor: c00
+<6>[    3.851226]  [0:       recovery: 2102] lcd panel: brightness: 365, bl: 80, nit: 600, lx: -1
+<6>[    5.264000]  [0:       recovery: 2102] lcd panel: aor: c00
+<6>[    5.264042]  [0:       recovery: 2102] lcd panel: brightness: 365, bl: 80, nit: 600, lx: -1
+<6>[   65.319398]  [0:       recovery: 2102] lcd panel: aor: e080
+<6>[   65.319432]  [0:       recovery: 2102] lcd panel: elvss: 19114d0c
+<6>[   65.319466]  [0:       recovery: 2102] lcd panel: hbm: 0, brightness: 5
+<6>[   65.319497]  [0:       recovery: 2102] lcd panel: brightness: 5, bl: 4, nit: 6, lx: -1
+<6>[   66.821401]  [0:       recovery: 2102] lcd panel: aor: ea0
+<6>[   66.821439]  [0:       recovery: 2102] lcd panel: elvss: 1910460c
+<6>[   66.821486]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+<6>[   66.821641]  [0:       recovery: 2102] decon_blank ++ blank_mode : 4 
+<6>[   66.821650]  [0:       recovery: 2102] decon-int POWERDOWN mode: 0type (0: DSI)
+<6>[   66.821666]  [0:       recovery: 2102] decon_esd_disable_interrupt: pcd(135) is high, 0
+<6>[   66.821756]  [0:       recovery: 2102] dsim_disable ++
+<6>[   66.821796]  [0:       recovery: 2102] lcd panel: +dsim_panel_suspend
+<6>[   66.821805]  [0:       recovery: 2102] lcd panel: s6e3aa2_exit
+<6>[   66.983903]  [0:       recovery: 2102] lcd panel: -dsim_panel_suspend: 1
+<6>[   66.985051]  [0:       recovery: 2102] dsim_disable --
+<6>[   66.985067]  [0:       recovery: 2102] decon_blank -- blank_mode : 4, 0
+<6>[   66.985110]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 4
+<6>[   71.514443]  [0:       recovery: 2102] decon_blank ++ blank_mode : 0 
+<6>[   71.514451]  [0:       recovery: 2102] decon-int UNBLANK mode: 0type (0: DSI)
+<4>[   71.514779]  [0:       recovery: 2102] decon 14830000.decon_fb: pm_stay_awake
+<6>[   71.514788]  [0:       recovery: 2102] dsim_enable ++
+<6>[   71.551990]  [0:       recovery: 2102] lcd panel: +dsim_panel_displayon
+<6>[   71.551999]  [0:       recovery: 2102] lcd panel: s6e3aa2_init
+<6>[   71.574601]  [0:       recovery: 2102] exynos-mipi-dsi 14800000.dsim: rx fifo : 1600031c, response : 1c, rx_size : 3
+<6>[   71.574614]  [0:       recovery: 2102] lcd panel: dsim_read_hl_data: addr: 4, ret: 3
+<6>[   71.574720]  [0:       recovery: 2102] lcd panel: aor: ea0
+<6>[   71.574746]  [0:       recovery: 2102] lcd panel: elvss: 1910460c
+<6>[   71.574785]  [0:       recovery: 2102] lcd panel: acl: 2, brightness: 0, adaptive_control: 1
+<6>[   71.574803]  [0:       recovery: 2102] lcd panel: hbm: 0, brightness: 0
+<6>[   71.574835]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+<6>[   71.697688]  [0:       recovery: 2102] lcd panel: s6e3aa2_displayon
+<6>[   71.697711]  [0:       recovery: 2102] lcd panel: -dsim_panel_displayon: 1
+<6>[   71.697751]  [0:       recovery: 2102] pclk_decon_int: 100 Mhz
+<6>[   71.697757]  [0:       recovery: 2102] dsim_enable --
+<6>[   71.697907]  [0:       recovery: 2102] decon_esd_enable_interrupt: pcd(135) is high, 0
+<6>[   71.697920]  [0:       recovery: 2102] decon_blank -- blank_mode : 0, 0
+<6>[   71.717660]  [0:       recovery: 2102] lcd panel: aor: ea0
+<6>[   71.717703]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+<6>[   71.717713]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 0
+<6>[   71.717788]  [0:       recovery: 2102] mdnie mdnie: STANDARD_UI
+<6>[   71.734428]  [0:       recovery: 2102] lcd panel: aor: c00
+<6>[   71.734464]  [0:       recovery: 2102] lcd panel: elvss: 19154a1c
+<6>[   71.734498]  [0:       recovery: 2102] lcd panel: hbm: 192, brightness: 365
+<6>[   71.734535]  [0:       recovery: 2102] lcd panel: brightness: 365, bl: 80, nit: 600, lx: -1
+<5>[   72.792412]  [0:       recovery: 2102] type=1300 audit(1420116857.316:156): arch=c00000b7 syscall=56 success=yes exit=27 a0=ffffff9c a1=6fb764d3ba a2=1 a3=0 items=0 ppid=1 pid=2102 auid=4294967295 uid=0 gid=0 euid=0 suid=0 fsuid=0 egid=0 sgid=0 fsgid=0 ses=4294967295 tty=(none) comm="recovery" exe="/sbin/recovery" subj=u:r:recovery:s0 key=(null)
+<6>[  137.442536]  [0:       recovery: 2102] lcd panel: aor: e080
+<6>[  137.442573]  [0:       recovery: 2102] lcd panel: elvss: 19114d0c
+<6>[  137.442608]  [0:       recovery: 2102] lcd panel: hbm: 0, brightness: 5
+<6>[  137.442646]  [0:       recovery: 2102] lcd panel: brightness: 5, bl: 4, nit: 6, lx: -1
+<6>[  139.445888]  [0:       recovery: 2102] lcd panel: aor: ea0
+<6>[  139.445926]  [0:       recovery: 2102] lcd panel: elvss: 1910460c
+<6>[  139.445973]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+<6>[  139.446118]  [0:       recovery: 2102] decon_blank ++ blank_mode : 4 
+<6>[  139.446126]  [0:       recovery: 2102] decon-int POWERDOWN mode: 0type (0: DSI)
+<6>[  139.446142]  [0:       recovery: 2102] decon_esd_disable_interrupt: pcd(135) is high, 0
+<6>[  139.446219]  [0:       recovery: 2102] dsim_disable ++
+<6>[  139.446258]  [0:       recovery: 2102] lcd panel: +dsim_panel_suspend
+<6>[  139.446267]  [0:       recovery: 2102] lcd panel: s6e3aa2_exit
+<6>[  139.607817]  [0:       recovery: 2102] lcd panel: -dsim_panel_suspend: 1
+<6>[  139.608961]  [0:       recovery: 2102] dsim_disable --
+<6>[  139.608976]  [0:       recovery: 2102] decon_blank -- blank_mode : 4, 0
+<6>[  139.609020]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 4
+<6>[  360.743292]  [0:       recovery: 2102] decon_blank ++ blank_mode : 0 
+<6>[  360.743300]  [0:       recovery: 2102] decon-int UNBLANK mode: 0type (0: DSI)
+<4>[  360.743627]  [0:       recovery: 2102] decon 14830000.decon_fb: pm_stay_awake
+<6>[  360.743636]  [0:       recovery: 2102] dsim_enable ++
+<6>[  360.779657]  [0:       recovery: 2102] lcd panel: +dsim_panel_displayon
+<6>[  360.779666]  [0:       recovery: 2102] lcd panel: s6e3aa2_init
+<6>[  360.800129]  [0:       recovery: 2102] exynos-mipi-dsi 14800000.dsim: rx fifo : 1600031c, response : 1c, rx_size : 3
+<6>[  360.800142]  [0:       recovery: 2102] lcd panel: dsim_read_hl_data: addr: 4, ret: 3
+<6>[  360.800247]  [0:       recovery: 2102] lcd panel: aor: ea0
+<6>[  360.800274]  [0:       recovery: 2102] lcd panel: elvss: 1910460c
+<6>[  360.800312]  [0:       recovery: 2102] lcd panel: acl: 2, brightness: 0, adaptive_control: 1
+<6>[  360.800331]  [0:       recovery: 2102] lcd panel: hbm: 0, brightness: 0
+<6>[  360.800362]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+<6>[  360.923219]  [0:       recovery: 2102] lcd panel: s6e3aa2_displayon
+<6>[  360.923241]  [0:       recovery: 2102] lcd panel: -dsim_panel_displayon: 1
+<6>[  360.923282]  [0:       recovery: 2102] pclk_decon_int: 100 Mhz
+<6>[  360.923288]  [0:       recovery: 2102] dsim_enable --
+<6>[  360.923434]  [0:       recovery: 2102] decon_esd_enable_interrupt: pcd(135) is high, 0
+<6>[  360.923447]  [0:       recovery: 2102] decon_blank -- blank_mode : 0, 0
+<6>[  360.945312]  [0:       recovery: 2102] lcd panel: aor: ea0
+<6>[  360.945354]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+<6>[  360.945365]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 0
+<6>[  360.945440]  [0:       recovery: 2102] mdnie mdnie: STANDARD_UI
+<6>[  360.962071]  [0:       recovery: 2102] lcd panel: aor: c00
+<6>[  360.962108]  [0:       recovery: 2102] lcd panel: elvss: 19154a1c
+<6>[  360.962145]  [0:       recovery: 2102] lcd panel: hbm: 192, brightness: 365
+<6>[  360.962182]  [0:       recovery: 2102] lcd panel: brightness: 365, bl: 80, nit: 600, lx: -1
+<4>[  409.887136]  [1:             sh: 2223] PC is at 0x7fb7f30b80
+<4>[  409.887146]  [1:             sh: 2223] LR is at 0x7fb7f49970
+<4>[  409.887158]  [1:             sh: 2223] pc : [<0000007fb7f30b80>] lr : [<0000007fb7f49970>] pstate: 80000000
+<4>[  409.887205]  [1:             sh: 2223] x25: 0000007fb7ffaa40 x24: 0000000000000000 
+<4>[  409.887240]  [1:             sh: 2223] x19: 0000007fb7ffaa50 x18: 0000000000000000 
+<4>[  409.887274]  [1:             sh: 2223] x13: 0000000000000000 x12: 0000007fb7e92300 
+<4>[  409.887285]  [1:             sh: 2223] x11: 0000000000000000 x10: 0000007fb7ffa000 
+<4>[  409.887297]  [1:             sh: 2223] x9 : 0000007fb800050c x8 : 0000000000000116 
+<4>[  409.895507]  [1:             sh: 2223] PC is at 0x7fb7baf4f0
+<4>[  409.895518]  [1:             sh: 2223] LR is at 0x7fb7bad800
+<4>[  409.895529]  [1:             sh: 2223] pc : [<0000007fb7baf4f0>] lr : [<0000007fb7bad800>] pstate: 80000000
+<4>[  409.895551]  [1:             sh: 2223] x29: 0000007ff8430840 x28: 0000007fb7c33b9c 
+<4>[  409.895577]  [1:             sh: 2223] x25: 0000007fb7ffaa40 x24: 0000007fb7f5a452 
+<4>[  409.895611]  [1:             sh: 2223] x19: 0000007fb7ffaa50 x18: 0000007fb7c68000 
+<4>[  409.895623]  [1:             sh: 2223] x17: 0000007fb7baf4d0 x16: 0000007fb7c5d250 
+<4>[  409.895646]  [1:             sh: 2223] x13: 000000006474e550 x12: 0000007fb7e90128 
+<4>[  409.895657]  [1:             sh: 2223] x11: 0000000000000013 x10: 0000007fb7c64000 
+<4>[  409.895669]  [1:             sh: 2223] x9 : 0000007fb7c68918 x8 : 0000000000000116 
+<6>[  423.189821]  [0:       recovery: 2102] lcd panel: aor: e080
+<6>[  423.189859]  [0:       recovery: 2102] lcd panel: elvss: 19114d0c
+<6>[  423.189894]  [0:       recovery: 2102] lcd panel: hbm: 0, brightness: 5
+<6>[  423.189931]  [0:       recovery: 2102] lcd panel: brightness: 5, bl: 4, nit: 6, lx: -1
+<6>[  425.193019]  [0:       recovery: 2102] lcd panel: aor: ea0
+<6>[  425.193055]  [0:       recovery: 2102] lcd panel: elvss: 1910460c
+<6>[  425.193102]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+<6>[  425.193242]  [0:       recovery: 2102] decon_blank ++ blank_mode : 4 
+<6>[  425.193250]  [0:       recovery: 2102] decon-int POWERDOWN mode: 0type (0: DSI)
+<6>[  425.193265]  [0:       recovery: 2102] decon_esd_disable_interrupt: pcd(135) is high, 0
+<6>[  425.193338]  [0:       recovery: 2102] dsim_disable ++
+<6>[  425.193376]  [0:       recovery: 2102] lcd panel: +dsim_panel_suspend
+<6>[  425.193384]  [0:       recovery: 2102] lcd panel: s6e3aa2_exit
+<6>[  425.356332]  [0:       recovery: 2102] lcd panel: -dsim_panel_suspend: 1
+<6>[  425.357480]  [0:       recovery: 2102] dsim_disable --
+<6>[  425.357497]  [0:       recovery: 2102] decon_blank -- blank_mode : 4, 0
+<6>[  425.357540]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 4
+<4>[  598.922286]  [0:             sh: 2247] task: ffffffc04983ae00 ti: ffffffc049fb8000 task.ti: ffffffc049fb8000
+<4>[  598.922299]  [0:             sh: 2247] PC is at 0x7fb7f30b80
+<4>[  598.922309]  [0:             sh: 2247] LR is at 0x7fb7f49970
+<4>[  598.922321]  [0:             sh: 2247] pc : [<0000007fb7f30b80>] lr : [<0000007fb7f49970>] pstate: 80000000
+<4>[  598.922368]  [0:             sh: 2247] x25: 0000007fb7ffaa40 x24: 0000000000000000 
+<4>[  598.922402]  [0:             sh: 2247] x19: 0000007fb7ffaa50 x18: 0000000000000000 
+<4>[  598.922436]  [0:             sh: 2247] x13: 0000000000000000 x12: 0000007fb7e92300 
+<4>[  598.922447]  [0:             sh: 2247] x11: 0000000000000000 x10: 0000007fb7ffa000 
+<4>[  598.922459]  [0:             sh: 2247] x9 : 0000007fb800050c x8 : 0000000000000116 
+<4>[  598.931122]  [0:             sh: 2247] task: ffffffc04983ae00 ti: ffffffc049fb8000 task.ti: ffffffc049fb8000
+<4>[  598.931134]  [0:             sh: 2247] PC is at 0x7fb7c5e4f0
+<4>[  598.931145]  [0:             sh: 2247] LR is at 0x7fb7c5c800
+<4>[  598.931156]  [0:             sh: 2247] pc : [<0000007fb7c5e4f0>] lr : [<0000007fb7c5c800>] pstate: 80000000
+<4>[  598.931178]  [0:             sh: 2247] x29: 0000007ffa40f010 x28: 0000007fb7ce2b9c 
+<4>[  598.931203]  [0:             sh: 2247] x25: 0000007fb7ffaa40 x24: 0000007fb7f5a452 
+<4>[  598.931238]  [0:             sh: 2247] x19: 0000007fb7ffaa50 x18: 0000007fb7d17000 
+<4>[  598.931249]  [0:             sh: 2247] x17: 0000007fb7c5e4d0 x16: 0000007fb7d0c250 
+<4>[  598.931272]  [0:             sh: 2247] x13: 000000006474e550 x12: 0000007fb7e90128 
+<4>[  598.931283]  [0:             sh: 2247] x11: 0000000000000013 x10: 0000007fb7d13000 
+<4>[  598.931295]  [0:             sh: 2247] x9 : 0000007fb7d17918 x8 : 0000000000000116 
+<4>[  598.934160]  [0:        getprop: 2249] PC is at 0x6fb7f30b80
+<4>[  598.934171]  [0:        getprop: 2249] LR is at 0x6fb7f49970
+<4>[  598.934182]  [0:        getprop: 2249] pc : [<0000006fb7f30b80>] lr : [<0000006fb7f49970>] pstate: 80000000
+<4>[  598.934229]  [0:        getprop: 2249] x25: 0000006fb7ffaa40 x24: 0000000000000000 
+<4>[  598.934263]  [0:        getprop: 2249] x19: 0000006fb7ffaa50 x18: 0000000000000000 
+<4>[  598.934297]  [0:        getprop: 2249] x13: 0000000000000000 x12: 0000006fb7e92300 
+<4>[  598.934308]  [0:        getprop: 2249] x11: 0000000000000000 x10: 0000006fb7ffa000 
+<4>[  598.934320]  [0:        getprop: 2249] x9 : 0000006fb800050c x8 : 0000000000000116 
+<4>[  598.945687]  [0:        getprop: 2249] PC is at 0x6fb7cfd4f0
+<4>[  598.945698]  [0:        getprop: 2249] LR is at 0x6fb7cfb800
+<4>[  598.945709]  [0:        getprop: 2249] pc : [<0000006fb7cfd4f0>] lr : [<0000006fb7cfb800>] pstate: 80000000
+<4>[  598.945731]  [0:        getprop: 2249] x29: 0000007fcb200850 x28: 0000006fb7d81b9c 
+<4>[  598.945756]  [0:        getprop: 2249] x25: 0000006fb7ffaa40 x24: 0000006fb7f5a452 
+<4>[  598.945791]  [0:        getprop: 2249] x19: 0000006fb7ffaa50 x18: 0000006fb7db6000 
+<4>[  598.945803]  [0:        getprop: 2249] x17: 0000006fb7cfd4d0 x16: 0000006fb7dab250 
+<4>[  598.945826]  [0:        getprop: 2249] x13: 000000006474e550 x12: 0000006fb7e90128 
+<4>[  598.945838]  [0:        getprop: 2249] x11: 0000000000000013 x10: 0000006fb7db2000 
+<4>[  598.945849]  [0:        getprop: 2249] x9 : 0000006fb7db6918 x8 : 0000000000000116 
+<4>[  601.010203]  [1:             sh: 2251] PC is at 0x6fb7f30b80
+<4>[  601.010213]  [1:             sh: 2251] LR is at 0x6fb7f49970
+<4>[  601.010225]  [1:             sh: 2251] pc : [<0000006fb7f30b80>] lr : [<0000006fb7f49970>] pstate: 80000000
+<4>[  601.010272]  [1:             sh: 2251] x25: 0000006fb7ffaa40 x24: 0000000000000000 
+<4>[  601.010307]  [1:             sh: 2251] x19: 0000006fb7ffaa50 x18: 0000000000000000 
+<4>[  601.010341]  [1:             sh: 2251] x13: 0000000000000000 x12: 0000006fb7e92300 
+<4>[  601.010352]  [1:             sh: 2251] x11: 0000000000000000 x10: 0000006fb7ffa000 
+<4>[  601.010364]  [1:             sh: 2251] x9 : 0000006fb800050c x8 : 0000000000000116 
+<4>[  601.018542]  [1:             sh: 2251] PC is at 0x6fb7c794f0
+<4>[  601.018553]  [1:             sh: 2251] LR is at 0x6fb7c77800
+<4>[  601.018564]  [1:             sh: 2251] pc : [<0000006fb7c794f0>] lr : [<0000006fb7c77800>] pstate: 80000000
+<4>[  601.018586]  [1:             sh: 2251] x29: 0000007ff2bd6a50 x28: 0000006fb7cfdb9c 
+<4>[  601.018612]  [1:             sh: 2251] x25: 0000006fb7ffaa40 x24: 0000006fb7f5a452 
+<4>[  601.018646]  [1:             sh: 2251] x19: 0000006fb7ffaa50 x18: 0000006fb7d32000 
+<4>[  601.018657]  [1:             sh: 2251] x17: 0000006fb7c794d0 x16: 0000006fb7d27250 
+<4>[  601.018680]  [1:             sh: 2251] x13: 000000006474e550 x12: 0000006fb7e90128 
+<4>[  601.018692]  [1:             sh: 2251] x11: 0000000000000013 x10: 0000006fb7d2e000 
+<4>[  601.018703]  [1:             sh: 2251] x9 : 0000006fb7d32918 x8 : 0000000000000116 
+<4>[  601.021598]  [1:        getprop: 2253] PC is at 0x6fb7f30b80
+<4>[  601.021609]  [1:        getprop: 2253] LR is at 0x6fb7f49970
+<4>[  601.021620]  [1:        getprop: 2253] pc : [<0000006fb7f30b80>] lr : [<0000006fb7f49970>] pstate: 80000000
+<4>[  601.021667]  [1:        getprop: 2253] x25: 0000006fb7ffaa40 x24: 0000000000000000 
+<4>[  601.021701]  [1:        getprop: 2253] x19: 0000006fb7ffaa50 x18: 0000000000000000 
+<4>[  601.021735]  [1:        getprop: 2253] x13: 0000000000000000 x12: 0000006fb7e92300 
+<4>[  601.021747]  [1:        getprop: 2253] x11: 0000000000000000 x10: 0000006fb7ffa000 
+<4>[  601.021758]  [1:        getprop: 2253] x9 : 0000006fb800050c x8 : 0000000000000116 
+<4>[  601.033153]  [1:        getprop: 2253] PC is at 0x6fb7a404f0
+<4>[  601.033164]  [1:        getprop: 2253] LR is at 0x6fb7a3e800
+<4>[  601.033175]  [1:        getprop: 2253] pc : [<0000006fb7a404f0>] lr : [<0000006fb7a3e800>] pstate: 80000000
+<4>[  601.033197]  [1:        getprop: 2253] x29: 0000007fcb0fd590 x28: 0000006fb7ac4b9c 
+<4>[  601.033222]  [1:        getprop: 2253] x25: 0000006fb7ffaa40 x24: 0000006fb7f5a452 
+<4>[  601.033257]  [1:        getprop: 2253] x19: 0000006fb7ffaa50 x18: 0000006fb7af9000 
+<4>[  601.033268]  [1:        getprop: 2253] x17: 0000006fb7a404d0 x16: 0000006fb7aee250 
+<4>[  601.033291]  [1:        getprop: 2253] x13: 000000006474e550 x12: 0000006fb7e90128 
+<4>[  601.033303]  [1:        getprop: 2253] x11: 0000000000000013 x10: 0000006fb7af5000 
+<4>[  601.033314]  [1:        getprop: 2253] x9 : 0000006fb7af9918 x8 : 0000000000000116 
+<4>[  601.052577]  [0:             sh: 2254] PC is at 0x6fb7f30b80
+<4>[  601.052639]  [0:             sh: 2254] LR is at 0x6fb7f49970
+<4>[  601.052652]  [0:             sh: 2254] pc : [<0000006fb7f30b80>] lr : [<0000006fb7f49970>] pstate: 80000000
+<4>[  601.052674]  [0:             sh: 2254] x29: 0000007fdaa3fb60 x28: 0000000000000000 
+<4>[  601.052699]  [0:             sh: 2254] x25: 0000006fb7ffaa40 x24: 0000000000000000 
+<4>[  601.052722]  [0:             sh: 2254] x21: 0000007fdaa3fb70 x20: 0000000000000028 
+<4>[  601.052734]  [0:             sh: 2254] x19: 0000006fb7ffaa50 x18: 0000000000000000 
+<4>[  601.052767]  [0:             sh: 2254] x13: 0000000000000000 x12: 0000006fb7e92300 
+<4>[  601.052779]  [0:             sh: 2254] x11: 0000000000000000 x10: 0000006fb7ffa000 
+<4>[  601.052804]  [0:             sh: 2254] x9 : 0000006fb800050c x8 : 0000000000000116 
+<4>[  601.052848]  [0:             sh: 2254] x1 : 0000000000000028 x0 : 0000007fdaa3fb70 
+<4>[  601.060770]  [0:             sh: 2254] PC is at 0x6fb7cf24f0
+<4>[  601.060781]  [0:             sh: 2254] LR is at 0x6fb7cf0800
+<4>[  601.060792]  [0:             sh: 2254] pc : [<0000006fb7cf24f0>] lr : [<0000006fb7cf0800>] pstate: 80000000
+<4>[  601.060814]  [0:             sh: 2254] x29: 0000007fdaa3f830 x28: 0000006fb7d76b9c 
+<4>[  601.060840]  [0:             sh: 2254] x25: 0000006fb7ffaa40 x24: 0000006fb7f5a452 
+<4>[  601.060874]  [0:             sh: 2254] x19: 0000006fb7ffaa50 x18: 0000006fb7dab000 
+<4>[  601.060886]  [0:             sh: 2254] x17: 0000006fb7cf24d0 x16: 0000006fb7da0250 
+<4>[  601.060909]  [0:             sh: 2254] x13: 000000006474e550 x12: 0000006fb7e90128 
+<4>[  601.060920]  [0:             sh: 2254] x11: 0000000000000013 x10: 0000006fb7da7000 
+<4>[  601.060932]  [0:             sh: 2254] x9 : 0000006fb7dab918 x8 : 0000000000000116 

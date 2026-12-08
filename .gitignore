@@ -13,3 +13,19 @@ __pycache__/
 shim/a5xelte/out/
 shim/a5xelte/out4k/
 shim/a5xelte/outxnu/
+
+# --- a3xelte (SM-A310F) additions ---
+# third-party reference checkouts (tools/a3xelte-fetch-refs.sh)
+/ref/
+# Samsung images and dumps from our phone: never commit
+/stock/
+/backups/
+/firmware/
+/out/
+# Apple binaries: never commit
+*.im4p
+*.img4
+kernelcache*
+# hwlogs/ is committed evidence, but never partition images
+hwlogs/**/*.img
+hwlogs/**/*.bin

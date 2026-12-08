@@ -1,3 +1,18 @@
+# ios-a3xelte (SM-A310F, branch `a3xelte`)
+
+This branch ports the ios-a5xelte work below to the **Samsung Galaxy A3 (2016), SM-A310F, `a3xelte`**:
+the same Exynos 7580 family, with 4 cores, 1.5 GB RAM, a 720×1280 S6E3AA2 panel and an Imagis IST3032C touchscreen.
+Target: iOS 16.7.x (iPhone 8 userland) on XNU 8796, iOS root on internal USERDATA.
+
+**Nothing on this branch is proven on the SM-A310F yet beyond M0** (hardware facts, boot-image format,
+S-Boot load addresses). The A5 results below are upstream claims for a different phone.
+Start with [STATUS.md](STATUS.md) (evidence table), [docs/a3xelte-port-plan.md](docs/a3xelte-port-plan.md)
+(differences from the A5, safety rules, milestones), [docs/a3xelte-hardware.md](docs/a3xelte-hardware.md)
+(sourced and observed hardware facts) and [docs/a3xelte-recovery.md](docs/a3xelte-recovery.md) **before touching the phone**.
+Never commit Apple or Samsung binaries; device logs in `hwlogs/` are scrubbed with `tools/a3xelte-scrub-ids.py`.
+
+---
+
 # ios-a5xelte (SM-A510F experimental port)
 
 This fork targets the Samsung Galaxy A5 (2016), `a5xelte` / Exynos7580. The original `ios-sweet` README remains below as a **donor reference**. Its iOS home-screen claim, Xiaomi boot commands, 16 KiB pages, UFS root, Qualcomm drivers and `userdata` flashing instructions do **not** describe the Samsung port.

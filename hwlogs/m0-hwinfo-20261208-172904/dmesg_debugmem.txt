@@ -1,0 +1,79 @@
+<6>[    0.000000]  [0:        swapper:    0] fimc_is_fd reserved memory: fimc_is_fd=0x100000@0x000000009f600000
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory[1]: common:0x600000
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: initialized node common, compatible id exynos5433-ion,common
+<6>[    0.000000]  [0:        swapper:    0] cma: CMA: reserved 48 MiB at 9c000000
+<6>[    0.000000]  [0:        swapper:    0] CMA memory[12]: video:0x3000000
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: initialized node video, compatible id exynos5433-ion,video
+<6>[    0.000000]  [0:        swapper:    0] cma: CMA: reserved 20 MiB at 99000000
+<6>[    0.000000]  [0:        swapper:    0] CMA memory[2]: video_ext:0x1400000
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: initialized node video_ext, compatible id exynos5433-ion,video_ext
+<6>[    0.000000]  [0:        swapper:    0] cma: CMA: reserved 24 MiB at 9a400000
+<6>[    0.000000]  [0:        swapper:    0] CMA memory[4]: video_ext2:0x1800000
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: initialized node video_ext2, compatible id exynos5433-ion,video_ext2
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory[13]: mfc_nfw:0x110000
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: initialized node mfc_nfw, compatible id exynos5433-ion,mfc_nfw
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory[9]: mfc_fw:0x200000
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: initialized node mfc_fw, compatible id exynos5433-ion,mfc_fw
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory[14]: secdma:0x20000
+<6>[    0.000000]  [0:        swapper:    0] Reserved memory: initialized node secdma, compatible id exynos5433-ion,secdma
+<7>[    0.000000]  [0:        swapper:    0]   DMA zone: 0 pages reserved
+<5>[    0.000000]  [0:        swapper:    0] Kernel command line: console=ram loglevel=4 bootmode=2 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 sysscope=XXXXXXXXXX lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXX snd_soc_core.pmdown_time=1000
+<6>[    0.000000]  [0:        swapper:    0] sec_debug: succeed to reserve dedicated memory (0x40000000, 0x1000)
+<0>[    0.000000]  [0:        swapper:    0] sec_debug: set magic code (0x66262564)
+<0>[    0.000000]  [0:        swapper:    0] sec_debug: set upload cause (0xcafebabe)
+<6>[    0.000000]  [0:        swapper:    0] exynos-snapshot: try to reserve dedicated memory : 0x46000000, 0x1000000
+<6>[    0.000000]  [0:        swapper:    0] exynos-snapshot: memory reserved complete : 0x46000000, 0x1000000
+<6>[    0.000000]  [0:        swapper:    0] sec_debug: GetLog support (mark:0xffffffc0011686c0, klog: 0xffffffc006800000)
+<5>[    0.000000]  [0:        swapper:    0] Memory: 1285940k/1285940k available, 277708k reserved
+<4>[    0.033072]  [0:      swapper/0:    1] sec_debug: LAST_LOGBUF(last_buf:46882ec0, align:46000000, paddr_align:46000000
+<6>[    0.034095]  [0:      swapper/0:    1] exynos-snapshot physical / virtual memory layout:
+<6>[    0.034138]  [0:      swapper/0:    1] log_pstore  : phys:0x46e00000 / virt:0xffffff80f9e00000 / size:0x200000
+<6>[    0.333396]  [0:      swapper/0:    1] sec_debug_save_last_kmsg: successed
+<6>[    0.333419]  [0:      swapper/0:    1] exynos-snapshot: enabled
+<6>[    0.334046]  [0:      swapper/0:    1] exynos-snapshot: logger buffer alloc address: 0xffffff8000008000
+<6>[    0.366289]  [0:      swapper/0:    1] sec_debug: GetLog support (ver:0xffffffc001168650)
+<3>[    0.372404]  [0:      swapper/0:    1] exynos_set_debug_mem: Can not set the address to el3 monitor. ret = 0xffffffff. free the kmem
+<6>[    1.251735]  [0:      swapper/0:    1] pstore: using lz4 compression
+<6>[    1.251942]  [0:      swapper/0:    1] pstore: Registered ramoops as persistent store backend
+<6>[    1.251961]  [0:      swapper/0:    1] ramoops: attached 0x200000@0x46e00000, ecc: 0/0
+<6>[    1.284297]  [2:      swapper/0:    1]  0x1b            RESET 0x00 0x00 0xffffffff
+<6>[    1.284315]  [2:      swapper/0:    1]  0x20     Reserved_ID2 0x04 0x06 0xffffffff
+<7>[    2.305123]  [0:      swapper/0:    1] s5p-ehci 13510000.usb: reset hcs_params 0x1212 dbg=0 cc=1 pcc=2 ordered ports=2
+<7>[    2.305147]  [0:      swapper/0:    1] s5p-ehci 13510000.usb: reset hcc_params 2a026 thresh 2 uframes 256/512/1024 park LPM
+<7>[    2.305251]  [0:      swapper/0:    1] s5p-ehci 13510000.usb: reset command 0080b02  park=3 ithresh=8 period=1024 Reset HALT
+<7>[    2.411328]  [0:      swapper/0:    1] s5p-ehci 13510000.usb: reset command 0010b06  park=3 ithresh=1 period=512 Reset HALT
+<4>[    2.627564]  [0:      swapper/0:    1] [ TSP ] ### IMAGIS probe success ###
+<7>[    2.697462]  [0:      swapper/0:    1] [@][ERR]sensor_3l2_power_setpin:150:failed to get ois reset gpio
+<6>[    2.702672]  [0:      swapper/0:    1] s3c2410-wdt 101c0000.watchdog: watchdog inactive, reset disabled, irq disabled
+<4>[    2.797646]  [0:      swapper/0:    1] dwmmc_exynos 13560000.dwmmc2: success to request irq for card detect.
+<6>[    2.802152]  [0:   kworker/u8:0:    6] mmc0: new high speed HS200-DDR MMC card at address 0001
+<6>[    3.224668]  [2:   kworker/u8:3: 1327] sec-battery battery.20: sec_bat_cable_work: Polling time is reset to 30 sec.
+<7>[    3.333949]  [3:           init:    1] SELinux: initialized (dev pstore, type pstore), uses genfs_contexts
+<6>[    3.628455]  [0:       recovery: 2102] dsim_reset_panel is not exist, so create it
+<6>[    3.628472]  [0:       recovery: 2102] dsim_reset_panel is empty, so make list
+<14>[    5.266871]  [3:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2104) process group...
+<14>[    5.267026]  [3:           init:    1] init: Successfully killed process cgroup uid 0 pid 2104 in 0ms
+<14>[    5.267734]  [3:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2104) process group...
+<14>[    5.267802]  [3:           init:    1] init: Successfully killed process cgroup uid 0 pid 2104 in 0ms
+<7>[   13.110239] I[0:      swapper/0:    0] usb: Reset interrupt
+<7>[   13.110253] I[0:      swapper/0:    0] 	 OTG core got reset (1)!!
+<7>[   13.188097] I[0:      swapper/0:    0] usb: Reset interrupt
+<7>[   77.271643] I[0:      swapper/0:    0] usb: Reset interrupt
+<7>[   77.271665] I[0:      swapper/0:    0] 	 RESET handling skipped
+<3>[   77.383127]  [0: irq/4-muic-irq:  925] ta_notification : abandond access 0
+<4>[   77.383479]  [0:    kworker/0:2:  606] [ TSP ] Request reset function
+<4>[   77.383495]  [0:    kworker/0:2:  606] [ TSP ] ist30xx_reset()
+<6>[   77.386150]  [0:   kworker/u8:3: 1327] sec-battery battery.20: sec_bat_cable_work: Polling time is reset to 30 sec.
+<4>[   78.329280]  [1:    kworker/1:1: 1010] [ TSP ] Request reset function
+<4>[   78.329296]  [1:    kworker/1:1: 1010] [ TSP ] ist30xx_reset()
+<6>[   78.585981]  [0:   kworker/u8:3: 1327] sec-battery battery.20: sec_bat_cable_work: Polling time is reset to 30 sec.
+<7>[   78.646377] I[0:      swapper/0:    0] usb: Reset interrupt
+<7>[   78.646396] I[0:      swapper/0:    0] 	 OTG core got reset (1)!!
+<7>[   78.711735]  [0:    kworker/0:2:  606] usb: Reset interrupt
+<14>[  362.874711]  [0:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2136) process group...
+<14>[  362.874854]  [0:           init:    1] init: Successfully killed process cgroup uid 0 pid 2136 in 0ms
+<14>[  362.875492]  [0:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2136) process group...
+<14>[  362.875552]  [0:           init:    1] init: Successfully killed process cgroup uid 0 pid 2136 in 0ms
+<7>[  363.063962] I[0:       recovery: 2102] usb: Reset interrupt
+<7>[  363.063981] I[0:       recovery: 2102] 	 OTG core got reset (1)!!
+<7>[  363.140185] I[0:       recovery: 2102] usb: Reset interrupt

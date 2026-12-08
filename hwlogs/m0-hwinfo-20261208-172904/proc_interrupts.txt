@@ -1,0 +1,88 @@
+           CPU0       CPU1       
+  2:          0          0  exynos_wkup_irq_chip  s2mpu03
+  3:          0          0  exynos_wkup_irq_chip  sec-nfc
+  4:          2          0  exynos_wkup_irq_chip  muic-irq
+  5:          0          0  exynos_wkup_irq_chip  s2mu003
+  7:          0          0  exynos_wkup_irq_chip  proximity_int
+  9:          0          0  exynos_wkup_irq_chip  abov-touchkey-ft1804
+ 10:         80          1  exynos_wkup_irq_chip  ist30xx_ts
+ 11:          0          0  exynos_wkup_irq_chip  bt_host_wake
+ 12:          0          0  exynos_wkup_irq_chip  tflash_det
+ 14:          0          0  exynos_wkup_irq_chip  fuelgauge-irq
+ 15:          0          0  exynos_wkup_irq_chip  cod3022_theaded_isr
+ 32:          0          0       GIC  139b0000.pinctrl
+ 50:          0          0       GIC  cp_fail
+105:          0          0       GIC  11020000.adma
+132:          0          0       GIC  101c0000.watchdog
+134:          5          0       GIC  mct_comp_irq
+138:      16442          0       GIC  mct_tick0
+139:          0      75355       GIC  mct_tick1
+140:          0          0       GIC  mct_tick2
+141:          0          0       GIC  mct_tick3
+147:          0          0       GIC  138c0000.pinctrl
+148:          0          0       GIC  138d0000.pinctrl
+158:          0          0       GIC  14690000.sysmmu
+160:          0          0       GIC  14660000.sysmmu
+163:          0          0       GIC  14670000.sysmmu
+166:          0          0       GIC  14680000.sysmmu
+178:          0          0       GIC  mcuctl
+224:          0          0       GIC  14860000.sysmmu
+233:          0          0       GIC  14830000.decon_fb
+235:         57          0       GIC  14830000.decon_fb
+239:        309          0       GIC  14800000.dsim
+246:          1          0       GIC  mobicore
+260:          0          0       GIC  13650000.pdma0
+261:          0          0       GIC  13660000.pdma1
+270:        268          0       GIC  s3c-hsotg
+271:          1          0       GIC
+277:       1111          0       GIC  dw-mci
+278:          0          0       GIC  dw-mci
+279:          0          0       GIC  dw-mci
+282:          0          0       GIC  13750000.pinctrl
+313:          3          0       GIC  11400000.mali
+314:          0          0       GIC  11400000.mali
+315:          0          0       GIC  11400000.mali
+384:          0          0       GIC  12840000.sysmmu
+386:          0          0       GIC  12800000.mfc0
+412:          0          0       GIC  10510100.NOC_BE_GROUP1
+413:          0          0       GIC  10500400.NOC_HRT_GROUP2
+415:          0          0       GIC  104b0000.mcu_ipc
+417:          0          0       GIC  104e0000.pinctrl
+426:        904          0       GIC  104c0000.hsi2c
+432:          0          0       GIC  12c00000.scaler
+433:          0          0       GIC  12c10000.scaler
+434:          0          0       GIC  12c90000.sysmmu
+436:          0          0       GIC  12c20000.jpeg
+456:        103          0       GIC  13830000.i2c
+457:          0          0       GIC  13840000.i2c
+458:      13746          0       GIC  13850000.i2c
+460:         26          0       GIC  13870000.hsi2c
+461:          0          0       GIC  13880000.hsi2c
+462:       9148          0       GIC  13890000.hsi2c
+467:          0          0       GIC  10030000.tmuctrl
+468:          0          0       GIC  10040000.tmuctrl
+470:          0          0       GIC  138e0000.pinctrl
+471:        620          0       GIC  13900000.adc
+472:      11677          0       GIC  139c0000.pinctrl
+511:          0          0       GIC  cp_wdt
+512:          0          0   s2mu003  chg_eoc
+514:          0          0   s2mu003  chg_batp
+516:          0          0   s2mu003  chg_topoff
+517:          0          0   s2mu003  chg_cinovp
+530:          0          0   s2mu003  chg_bstilim
+537:          0          0   s2mu003  pmic_wdt
+550:          0          0   s2mpu03  rtc-alarm0
+557:      11676          0  exynos_gpio_irq_chip  14830000.decon_fb
+558:          0          0  exynos_gpio_irq_chip  pcd-irq
+559:          2          0  exynos_wkup_irq_chip  gpio-keys: KEY_POWER
+560:          0          0  exynos_wkup_irq_chip  gpio-keys: KEY_VOLUMEDOWN
+561:          3          0  exynos_wkup_irq_chip  gpio-keys: KEY_VOLUMEUP
+562:          9          0  exynos_wkup_irq_chip  gpio-keys: KEY_HOMEPAGE
+563:          3          0  exynos_wkup_irq_chip  flip_cover
+564:          0          0  exynos_wkup_irq_chip  certify_cover
+IPI0:      1110       4266       Rescheduling interrupts
+IPI1:         0          6       Function call interrupts
+IPI2:         0          0       Single function call interrupts
+IPI3:         0          0       CPU stop interrupts
+IPI4:         0          0       Timer broadcast interrupts
+Err:          0

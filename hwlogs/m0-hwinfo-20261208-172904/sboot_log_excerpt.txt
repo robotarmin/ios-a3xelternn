@@ -1,0 +1,300 @@
+# S-Boot log, one boot (into TWRP recovery), copied from last_kmsg.txt lines 24205-24513
+# captured 2026-12-08 via tools/collect_hwinfo.sh; identifiers scrubbed
+sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+[MUIC] rev = SM5504(17)
+init_multi_microusb_ic Active MUIC 0x01
+[MUIC] init MANUAL_SW1: 0x6c
+[MUIC] init CONTROL:0xe5
+[MUIC] init CONTROL:0xe5
+[MUIC] set_muic_uart_early CONTROL1: 00
+Fail to load Secure Payload!! [ret = 2025000]
+EL3 monitor information => Built : 10:57:20, Dec 20 2017
+mmc_init
+cardtype: 0x00000007
+SB_MMC_HS_52MHZ_1_8V_3V_IO
+mmc->card_caps: 0x00000f11
+mmc->host_caps: 0x00000f11
+!!!Enter 8 Bit DDR mode.!!!
+[mmc] capacity = 30777344
+MODEL_NAME:{{SM-A310F}}
+eMMC_SERIAL_NUMBER:{{XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX}}
+[Debug Info.]
+   S-BOOT : VERSION_-+A0
+CI 4
+blk_bread: MMC mode
+- read_bl1
+blk_bread_bootsector: MMC mode
+Verify_Binary_Signature 0x45720120 3608@0x45710000, 256@0x45720020
+pit_check_signature (PIT) valid.
+blk_bread: MMC mode
+PARAM ENV VERSION: v1.0..
+blk_bread: MMC mode
+blk_bread_bootsector: MMC mode
+blk_getUID: MMC mode
+blk_bread: MMC mode
+initialize_ddi_data: usable! (11:0xc), warranty reason : (0x030c)
+MAGIC_RAM_BASE: 0, MAGIC_RAM_BASE2: feffffdf, ompin: 0
+[ldfw] Pass LDFW partition!
+[ldfw] read whole CM partition from the storage
+blk_bread_bootsectorB: MMC mode in 2nd partition
+emmc_bootpart_2_open: 2nd partition open
+emmc_bootpart_2_close: 2nd partition close
+ldfw: 0th ldfw's version 0x20161024 name : CryptoManagerV20
+ldfw: 1th ldfw's version 0x20151006 name : fmp_fw
+ldfw: init ldfw(s). whole ldfws size 0x204110
+[ldfw] try to init 2 ldfw(s). except 0 ldfw 2 ldfw(s) have been inited done.
+[mobi_drv] add: 0x43e50c10, size: 14309
+MobiCore IDLE flag = 0
+MobiCore Driver loaded and RTM IDLE!
+[EFUSE] 8 bit read: 0x15
+[EFUSE] 2 bit read: 0x0
+[EFUSE] 3 bit read: 0x0
+[EFUSE] 4 bit read: 0x1
+[EFUSE] 5 bit read: 0xff
+[EFUSE] NANTIRBK0 bit reading: start
+[EFUSE] NANTIRBK0: 5 bit
+[EFUSE] 12 bit read: 0x1
+[EFUSE] 13 bit read: 0x0
+[EFUSE] 14 bit read: 0x1
+[EFUSE] 35 bit read: 0x1
+[EFUSE] read done. [0]
+[EFUSE] read done. [0]
+[EFUSE] read done. [0]
+[EFUSE] read done. [0]
+[EFUSE] SMC Read the 0x0 ...
+[EFUSE] SMC Read Count value: 5
+[EFUSE] SMC Read the 0x1 ...
+[EFUSE] SMC Read Count value: 1
+[EFUSE] SMC Read the 0x2 ...
+[EFUSE] SMC Read Count value: 0
+[EFUSE] SMC Read the 0x3 ...
+[EFUSE] SMC Read Count value: 1
+(8,21) vs (8,21)
+JTAG_LOCK is already enabled in this device.
+[EFUSE] This is commercial device.
+blk_rpmb_open: MMC mode
+[RPMB] emmc_rpmb_open: 
+blk_rpmb_read_data: MMC mode
+HMAC compare success !!
+RPMB: HMAC: 
+Get DATA success.
+blk_rpmb_close: MMC mode
+[RPMB] emmc_rpmb_close: 
+initialize_secdata_rpmb: usable! (0x52504d42)
+DDR SIZE: 2G (0x60000000)
+[TMU] CPU:42*C, G3D:41*C, APL:42*C
+set_charger_enable: charger enable(0x78)
+init_ific: CHARGER ID : 0xc
+init_ific: chg curr(0x0), in curr(0x40)
+init_ific: S2MU003_CHG_CTRL7: 0x22
+get_vbvolt: vbvolt: 0x01
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x21, 2:0x00
+ReadFGRegisterWord: S2MU003 FG REG[04]:0x7a4b 
+fuel_gauge_read_vcell: vbat (3821)
+sm5504_get_charger_status: valid charger device=4
+set_auto_current: get_charger_status(1)
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x20, 2:0x00
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x20, 2:0x00
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x20, 2:0x00
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x20, 2:0x00
+set_auto_current: usb_state(1), curr(450)
+get_vbvolt: vbvolt: 0x01
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x20, 2:0x00
+ReadFGRegisterWord: S2MU003 FG REG[04]:0x7a4b 
+fuel_gauge_read_vcell: vbat (3821)
+sm5504_get_charger_status: valid charger device=4
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x20, 2:0x00
+ReadFGRegisterWord: S2MU003 FG REG[04]:0x7a4b 
+fuel_gauge_read_vcell: vbat (3821)
+set_charger_current: chg curr(0x5), in curr(0x44)
+get_vbvolt: vbvolt: 0x01
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x20, 2:0x00
+ReadFGRegisterWord: S2MU003 FG REG[04]:0x7a4b 
+fuel_gauge_read_vcell: vbat (3821)
+sm5504_get_charger_status: valid charger device=4
+PMIC_ID(S2MPU03) = 0x02 
+PMIC_STATUS1	= 0x37 PWRON JIGONB ACOKB MR1B PWRON1S
+PMIC_STATUS2	= 0x11 RTC60SE RTC1SE
+PMIC_PWRONSRC	= 0x08 MRST
+PMIC_OFFSRC	= 0x00
+PMIC_INT1	= 0x63 PWRONF PWRONR ACOKR PWRON1S
+PMIC_INT2	= 0x11 RTC60S RTC1S
+PMIC_INT3	= 0x00
+PMIC_RTC_CTRL   = 0x02 
+PMIC_RTC_SMPL   = 0x03 
+RTC TIME: 2015-01-01 12:53:02(0x10)PM
+s5p_check_keypad: 0x10110000
+s5p_check_keypad: recovery mode
+blk_bwrite: MMC mode
+set_oneshot_recovery: recovery mode set! sys_bootm=0x80000
+s5p_check_reboot_mode: INFORM3 = 0 ... skip
+PLL_CPU = 806MHz	PLL_APL= 806MHz	PLL_MEM0= 825MHz
+PLL_MEDIA = 667MHz	PLL_BUS = 800MHz	PLL_USB = 50MHz
+[MUIC] get_adc_value ADC:1f
+board_uart_rustproof muic_jig: 0, pmic_jigonb: 0
+  -user build & not FAC
+[MUIC] rustproof mode Enabled
+PMUDBG_CENTRAL_SEQ_STATUS : 0x0
+PMUDBG_CENTRAL_SEQ_MIF_STATUS : 0x0
+PMUDBG_CPU_CPU0_STATUS : 0x50000
+PMUDBG_CPU_CPU1_STATUS : 0x10390000
+PMUDBG_CPU_CPU2_STATUS : 0x10390000
+PMUDBG_CPU_CPU3_STATUS : 0x10390000
+PMUDBG_APL_CPU0_STATUS : 0x10390000
+PMUDBG_APL_CPU1_STATUS : 0x10390000
+PMUDBG_APL_CPU2_STATUS : 0x10390000
+PMUDBG_APL_CPU3_STATUS : 0x10390000
+PMUDBG_CPU_L2_STATUS : 0x0
+PMUDBG_APL_L2_STATUS : 0x0
+PMUDBG_CPU_NONCPU_STATUS : 0x70000
+PMUDBG_APL_NONCPU_STATUS : 0x70000
+s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+[MUIC] get_adc_value ADC:1f
+s5p_check_upload: debug level is LO! (mask: 0x0)
+0x4f4c: MRST enabled
+s5p_check_upload: disable dump_gpr
+s5p_check_download: 0
+mach_board_main: recovery set!(0x80000)
+[MUIC] get_adc_value ADC:1f
+get_vbvolt: vbvolt: 0x01
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x20, 2:0x00
+ReadFGRegisterWord: S2MU003 FG REG[04]:0x7a4b 
+fuel_gauge_read_vcell: vbat (3821)
+sm5504_get_charger_status: valid charger device=4
+check_pm_status: normal reset, do not enter LPM mode.
+ReadFGRegisterWord: S2MU003 FG REG[04]:0x7a4b 
+fuel_gauge_read_vcell: vbat (3821)
+scr_draw_image: draw 'logo.jpg'...
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+blk_bread: MMC mode
+read 'logo.jpg'(43897) completed.
+LoadJPEG took 84 msec
+40, 0, 2, 0x400002
+lcd_panel_init: 1
+mipi-dsi driver(CMD mode) has been probed.
+decon-int: ver0, max win3, command mode, hw trigger
+single dsi mode
+decon0 registered successfully
+init_fuelgauge: IC POR State : 0x0
+get_vbvolt: vbvolt: 0x01
+[MUIC] attached_device DEV_TYPE1:0x04, 2:0x00
+[MUIC] attached_device INTR1:0x20, 2:0x00
+ReadFGRegisterWord: S2MU003 FG REG[04]:0x7a4b 
+fuel_gauge_read_vcell: vbat (3821)
+sm5504_get_charger_status: valid charger device=4
+ReadFGRegisterWord: S2MU003 FG REG[04]:0x7a4b 
+fuel_gauge_read_vcell: vbat (3821)
+check_fuelgauge_powered: cnt=15, vcell=3821, chg_state=1
+set_charger_enable: charger disable(0x38)
+blk_bwrite: MMC mode
+Set debug level to low(4f4c)
+DMV: Successfully informed TZ of boot mode: Recovery
+load_kernel: loading boot image from 190464..
+blk_bread: MMC mode
+kernel size = 0xfa5000, ramdisk size = 0xbe5800
+dt_size:303104, dt_actual:303104
+blk_bread: MMC mode
+Verify_Binary_Signature 0x45720120 29184032@0x40204800, 256@0x45720020
+Kernel Image
+Verify_Binary_Signature: failed.(-18022398)
+pit_check_signature (RECOVERY) invalid.
+[TIMA trusted boot]: SEANDROID ENFORCING
+Set invalid sign flag
+ No need to update kernel type.
+update_frp_image_lock_value: Status for RECOVERY image is already custom
+update_frp_lock_value: Status of ALL image official
+blk_bread: MMC mode
+challenge_size is 0 0
+blk_bread: MMC mode
+[CC MODE] Failed. Invalid Magic
+[EFUSE] warranty bit is already set.
+ace_hash_sha_digest: passed.(0)
+tboot ctx base: 0x45720248
+SMC Num = 0x83000001
+mobismc success!!!
+Pass. DTBH size is smaller than a page.
+<dtbh_header Info>
+    magic:0x48425444, version:0x00000002, num_entries:0x00000003
+<device info>
+        chip_id: 0x00001d9c
+    platform_id: 0x000050a6
+     subtype_id: 0x217584da
+         hw_rev: 0x00000002
+dt_entry[02]
+        chip_id: 0x00001d9c
+    platform_id: 0x000050a6
+     subtype_id: 0x217584da
+         hw_rev: 0x00000002
+     hw_rev_end: 0x00000007
+         offset: 0x00031800
+       dtb size: 0x00018800
+Selected entry hw_ver : 2
+dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+[EFUSE] RB count: device(0x5), binary(0x5)
+[EFUSE] 35 bit read: 0x1
+DDI value :0x0000000c
+blk_set_boot_wp: MMC mode
+[MMC] Set write protection (boot partition)
+[eMMC] : Set WP for CPEFS, Start : 0x00010000, Length : 0x00004000
+blk_set_user_wp: MMC mode
+[MMC] wp_group_size = 0x4000
+[MMC] Set write protection (user partition)
+Warranty Bit Set - Blowing KAP_VIOLATION_FUSE
+blk_bwrite: MMC mode
+KAP status = 5afe0003
+blk_bread: MMC mode
+challenge_size is 0 0
+blk_bread: MMC mode
+[CC MODE] Failed. Invalid Magic
+blk_bread: MMC mode
+blk_bread: MMC mode
+afw flag is Unknown [afw flag : 00 00 00 00]
+secure info base: 0x45720000 and SMC Num = 0x83000013
+secure smc success!!!
+ATAG_CORE: 5 54410001 0 0 0
+ATAG_MEM: 4 54410002 18000000 40000000
+ATAG_MEM: 4 54410002 18000000 58000000
+ATAG_MEM: 4 54410002 18000000 70000000
+ATAG_MEM: 4 54410002 17700000 88000000
+blk_getUID: MMC mode
+ATAG_SERIAL: 4 54410006 XXXXXXXXXXXXXXXXX
+ATAG_INITRD2: 4 54420005 42000000 be544c
+ATAG_REVISION: 3 54410007 2
+blk_getUID: MMC mode
+blk_bread: MMC mode
+check_rustproof [0,0] On
+blk_getUID: MMC mode
+blk_getUID: MMC mode
+blk_bread: MMC mode
+ucs flag is Unknown
+ucs flag : 00 00 00 00
+ATAG_CMDLINE: e4 54410009 'console=ram loglevel=4 bootmode=2 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 sysscope=XXXXXXXXXX lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXX snd_soc_core.pmdown_time=1000'
+ATAG_NONE: 0 0
+param logs: 
+pack_atags: ramdisk size start 0x42000000, size 0xbe544c
+Updating device tree @0x48000000: done
+Starting kernel at 0x40205000...

@@ -1,0 +1,1 @@
+cat: can't open '/proc/reset_reason': No such file or directory

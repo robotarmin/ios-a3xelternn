@@ -1,0 +1,1 @@
+Linux localhost 3.10.108-gd9c6f1c #1 SMP PREEMPT Wed Aug 1 00:48:30 UTC 2018 aarch64 GNU/Linux

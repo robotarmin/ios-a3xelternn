@@ -1,0 +1,1 @@
+ls: /sys/firmware/fdt: No such file or directory
