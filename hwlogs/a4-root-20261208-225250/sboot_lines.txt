@@ -1,0 +1,80 @@
+22011:<4>[    3.903141]  [0:       recovery: 2102] [<ffffffc000324800>] SyS_openat+0x10/0x18
+22012:<4>[    3.903150]  [0:       recovery: 2102] ---[ end trace 27cf71fd441707dc ]---
+22013:<4>[    3.903198]  [0:       recovery: 2102] [ TSP ] ist30xx_ts_open: IC is already on
+22014:<6>[    3.914986]  [0:       recovery: 2102] EXT4-fs (mmcblk0p21): mounted filesystem with ordered data mode. Opts: 
+22015:<7>[    3.915022]  [0:       recovery: 2102] SELinux: initialized (dev mmcblk0p21, type ext4), uses xattr
+22016:<4>[    3.924046]  [0:       recovery: 2102] EXT4-fs (mmcblk0p20): bad geometry: block count 768000 exceeds size of device (16384 blocks)
+22017:<4>[    3.924641]  [0:       recovery: 2102] EXT4-fs (mmcblk0p20): bad geometry: block count 768000 exceeds size of device (16384 blocks)
+22020:<6>[    5.027994]  [0:       recovery: 2102] lcd panel: aor: c00
+22021:<6>[    5.028036]  [0:       recovery: 2102] lcd panel: brightness: 365, bl: 80, nit: 600, lx: -1
+22022:<11>[    5.030478]  [3:           init:    1] selinux: avc:  denied  { set } for property=sys.usb.config pid=2102 uid=0 gid=0 scontext=u:r:recovery:s0 tcontext=u:object_r:system_radio_prop:s0 tclass=property_service permissive=1
+22024:<14>[    5.030649]  [3:           init:    1] init: processing action (sys.usb.config=adb) from (/init.recovery.usb.rc:48)
+22025:<14>[    5.030699]  [3:           init:    1] init: processing action (sys.usb.config=adb && sys.usb.ffs.ready=1) from (/init.recovery.usb.rc:51)
+22037:<4>[    5.037374]  [0:       recovery: 2102] EXT4-fs (mmcblk0p20): bad geometry: block count 768000 exceeds size of device (16384 blocks)
+22038:<4>[    5.037790]  [0:       recovery: 2102] EXT4-fs (mmcblk0p20): bad geometry: block count 768000 exceeds size of device (16384 blocks)
+22076:<7>[   13.287373] I[0:      swapper/0:    0] 	 OTG core got reset (1)!!
+22394:<6>[   33.596835]  [0:   kworker/u8:1:   35] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdd
+22493:<6>[   64.045662]  [0:       recovery: 2102] lcd panel: aor: e080
+22494:<6>[   64.045696]  [0:       recovery: 2102] lcd panel: elvss: 19114d0c
+22495:<6>[   64.045726]  [0:       recovery: 2102] lcd panel: hbm: 0, brightness: 5
+22496:<6>[   64.045757]  [0:       recovery: 2102] lcd panel: brightness: 5, bl: 4, nit: 6, lx: -1
+22738:<6>[   66.789242]  [0:       recovery: 2102] lcd panel: aor: ea0
+22739:<6>[   66.789272]  [0:       recovery: 2102] lcd panel: elvss: 1910460c
+22740:<6>[   66.789306]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+22741:<6>[   66.789436]  [0:       recovery: 2102] decon_blank ++ blank_mode : 4 
+22742:<6>[   66.789443]  [0:       recovery: 2102] decon-int POWERDOWN mode: 0type (0: DSI)
+22743:<6>[   66.789457]  [0:       recovery: 2102] decon_esd_disable_interrupt: pcd(135) is high, 0
+22744:<6>[   66.789518]  [0:       recovery: 2102] dsim_disable ++
+22745:<6>[   66.789544]  [0:       recovery: 2102] lcd panel: +dsim_panel_suspend
+22746:<6>[   66.789551]  [0:       recovery: 2102] lcd panel: s6e3aa2_exit
+22747:<6>[   66.952529]  [0:       recovery: 2102] lcd panel: -dsim_panel_suspend: 1
+22748:<6>[   66.953344]  [0:       recovery: 2102] dsim_disable --
+22749:<6>[   66.953358]  [0:       recovery: 2102] decon_blank -- blank_mode : 4, 0
+22750:<6>[   66.953396]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 4
+22756:<14>[   67.337261]  [0:           init:    1] init: Sending signal 9 to service 'ueventd' (pid 1446) process group...
+22758:<14>[   67.337467]  [0:           init:    1] init: Sending signal 9 to service 'recovery' (pid 2102) process group...
+22761:<14>[   67.337710]  [0:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2104) process group...
+22815:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /SW_RST (0x20000000)
+22832:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+22861:pit_check_signature (PIT) valid.
+22969:s5p_check_reboot_mode: INFORM3 = 12345670 ... setting REBOOT_MODE to 0
+22991:s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+23004:check_pm_status: normal reset, do not enter LPM mode.
+23053:pit_check_signature (BOOT) invalid.
+23055:Set invalid sign flag
+23078:         hw_rev: 0x00000002
+23084:         hw_rev: 0x00000002
+23085:     hw_rev_end: 0x00000007
+23089:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23127:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=SM-A310F_OPEN_EUR_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23133:Starting kernel at 0x40205000...
+23138:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /WDT2_RST (0x800000)
+23151:s5p_check_dump_gpr: RST_STAT(0x800000)
+23176:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+23204:pit_check_signature (PIT) valid.
+23311:s5p_check_reboot_mode: INFORM3 = 0 ... skip
+23332:s5p_check_upload: MAGIC(0x0), RST_STAT(0x800000)
+23346:check_pm_status: normal reset, do not enter LPM mode.
+23395:pit_check_signature (BOOT) invalid.
+23397:Set invalid sign flag
+23420:         hw_rev: 0x00000002
+23426:         hw_rev: 0x00000002
+23427:     hw_rev_end: 0x00000007
+23431:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23469:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=3 sec_reset.reset_reason=3 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=SM-A310F_OPEN_EUR_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23475:Starting kernel at 0x40205000...
+23480:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /SW_RST (0x20000000)
+23497:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+23526:pit_check_signature (PIT) valid.
+23634:s5p_check_reboot_mode: INFORM3 = 12345674 ... setting REBOOT_MODE to 4
+23656:s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+23662:mach_board_main: recovery set!(0x80000)
+23670:check_pm_status: normal reset, do not enter LPM mode.
+23721:pit_check_signature (RECOVERY) invalid.
+23723:Set invalid sign flag
+23746:         hw_rev: 0x00000002
+23752:         hw_rev: 0x00000002
+23753:     hw_rev_end: 0x00000007
+23757:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23797:ATAG_CMDLINE: e4 54410009 'console=ram loglevel=4 bootmode=2 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 sysscope=XXXXXXXXXX lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23803:Starting kernel at 0x40205000...

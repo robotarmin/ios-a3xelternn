@@ -77,6 +77,10 @@ GENERIC = [  # identifier fields whose value we may not know in advance
     re.compile(rb"(ATAG_SERIAL: \S+ \S+ )[0-9A-Fa-f]+ [0-9A-Fa-f]+"),
     re.compile(rb"(eMMC_SERIAL_NUMBER:\{\{)[^}]*"),
     re.compile(rb"(LOT_ID )\S+"),
+    # S-Boot's per-boot cordon/connie hashes (a new value every boot, 2026-12-08: 67
+    # values in ~30 boots); masked anyway so every capture looks the same.
+    re.compile(rb"(cordon=)[0-9a-f]{32}"),
+    re.compile(rb"(connie=[A-Z0-9-]+_[A-Z]+_[A-Z]+_)[0-9a-f]{32}"),
 ]
 
 # fuzzy keys: (key, max flipped chars, leading value tokens to keep, mask whole rest of line?)

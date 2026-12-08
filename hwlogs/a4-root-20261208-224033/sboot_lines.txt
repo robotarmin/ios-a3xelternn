@@ -1,0 +1,80 @@
+5623:<6>[ 2488.955579]  [0:       recovery: 2102] decon_blank -- blank_mode : 0, 0
+5624:<6>[ 2488.975620]  [0:       recovery: 2102] lcd panel: aor: ea0
+5625:<6>[ 2488.975706]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+5626:<6>[ 2488.975981]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 0
+5627:<6>[ 2488.976130]  [0:       recovery: 2102] mdnie mdnie: STANDARD_UI
+5628:<6>[ 2488.977042]  [0:       recovery: 2102] MobiCore mcd: <- core_num=0x00000001, active_cpu=0x00000000
+5630:<6>[ 2488.992353]  [0:       recovery: 2102] lcd panel: aor: 6160
+5631:<6>[ 2488.992400]  [0:       recovery: 2102] lcd panel: elvss: 1915541c
+5632:<6>[ 2488.992454]  [0:       recovery: 2102] lcd panel: brightness: 36, bl: 29, nit: 41, lx: -1
+6417:<6>[ 2548.904266]  [0:       recovery: 2102] lcd panel: aor: e080
+6418:<6>[ 2548.904385]  [0:       recovery: 2102] lcd panel: elvss: 19114d0c
+6419:<6>[ 2548.904493]  [0:       recovery: 2102] lcd panel: brightness: 5, bl: 4, nit: 6, lx: -1
+6420:<6>[ 2550.407798]  [0:       recovery: 2102] lcd panel: aor: ea0
+6421:<6>[ 2550.407887]  [0:       recovery: 2102] lcd panel: elvss: 1910460c
+6422:<6>[ 2550.408033]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+6423:<6>[ 2550.408450]  [0:       recovery: 2102] decon_blank ++ blank_mode : 4 
+6424:<6>[ 2550.408474]  [0:       recovery: 2102] decon-int POWERDOWN mode: 0type (0: DSI)
+6425:<6>[ 2550.408516]  [0:       recovery: 2102] decon_esd_disable_interrupt: pcd(135) is high, 0
+6426:<6>[ 2550.408893]  [0:       recovery: 2102] dsim_disable ++
+6427:<6>[ 2550.409017]  [0:       recovery: 2102] lcd panel: +dsim_panel_suspend
+6428:<6>[ 2550.409045]  [0:       recovery: 2102] lcd panel: s6e3aa2_exit
+6429:<6>[ 2550.571569]  [0:       recovery: 2102] lcd panel: -dsim_panel_suspend: 1
+6430:<6>[ 2550.572664]  [0:       recovery: 2102] dsim_disable --
+6431:<6>[ 2550.572705]  [0:       recovery: 2102] decon_blank -- blank_mode : 4, 0
+6432:<6>[ 2550.572797]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 4
+21137:<6>[ 4194.936629]  [0:   kworker/u8:0: 2744] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+21488:<14>[ 4209.338321]  [0:           init:    1] init: Sending signal 9 to service 'ueventd' (pid 1447) process group...
+21490:<14>[ 4209.338750]  [0:           init:    1] init: Sending signal 9 to service 'recovery' (pid 2102) process group...
+21493:<14>[ 4209.339196]  [0:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2104) process group...
+21502:<6>[ 4209.527173]  [0:       recovery: 2116] abov-touchkey-ft1804 5-0020: abov_tk_input_close: users=0
+21503:<6>[ 4209.527226]  [0:       recovery: 2116] abov-touchkey-ft1804 5-0020: abov_tk_input_close: sar_enable(0)
+21504:<6>[ 4209.527269]  [0:       recovery: 2116] abov-touchkey-ft1804 5-0020: [TK] abov_sar_olny_mode : sar only mode, cmd=20
+21519:<6>[ 4209.573192]  [0:       recovery: 2116] abov-touchkey-ft1804 5-0020: abov_sar_olny_mode read reg = 20
+21520:<6>[ 4209.573234]  [0:       recovery: 2116] wake enabled for irq 9
+21537:<4>[ 4209.627091]  [0:       recovery: 2116] [ TSP ] ist30xx_ts_close
+21538:<4>[ 4209.627135]  [0:       recovery: 2116] [ TSP ] ist30xx_pinctrl_configure: SUSPEND
+21553:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /SW_RST (0x20000000)
+21570:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+21599:pit_check_signature (PIT) valid.
+21707:s5p_check_reboot_mode: INFORM3 = 12345670 ... setting REBOOT_MODE to 0
+21729:s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+21742:check_pm_status: normal reset, do not enter LPM mode.
+21791:pit_check_signature (BOOT) invalid.
+21793:Set invalid sign flag
+21816:         hw_rev: 0x00000002
+21822:         hw_rev: 0x00000002
+21823:     hw_rev_end: 0x00000007
+21827:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+21865:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=SM-A310F_OPEN_EUR_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+21871:Starting kernel at 0x40205000...
+21876:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /WDT2_RST (0x800000)
+21889:s5p_check_dump_gpr: RST_STAT(0x800000)
+21914:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+21942:pit_check_signature (PIT) valid.
+22049:s5p_check_reboot_mode: INFORM3 = 0 ... skip
+22070:s5p_check_upload: MAGIC(0x0), RST_STAT(0x800000)
+22084:check_pm_status: normal reset, do not enter LPM mode.
+22133:pit_check_signature (BOOT) invalid.
+22135:Set invalid sign flag
+22158:         hw_rev: 0x00000002
+22164:         hw_rev: 0x00000002
+22165:     hw_rev_end: 0x00000007
+22169:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+22207:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=3 sec_reset.reset_reason=3 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=SM-A310F_OPEN_EUR_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+22213:Starting kernel at 0x40205000...
+22218:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /SW_RST (0x20000000)
+22235:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+22264:pit_check_signature (PIT) valid.
+22372:s5p_check_reboot_mode: INFORM3 = 12345674 ... setting REBOOT_MODE to 4
+22394:s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+22400:mach_board_main: recovery set!(0x80000)
+22408:check_pm_status: normal reset, do not enter LPM mode.
+22459:pit_check_signature (RECOVERY) invalid.
+22461:Set invalid sign flag
+22484:         hw_rev: 0x00000002
+22490:         hw_rev: 0x00000002
+22491:     hw_rev_end: 0x00000007
+22495:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+22535:ATAG_CMDLINE: e4 54410009 'console=ram loglevel=4 bootmode=2 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 sysscope=XXXXXXXXXX lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+22541:Starting kernel at 0x40205000...
