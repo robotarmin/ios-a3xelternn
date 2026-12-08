@@ -89,6 +89,19 @@ void a3_probe(uint64_t x0, uint64_t x1, uint64_t x2, uint64_t x3,
 {
     volatile uint64_t *log = (volatile uint64_t *)LOG_PA;
 
+    /* 0. A watchdog reset clears INFORM3, so S-Boot starts BOOT again
+     *    (hwlogs/a1-hold-20261208-180836: "WDT2_RST (0x800000)", then
+     *    "INFORM3 = 0"). If that is why we are running, do not repeat the
+     *    test: leave the log page (the hung run's record) untouched and go
+     *    to TWRP through SWRESET, which keeps INFORM3. */
+    if (rd32(PMU + 0x404) & CPU_WDTRESET) {
+        wr32(PMU + 0x808, 0x12345678U);
+        wr32(PMU + 0x80c, 0x12345674U);
+        wr32(PMU + 0x400, 1);
+        for (;;)
+            __asm__ volatile("wfe");
+    }
+
     /* 1. Log page: drop stale lines, zero, mark. MMU is off here, so these
      *    stores go straight to DRAM and survive a later watchdog reset. */
     cache_op_page(0);

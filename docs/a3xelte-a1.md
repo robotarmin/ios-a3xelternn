@@ -7,6 +7,8 @@ whether the 4 KiB MMU comes up, and prove that the watchdog recovers a hang. Onl
 
 `shim/a3xelte/probe4k.S` + `a3_probe.c` (+ `shim/a5xelte/mmu4k.c` unchanged). In order:
 
+0. If RST_STAT shows our watchdog reset (bit 23, S-Boot `WDT2_RST`), go straight to TWRP (INFORM3 +
+   SWRESET) without touching the log page. Added after the first `hold` run looped: a watchdog reset clears INFORM3.
 1. If the current EL runs with its MMU on, it stops (`wfe`) and touches nothing. Recovery R1.
 2. Zero the log page `0x469FF000` and write the `A3XNU001` signature, then record progress (`stage`).
 3. INFORM2 = `0x12345678`, INFORM3 = `0x12345674`: the next reset should start TWRP.
@@ -50,8 +52,9 @@ tools/a3xelte-capture-a1.sh a1-probe
 ## Run 2: `hold` (watchdog proof)
 
 Same with `boot-a1-hold.img`. **Start a stopwatch when the screen goes dark after the Samsung logo.**
-Expected: reset after roughly 30–70 s. Then either TWRP (INFORM3 survived the watchdog reset) or
-the probe again (loop): in that case hold Vol Up + Home + Power to reach TWRP. Note which one and the
+First run (2026-12-08, without step 0): the watchdog reset worked, but INFORM3 was cleared and the phone
+looped until Vol Up + Home + Power. With step 0 the expected path is: hang, ~32 s, watchdog reset, our
+image redirects, TWRP. Note which one and the
 time. Then `tools/a3xelte-capture-a1.sh a1-hold`.
 
 ## If something goes wrong
