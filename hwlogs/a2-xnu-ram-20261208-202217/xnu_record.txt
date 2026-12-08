@@ -1,0 +1,68 @@
+record at file offset 0x36a4b
+CurrentEL / SCTLR    EL1 / 0x30c5183e
+x0 (FDT) / Image     0x48000000 / 0x40205000
+status               0x5  boot_args ready, jumping to XNU
+initrd               0x42000000..0x42fbd660
+phys_base / mem_size 0x80000000 / 0x10000000
+entry PA / segs      0x81415488 / 10
+boot_args PA         0x824ae000
+last segment         10 (segment done)
+WTCON at entry       0x8021
+WDT after arming     WTCON 0xff39 WTDAT 0xffff WTCNT 0xffff
+display result       0x1  console drawn
+DSIM step / addrmode 9 / 0x0
+display regs         state=0x5 power=0x3000f dsim_status=0x8010040f dsim_config=0x1440707f dsim_size=0x850002d0 decon=0x7 fb_start=0x67000000 sysmmu=0x0 clk_gate=0x7a7 dsim_status_after=0x8010010f decon_after=0x7 fb_start_after=0x67000000 sysmmu_after=0x0
+a3ram window / ESS   0x468c2000 / 0x469c2c18
+XNU console copy     3087 bytes written:
+------------------------------------------------------------------------
+Darwin Kernel Version 22.6.0: Mon Aug 14 05:06:07 UTC 2023; runner:xnu-8796.141.3
+pmap_startup() init/release time: 9436 microsec
+pmap_startup() delayed init/release of 0 pages
+vm_page_bootstrap: 55176 free pages, 10360 wired pages, (up to 0 of which are delayed free)
+VM boostrap: 73 maps, 153 entries and 128 holes available
+Maximum number of VM swap files: 100
+gIOKitPageableFixed1    : 0xfffffff032800000 - 0xfffffff038800000 (96M)
+gIOKitPageableFixed2    : 0xfffffff038800000 - 0xfffffff03e800000 (96M)
+gIOKitPageableFixed3    : 0xfffffff03e800000 - 0xfffffff044800000 (96M)
+ipc_kernel_copy_map     : 0xfffffff044800000 - 0xfffffff045000000 (8M)
+mb                      : 0xfffffff045000000 - 0xfffffff049000000 (64M)
+bufferhdr               : 0xfffffff049000000 - 0xfffffff0490a3000 (652K)
+bsd_pageable            : 0xfffffff0490a3000 - 0xfffffff04b1e5000 (33M)
+zone_meta               : 0xfffffff04b1e5000 - 0xfffffff0512e1000 (96M)
+ipc_kernel_map          : 0xfffffff0512e1000 - 0xfffffff0552e1000 (64M)
+zones                   : 0xfffffff0552e1000 - 0xfffffff6552e1000 (24G)
+kmem_sprayqtn_range     : 0xfffffff6552e1000 - 0xfffffff65c06d000 (109M)
+kmem_ptr_range_meta     : 0xfffffff65c06d000 - 0xfffffff65c14c000 (892K)
+compressor              : 0xfffffff65c14c000 - 0xfffffff75c1c5000 (4096M)
+gIOKitPageableFixed0    : 0xfffffff75c1c5000 - 0xfffffff7621c5000 (96M)
+kmem_data_range         : 0xfffffff7621c5000 - 0xfffffffad663c000 (13G)
+io_submap               : 0xfffffffad663c000 - 0xfffffffad6e3c000 (8M)
+kmem_ptr_range          : 0xfffffffad6e3c000 - 0xfffffffbffdfc000 (4751M)
+kmem_large_ranges[1]    : 0 - 0 (0B)
+kmem_large_ranges[2]    : 0 - 0 (0B)
+kmem_large_ranges[3]    : 0 - 0 (0B)
+kmem_large_ranges[4]    : 0xfffffff656092800 - 0xfffffff65c06d000 (95M)
+kmem_large_ranges[5]    : 0xfffffff7d0a53e00 - 0xfffffffad663c000 (12G)
+"vm_compressor_mode" is 4
+zone_init: pgzalloc  0xfffffff0552e1000:0xfffffff05534e000 (436K) [54 slots]
+zone_init: map VM    0xfffffff05534e000:0xfffffff13b9a4000 (3686M)
+zone_init: map RO    0xfffffff13b9a4000:0xfffffff18866b000 (1228M)
+zone_init: map GEN0  0xfffffff18866b000:0xfffffff26ecc1000 (3686M)
+zone_init: map GEN1  0xfffffff26ecc1000:0xfffffff355317000 (3686M)
+zone_init: map GEN2  0xfffffff355317000:0xfffffff43b96d000 (3686M)
+zone_init: map GEN3  0xfffffff43b96d000:0xfffffff521fc3000 (3686M)
+zone_init: map DATA  0xfffffff521fc3000:0xfffffff6552e1000 (4915M)
+zone_init: metadata  0xfffffff04b1f5000:0xfffffff0511f5000 (96M)
+zone_init: metabits  0xfffffff0511f5000:0xfffffff0512d1000 (880K)
+zone_init: extra     0:0 (0B)
+VM bootstrap done: 61 maps, 112 entries and 117 holes left
+Firehose configured: 16 chunks, 8 io pages
+panic(cpu 0 caller 0xfffffff007a9b988): Undefined kernel instruction: pc=0xfffffff00725c70c instr=f8280128 @sleh.c:951
+Original panic string:
+panic(cpu 0 caller 0xfffffff007a9b988): Undefined kernel instruction: pc=0xfffffff00725c70c instr=f8280128 @sleh.c:951
+handshake structure not initialized
+
+Please go to https://panic.apple.com to report this panic
+
+------------------------------------------------------------------------
+XNU marker           XNUELTE1 present: XNU's first instructions ran
