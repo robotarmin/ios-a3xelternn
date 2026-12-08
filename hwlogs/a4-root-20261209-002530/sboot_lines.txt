@@ -1,0 +1,80 @@
+9177:<6>[   66.726108]  [0:       recovery: 2102] decon_blank -- blank_mode : 4, 0
+9178:<6>[   66.726152]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 4
+11088:SWEET WDT: IOWatchdog registered (accepts check-ins, never fires)
+11117:A3XELTE WDT: reloading every 5 s, stopping after 1200 s
+11592:dc_reset: /tmp: Invalid argument
+11593:dc_reset: /var/run: Invalid argument
+11630:tzinit: Invalid current symlinks; resetting to system partition: No such file or directory
+11805:SWEET WDT: watchdogd sel 0 in 0/0 out 1/0 -> ok
+13130:A3XELTE WDT: a3wdt_max=1200 s reached, letting the watchdog reset the phone
+21112:<6>[  966.441411]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+21187:<6>[ 1026.751586]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdd
+21289:<6>[ 1057.104598]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+21389:<6>[ 1087.204645]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+21464:<6>[ 1147.516921]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+21566:<6>[ 1177.873283]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+21666:<6>[ 1207.970689]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+21741:<6>[ 1268.282438]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+21843:<6>[ 1298.635334]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdd
+22034:<6>[ 1358.825647]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+22109:<6>[ 1419.140662]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+22210:<6>[ 1449.490116]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+22311:<6>[ 1479.588421]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+22386:<6>[ 1539.902737]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdd
+22487:<6>[ 1570.255776]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+22588:<6>[ 1600.353267]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+22663:<6>[ 1660.668129]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdd
+22764:<6>[ 1691.021160]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+23105:<6>[ 1721.116086]  [0:   kworker/u8:3: 1325] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+23119:<14>[ 1721.429934]  [0:           init:    1] init: Sending signal 9 to service 'ueventd' (pid 1447) process group...
+23121:<14>[ 1721.430250]  [0:           init:    1] init: Sending signal 9 to service 'recovery' (pid 2102) process group...
+23124:<14>[ 1721.430460]  [0:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2104) process group...
+23163:<6>[ 1721.740009]  [0:       recovery: 2116] abov-touchkey-ft1804 5-0020: abov_tk_input_close: users=0
+23164:<6>[ 1721.740024]  [0:       recovery: 2116] abov-touchkey-ft1804 5-0020: abov_tk_input_close: sar_enable(0)
+23165:<6>[ 1721.740039]  [0:       recovery: 2116] abov-touchkey-ft1804 5-0020: [TK] abov_sar_olny_mode : sar only mode, cmd=20
+23166:<3>[ 1721.740559]  [0:       recovery: 2116] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(2)
+23175:<3>[ 1721.753840]  [0:       recovery: 2116] abov-touchkey-ft1804 5-0020: abov_tk_i2c_write fail(1)
+23183:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /SW_RST (0x20000000)
+23200:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+23229:pit_check_signature (PIT) valid.
+23337:s5p_check_reboot_mode: INFORM3 = 12345670 ... setting REBOOT_MODE to 0
+23359:s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+23372:check_pm_status: normal reset, do not enter LPM mode.
+23421:pit_check_signature (BOOT) invalid.
+23423:Set invalid sign flag
+23446:         hw_rev: 0x00000002
+23452:         hw_rev: 0x00000002
+23453:     hw_rev_end: 0x00000007
+23457:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23495:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=SM-A310F_OPEN_EUR_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23501:Starting kernel at 0x40205000...
+23506:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /WDT2_RST (0x800000)
+23519:s5p_check_dump_gpr: RST_STAT(0x800000)
+23544:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+23572:pit_check_signature (PIT) valid.
+23679:s5p_check_reboot_mode: INFORM3 = 0 ... skip
+23700:s5p_check_upload: MAGIC(0x0), RST_STAT(0x800000)
+23714:check_pm_status: normal reset, do not enter LPM mode.
+23763:pit_check_signature (BOOT) invalid.
+23765:Set invalid sign flag
+23788:         hw_rev: 0x00000002
+23794:         hw_rev: 0x00000002
+23795:     hw_rev_end: 0x00000007
+23799:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23837:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=3 sec_reset.reset_reason=3 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=SM-A310F_OPEN_EUR_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23843:Starting kernel at 0x40205000...
+23848:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /SW_RST (0x20000000)
+23865:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+23894:pit_check_signature (PIT) valid.
+24002:s5p_check_reboot_mode: INFORM3 = 12345674 ... setting REBOOT_MODE to 4
+24024:s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+24030:mach_board_main: recovery set!(0x80000)
+24038:check_pm_status: normal reset, do not enter LPM mode.
+24089:pit_check_signature (RECOVERY) invalid.
+24091:Set invalid sign flag
+24114:         hw_rev: 0x00000002
+24120:         hw_rev: 0x00000002
+24121:     hw_rev_end: 0x00000007
+24125:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+24165:ATAG_CMDLINE: e4 54410009 'console=ram loglevel=4 bootmode=2 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 sysscope=XXXXXXXXXX lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=SM-A310F_OPEN_EUR_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+24171:Starting kernel at 0x40205000...
