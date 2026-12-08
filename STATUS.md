@@ -5,7 +5,7 @@ States: `not started` / `code written` / `works in QEMU` / `works on hardware`.
 A passing self-test on synthetic data is **not** hardware evidence.
 
 Current milestone: **M0 (Setup) complete** (2026-12-08). The project is now a fork of ios-a5xelte
-(branch `a3xelte`, see `docs/a3xelte-port-plan.md`). A1 done on hardware, including hang → watchdog → TWRP. Next: **A2** (loader + XNU entry marker).
+(branch `a3xelte`, see `docs/a3xelte-port-plan.md`). A1 done on hardware, including hang → watchdog → TWRP. A2: XNU entry marker seen on hardware.
 Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our SM-A310F counts here.
 
 | Area | State | Evidence |
@@ -26,8 +26,8 @@ Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our 
 | A1 probe on SM-A310F: EL1, 4 KiB MMU, marker, reboot to TWRP | **works on hardware** | `hwlogs/a1-probe-20261208-180437/probe_record.txt` (EL1, MMU result 4, both record copies checksum OK) and its `last_kmsg.txt:22937-23096` (S-Boot: our image started, then SW_RST with INFORM3 recovery, TWRP) |
 | Watchdog `0x101C0000` resets a hang | **works on hardware** | `hwlogs/a1-hold-20261208-180836/`: S-Boot `WDT2_RST (0x800000)` four times (`last_kmsg.txt:22721` on); timeout ≈32.3 s from counter cross-check |
 | Hang → TWRP automatically (redirect on watchdog reset) | **works on hardware** | `hwlogs/a1-hold-redirect-20261208-181241/last_kmsg.txt:24483-24984`: hold image hangs, `WDT2_RST`, INFORM3 = 0, our image redirects, `SW_RST` + "INFORM3 = 12345674 ... REBOOT_MODE to 4", TWRP after 85 s with no keys. The hung run's record survived (`probe_record.txt`, stage 8, both copies OK). Needed because a watchdog reset clears INFORM3 (`hwlogs/a1-hold-20261208-180836/last_kmsg.txt:22894`) |
-| A2 loader + XNU entry marker, a3xelte RAM window + ADT, 720×1280 console (`docs/a3xelte-a2.md`) | code written | Loader builds (`shim/a3xelte/build-xnu-boot.sh`); ADT and BOOT pack offline-checked with the run-48121643713 kernel. Not run on hardware. |
+| A2 loader + XNU entry marker, a3xelte RAM window + ADT, 720×1280 console (`docs/a3xelte-a2.md`) | works on hardware (XNU entry marker; screen not yet reported) | `hwlogs/a2-xnu-20261208-195006/xnu_record.txt`: loader status 5 (jumped to XNU at PA 0x81415488, RAM 0x80000000+256 MiB), display result 1 (console drawn, DSIM 720×1280), **`XNUELTE1` present** at 0x469FF100. `sboot_lines.txt`: WDT2_RST then SW_RST; TWRP 59 s after `adb reboot`, no keys. BOOT sha256 `5d925dd1…1c82`, kernel run 48128922655 (118 patches, sha256 `3490d486…238b`). How far XNU got after the marker: not known from the log. |
 | A3 4 cores, GICv2, timer, RAM-disk root, eMMC read | not started | – |
 | A4 iOS 16.7.16 (iPhone 8 Plus) root on USERDATA p23, log ring on SYSTEM p20, launchd → SpringBoard | not started | – |
 | A5 display bridge 720×1280, keys, IST3032C touch | not started | – |
-| XNU CI build (GitHub Actions on owner's fork) | code written (builds) | Run 48121643713 (macos-15-intel): "all 117 patches applied" (`xnu/a3xelte-series.txt`), `kernel.development.a5xelte` arm64 Mach-O 16,513,256 bytes, sha256 `7d2a95fe…8124405`, xnu-8796.141.3. Still the A5 configuration: not adapted to the SM-A310F, not run on hardware. |
+| XNU CI build (GitHub Actions on owner's fork) | works on hardware (entry marker only) | Run 48128922655 (macos-15-intel): "all 118 patches applied" (0001–0117 + `xnu/a3xelte/0300`), `kernel.development.a5xelte` 16,513,256 bytes, sha256 `3490d486…238b`; binary contains the 720×1280 block addresses and stride 2880, none of the A5 ones. Ran to the `XNUELTE1` marker on hardware (A2 row). Earlier run 48121643713: 117 patches, A5 screen layout. |
