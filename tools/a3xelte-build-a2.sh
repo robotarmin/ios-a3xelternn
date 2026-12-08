@@ -4,12 +4,12 @@
 # KERNEL: kernel.development.a5xelte from the xnu.yml CI artifact (MACHINE_CONFIG=A5XELTE,
 # series xnu/a3xelte-series.txt). Writes OUT_DIR/{a3xelte.adt,payload.bin,boot-a2-xnu.img}.
 # The command line must not enable storage access (rule 1): emmcprobe, emmcroot, emmcwrite,
-# a5log and rd= are refused.
+# a5log and rd= are refused. -noprogress: the macOS-target XNU otherwise asserts in pe_init.c:314 (no video size in boot_args).
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 kernel=$1
 out=${2:-$root/out/a2}
-cmdline=${A2_CMDLINE:-debug=0xc serial=3 cpus=1 keepsyms=1}
+cmdline=${A2_CMDLINE:-debug=0xc serial=3 cpus=1 keepsyms=1 -noprogress}
 case " $cmdline" in
     *emmc*|*a5log*|*" rd="*) echo "refused: storage boot-arg in '$cmdline'" >&2; exit 1 ;;
 esac

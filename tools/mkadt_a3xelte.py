@@ -28,7 +28,9 @@ FB_BASE = 0x67000000
 
 def build():
     root = build_a5()
-    set_prop(root, 'compatible', mkadt.cstr('samsung,a3xelte') +
+    # IONameMatch checks every compatible entry: the kernel's platform expert and
+    # display drivers match the A5 names (iokit/KernelConfigTables.cpp).
+    set_prop(root, 'compatible', mkadt.cstr('samsung,a3xelte') + mkadt.cstr('samsung,a5xelte') +
              mkadt.cstr('samsung,exynos7580') + mkadt.cstr('AppleARM'))
     chosen = child(root, 'chosen')
     set_prop(chosen, 'dram-base', mkadt.u64(DRAM_BASE))
@@ -41,7 +43,8 @@ def build():
     arm_io = child(root, 'arm-io')
     arm_io.children = [n for n in arm_io.children if n.prop('name') != mkadt.cstr('gpu')]
     disp0 = child(arm_io, 'disp0')
-    set_prop(disp0, 'compatible', mkadt.cstr('samsung,a3xelte-display'))
+    set_prop(disp0, 'compatible', mkadt.cstr('samsung,a3xelte-display') +
+             mkadt.cstr('samsung,a5xelte-display'))
     set_prop(disp0, 'canvas-width', mkadt.u32(WIDTH))
     set_prop(disp0, 'canvas-height', mkadt.u32(HEIGHT))
     fbcon = child(root, 'a5xelte-fbcon')
