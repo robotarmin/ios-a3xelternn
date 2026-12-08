@@ -164,6 +164,12 @@ Rule 4 (no PMIC/clock changes) was lifted on 2026-12-08; values must come from t
 | Home (physical) | `gpa2-5`, KEY_HOMEPAGE | `DTS:191-194` |
 | GPIO bank `gpa*` lives in | `pinctrl@139B0000` (alive block) | `kernel:arch/arm64/boot/dts/exynos7580-pinctrl.dtsi:16-47` |
 | Touchscreen | Imagis **IST3032C**, I2C addr `0x50` on `i2c@1385_0000` (i2c_2), IRQ `gpa1-1` | `DTS:419-437`; `DEFCONFIG:1530` |
+| Touch I2C controller | `samsung,s3c2440-i2c` at `0x1385_0000`, SPI 426, pins `i2c7_bus` = `gpc5-3`/`gpc5-2`, function 2, pull-up 3 (**not** the A5's GPC3) | `QDTSI:585-595`; `kernel:arch/arm64/boot/dts/exynos7580-pinctrl.dtsi:665-670` |
+| gpc5 / gpa1 registers | gpc5 = bank `0xA0` of `pinctrl@139C0000` (CON `+0xA0`, DAT `+0xA4`, PUD `+0xA8`); gpa1 = bank `0x20` of `pinctrl@139B0000` (DAT `+0x24`) | `kernel:drivers/pinctrl/pinctrl-exynos.c:1629,1674` (bank_type_2/3 offsets `:49-58`) |
+| Touch IRQ | `gpa1-1` falling edge | `DTS:429`; `kernel:drivers/input/touchscreen/imagis_30xxc/ist30xxc.c:1653` |
+| Touch power | `tsp_avdd` = S2MPU03 (`s2mpu03_pmic@66`) **LDO33**, 3.3 V, `regulator-boot-on` (same rail as the A5's touch) | `DTS:432,666-667,885-890` |
+| IST3032C report registers | interrupt message `0xB00B0104` (bits 11:10 set = report, 15:12 finger count, 9:0 ids, 31:24 checksum); coordinates `0xB00B0108` (burst bit 27), y 11:0, x 23:12; 4-byte big-endian address, then read | `kernel:drivers/input/touchscreen/imagis_30xxc/ist30xxc.h:279-311,375-378`; `ist30xxc_sys.c:167-195`; `ist30xxc.c` (irq thread, `check_valid_coord`) |
+| Touch coordinate range | UNKNOWN (firmware-defined; expected 720×1280). Find out: `A3XELTE TOUCH: finger … x= y=` lines while touching the corners | – |
 | Capacitive back/recent keys | ABOV `mc96ft18xx` on GPIO-I2C | `DTS:453`; `DEFCONFIG:1455` |
 
 ## 11. Boot chain and boot image (details: `docs/a3xelte-bootimg.md`)

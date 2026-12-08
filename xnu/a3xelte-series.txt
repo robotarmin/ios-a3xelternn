@@ -129,3 +129,4 @@ xnu/a3xelte/0304-a3xelte-hfs-link-notes-limit.patch
 xnu/a3xelte/0305-a3xelte-fb-bootstrap-shared-l1.patch
 xnu/a3xelte/0306-a3xelte-emmc-multiblock.patch
 xnu/a3xelte/0307-a3xelte-keys-hid-from-0118.patch
+xnu/a3xelte/0308-a3xelte-ist3032c-touch.patch
