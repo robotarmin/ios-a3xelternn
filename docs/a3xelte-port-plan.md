@@ -22,6 +22,15 @@ Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
 | UART | None (no jig). Feedback goes through the screen and `/proc/last_kmsg` in TWRP. |
 | Backups | Full and EFS backup waived (no OS installed). Only BOOT was read (`stock/boot-stock.img`). |
 
+## iOS root size vs USERDATA (measured 2026-12-08)
+
+USERDATA p23 is 11,376 MiB (TWRP sysfs). IPSW roots measured through apfs-fuse, rounded to 4 KiB blocks,
+hard links counted once: OS `087-86694-044.dmg` 8,001 MiB (317,822 entries), SystemOS 3,206 MiB, AppOS 9 MiB.
+Full root about 11.2 GiB before HFS+ metadata: **does not fit**. With the A5's trim
+(`tools/a5xelte-stage-ios-root.sh`: only six UI apps, no LinguisticData, PreinstalledAssetsV2, Health,
+NanoTimeKit, Assistant, OnBoardingBundles, Audio) OS is 5,572 MiB, total about 8.8 GiB: fits with about 2 GiB free.
+SYSTEM+CACHE+HIDDEN+USERDATA are contiguous (14,776 MiB); merging them needs a PIT change: not done.
+
 ## Safety rules for this branch
 
 1. Writable partitions: **BOOT p10** (any test image). **SYSTEM p20** and **USERDATA p23** only in the
