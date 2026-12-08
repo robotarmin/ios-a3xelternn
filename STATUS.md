@@ -30,4 +30,4 @@ Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our 
 | A3 4 cores, GICv2, timer, RAM-disk root, eMMC read | not started | – |
 | A4 iOS 16.7.16 (iPhone 8 Plus) root on USERDATA p23, log ring on SYSTEM p20, launchd → SpringBoard | not started | – |
 | A5 display bridge 720×1280, keys, IST3032C touch | not started | – |
-| XNU CI build (GitHub Actions on owner's fork) | not started | needs `gh` + fork |
+| XNU CI build (GitHub Actions on owner's fork) | code written (builds) | Run 48121643713 (macos-15-intel): "all 117 patches applied" (`xnu/a3xelte-series.txt`), `kernel.development.a5xelte` arm64 Mach-O 16,513,256 bytes, sha256 `7d2a95fe…8124405`, xnu-8796.141.3. Still the A5 configuration: not adapted to the SM-A310F, not run on hardware. |
