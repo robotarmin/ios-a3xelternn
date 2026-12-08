@@ -10,6 +10,12 @@ d=hwlogs/$name-$(date +%Y%m%d-%H%M%S)
 mkdir -p "$d"
 adb exec-out cat /proc/last_kmsg > "$d/last_kmsg.txt"
 adb shell cat /proc/cmdline | tr -d '\r' > "$d/proc_cmdline.txt"
+# A4+: patch 0110's console ring in the first 8,193 sectors of SYSTEM p20 (a5log=1)
+if adb exec-out 'dd if=/dev/block/mmcblk0p20 bs=512 count=1 2>/dev/null' | grep -q -a A5XLOG1; then
+    adb exec-out 'dd if=/dev/block/mmcblk0p20 bs=512 count=8193 2>/dev/null' > "$d/system_log.bin"
+    python3 -I tools/a5xelte-log.py "$d/system_log.bin" "$d/system_log.txt" || true
+    rm -f "$d/system_log.bin"
+fi
 # decode before masking, so the scrubber cannot alter the binary record
 python3 -I tools/a3xelte-read-probe-log.py "$d/last_kmsg.txt" > "$d/probe_record.txt" 2>&1 || true
 python3 -I tools/a3xelte-read-xnu-log.py "$d/last_kmsg.txt" > "$d/xnu_record.txt" 2>&1 || true
