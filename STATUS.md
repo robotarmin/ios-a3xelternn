@@ -33,13 +33,21 @@ Cause found: `sweet-root-tweaks.py` presets `com.apple.migration` LastSystemVers
 (and SystemAppMigrator) never runs; the staged dir is still full (the migrator empties it at its end).
 Owner: the boot must not migrate; install offline instead. `tools/a3xelte-install-staged-apps.sh`
 (+ `.py`) writes installd's result for all 32 (bundle containers owned by _installd with MCM
-metadata + BundleMetadata.plist, data containers, containermanagerd code-signing rows; LS csstore
-removed so boot 14 rebuilds it). Formats from this phone's own containers and the 20H392 binaries
+metadata + BundleMetadata.plist, data containers, containermanagerd code-signing rows). The LS
+database is kept (no 17-20 min rebuild; owner: phone does minimal work): installd purges its LS
+operation journal on the first launch after boot, so instead the PC precomputes one
+registerApplicationDictionary: record per app (`/private/var/root/Library/a3xelte/register-apps.plist`)
+and the one-shot job `/usr/libexec/a3xelte-register-apps` (userland/a3xelte-register-apps,
+ios-helper run 48283886610, ad-hoc 4 KiB pages) registers them at boot, logging to
+`register-apps.log` beside it; renames the manifest to `.done` when all are verified. The csstores
+deleted by an earlier run were recovered from the HFS+ journal (catalog records -> free blocks).
+App extensions are not in the records (LS may or may not scan PlugIns itself). Formats from this phone's own containers and the 20H392 binaries
 (SystemAppMigrator, InstalledContentLibrary); not yet seen working on the phone. Not written:
 installd's SystemAppInstallState.plist (state numbers unverified).
 Boot 14 (BOOT `26c8a05a…`, kernel run 48277940532 = 0317+0318, cmdline as boot 13 minus
-`a3touchdiag`, plus `a5gpu=5`; USERDATA = boot-13 copy + the 32 apps): expect a long Apple logo
-(LS rebuild), a green 16x16 square at the screen centre if the Mali job works.
+`a3touchdiag`, plus `a5gpu=5`; USERDATA image sha256 `0b06e63f…80dc` = boot-13 copy + 32 apps +
+register helper): **both written 2026-12-09** (USERDATA all 57 chunks match, BOOT read back). Expect
+a green 16x16 square at the screen centre if the Mali job works; apps appear after the helper runs.
 (3) GPU: Mali-T720, same as the A5; port the A5 GPU series rather than start over (owner asked).
 GPU stage 1 = **code written** (commit f0bd4b9, patch `xnu/a3xelte/0318`, CI run 48277940532): the
 A5's 0125-0135 opt-in `A5XELTEGPU` service, `a5gpu=1..7` (2 = read GPU_ID if S-Boot left the G3D domain
