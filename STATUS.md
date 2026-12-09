@@ -20,6 +20,15 @@ Open: (1) PosterBoard aborts (uncaught ObjC exception on its main queue, 2 CRASH
 "Add New" list empty, lock screen black. (2) Few home-screen apps: the 32 removable apps are in the
 image's `/private/var/staged_system_apps`, `containers/Bundle/Application` empty in the image; whether
 the first-boot migration installed any is unknown (TWRP has no HFS+; datamigrator exec'd 10 times).
+(2a) USERDATA after boot 13 (pulled read only with `tools/a3xelte-pull-userdata.sh`, 17/57 chunks
+changed; image private, not in git): `/private/var/containers/Bundle/Application` does not exist; the
+32 apps are still in `staged_system_apps`. installd's `mobile_installation.log.0`: first boot at uptime
+16:09-16:11 logged `System App Migration is complete` with no install lines; the 16:17 boot scanned
+0 bundle containers. `RoleUserMigration.plist` = 00:17:46, `com.apple.migration.plist` LastSystemVersion
+20H392, so datamigrator finished. The decision is made by `SystemAppMigrator.migrator`
+(DataClassMigrators, logs only to the unified log): it skipped or never requested installs. Its
+os_log lines (e.g. `No staged system apps to install`, `Skipping app ... UIDeviceFamily`, `Timed out
+after waiting`) are in `/private/var/db/diagnostics`; next step: read those tracev3 files.
 (3) GPU: Mali-T720, same as the A5; port the A5 GPU series rather than start over (owner asked).
 GPU stage 1 = **code written** (commit f0bd4b9, patch `xnu/a3xelte/0318`, CI run 48277940532): the
 A5's 0125-0135 opt-in `A5XELTEGPU` service, `a5gpu=1..7` (2 = read GPU_ID if S-Boot left the G3D domain
