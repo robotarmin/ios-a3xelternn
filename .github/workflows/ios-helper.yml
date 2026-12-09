@@ -1,0 +1,22 @@
+name: ios-helper
+
+# Builds the small iOS userland helpers that the A3 tools copy into the USERDATA root.
+on:
+  workflow_dispatch:
+  push:
+    branches: [a3xelte]
+    paths:
+      - "userland/a3xelte-register-apps/**"
+      - ".github/workflows/ios-helper.yml"
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build a3xelte-register-apps
+        run: userland/a3xelte-register-apps/build.sh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: a3xelte-register-apps
+          path: out/a3xelte-register-apps
