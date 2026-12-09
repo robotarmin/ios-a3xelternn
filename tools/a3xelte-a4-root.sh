@@ -1,5 +1,5 @@
 #!/bin/bash
-# a3xelte-a4-root.sh IMAGE [OWNER] - turn tools/mkiosroot.sh output into the A4 root (host only).
+# a3xelte-a4-root.sh IMAGE [OWNER] [STOCK_LAUNCHD_PLIST] - turn tools/mkiosroot.sh output into the A4 root (host only).
 # Run as root (pkexec/sudo): iOS UID/GID values are part of the boot contract.
 #
 #  1. tools/sweet-root-tweaks.py: the userland changes that took SWEET to the home screen
@@ -8,12 +8,17 @@
 #     a /dev/console redirect stops launchd from starting backboardd (SWEET NOTES.md,
 #     boot 0047n; seen again here: hwlogs/a4-root-20261208-225250, no exec backboardd),
 #     and SpringBoard then loops without a display. Removes the redirect if present.
-#  3. bluetoothd and fairplayd.H2 jobs removed (no hardware for them; restart loops).
+#  3. bluetoothd / fairplayd.H2 / fairplaydeviceidentityd jobs are kept. cd05963 dropped them
+#     (restart loops); boot 9 then stalled on the Apple logo with no PosterBoard
+#     (hwlogs/a4-ldo33-20261209-090059). With STOCK_LAUNCHD_PLIST (the OS dmg's
+#     System/Library/xpc/launchd.plist) any of them missing from IMAGE is copied back.
 #  4. fsck.hfsplus verify (-y; see the note at the end on -n); image handed back to OWNER (default: the pkexec caller).
 # Idempotent. Touches only IMAGE.
 set -euo pipefail
 img=${1:?usage: $0 IMAGE [OWNER]}
 owner=${2:-${PKEXEC_UID:-${SUDO_UID:-}}}
+stock=${3:-}
+[[ -z $stock || -f $stock ]] || { echo "no file $stock" >&2; exit 1; }
 [[ $EUID == 0 ]] || { echo "run as root" >&2; exit 2; }
 root=$(cd "$(dirname "$0")/.." && pwd)
 mnt=$(mktemp -d)
@@ -24,18 +29,23 @@ mount -t hfsplus -o loop,force "$img" "$mnt"
 python3 -I "$root/tools/sweet-root-tweaks.py" "$mnt"
 plist=$mnt/System/Library/xpc/launchd.plist
 read -r uid gid mode < <(stat -c '%u %g %a' "$plist")
-python3 -I - "$plist" "$mnt/launchd.plist.new" <<'EOF'
+python3 -I - "$plist" "$mnt/launchd.plist.new" "$stock" <<'EOF'
 import plistlib, sys
-src, dst = sys.argv[1:]
+src, dst, stock = sys.argv[1:]
 p = plistlib.load(open(src, 'rb'))
-# No usable Bluetooth controller and no Apple SEP/FairPlay hardware: bluetoothd and
-# fairplayd.H2 exit and launchd restarts them (boot 7: 101 and 111 execs in ~20 min,
-# hwlogs/a4-home-20261209-082822). Drop their jobs, as CommCenter's.
-drop = [k for k, j in p['LaunchDaemons'].items()
-        if j.get('Label') == 'com.apple.bluetoothd' or str(j.get('Label', '')).startswith('com.apple.fairplayd')]
-for k in drop:
-    print('removed launchd job', p['LaunchDaemons'][k].get('Label'))
-    del p['LaunchDaemons'][k]
+# Restore jobs an earlier run of this script removed (cd05963). They restart-loop
+# without hardware (boot 7: 101 bluetoothd, 111 fairplayd.H2 execs in ~20 min), but
+# without them boot 9 never reached the lock screen.
+keep = ('com.apple.bluetoothd', 'com.apple.fairplayd.H2', 'com.apple.fairplaydeviceidentityd')
+if stock:
+    s = plistlib.load(open(stock, 'rb'))['LaunchDaemons']
+    for k, j in s.items():
+        if j.get('Label') in keep and k not in p['LaunchDaemons']:
+            p['LaunchDaemons'][k] = j
+            print('restored launchd job', j['Label'])
+missing = [l for l in keep if l not in {j.get('Label') for j in p['LaunchDaemons'].values()}]
+if missing:
+    print('WARNING: launchd jobs missing (give STOCK_LAUNCHD_PLIST):', ' '.join(missing))
 for job in p['LaunchDaemons'].values():
     if job.get('Label') in ('com.apple.SpringBoard', 'com.apple.backboardd'):
         for k in ('StandardOutPath', 'StandardErrorPath'):
@@ -67,6 +77,8 @@ PY
 # Final verify with -y: hfsprogs 540.1's -n mode reports "Volume header needs minor repair
 # ... invalid primary VHB result 35" (EDEADLK re-reading block 2) on every journaled
 # volume, even one fresh from mkfs.hfsplus -J; -y reads the same structures correctly.
-fsck.hfsplus -f -y "$img" | tee /dev/stderr | grep -q 'appears to be OK' || { echo "fsck not clean" >&2; exit 1; }
+# (No `tee /dev/stderr`: reopening stderr truncates a redirected log file.)
+fsck_out=$(fsck.hfsplus -f -y "$img" || true); echo "$fsck_out"
+grep -q 'appears to be OK' <<<"$fsck_out" || { echo "fsck not clean" >&2; exit 1; }
 [[ -n $owner ]] && chown "$owner" "$img"
 sha256sum "$img"
