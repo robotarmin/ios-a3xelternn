@@ -1,4 +1,4 @@
-a3xelte: Wi-Fi for iOS (en0, Apple80211 for wifid); staged apps installed by DataMigration
+a3xelte: Wi-Fi for iOS (en0, Apple80211 for wifid); staged apps via DataMigration; device interrupts
 
 Wi-Fi: the SWEET/herolte donor's en0 and station layers (xnu 0314, from HackiOS, APSL 2.0:
 sweet_net.c, sweet_sta.c, sweet_apple80211.c, SweetWLAN.cpp, SweetNetworkStack.cpp) on top of
@@ -13,6 +13,12 @@ The stage 2 scan/join/DHCP probe is gone.
 Apps: a3apps=1 removes com.apple.migration.plist once the data volume is writable, only while
 /private/var/staged_system_apps still holds apps, so datamigrator runs SystemAppMigrator as
 after a restore (sweet-root-tweaks.py's preset had kept it from ever running).
+
+Interrupts: first device IRQs on this port. pe_fiq.c a5xelte_irq_register() routes a GIC-400
+SPI to CPU0 and sleh_irq() dispatches it. Opt-in per driver, a3fast=1 = all of them:
+a3wifiirq (SDIO card interrupt, INTID 278; falls back to polling if none in 10 s),
+a3wificlk (SDIO 13 MHz, checked), emmcirq (DMA >= 32 KiB sleeps until DTO, INTID 277),
+a3touchirq (gpa1-1 wakeup EINT falling edge, INTID 41), a3usbirq (DWC2, INTID 270).
 
 diff --git a/bsd/conf/files b/bsd/conf/files
 index 0ccf432..139722b 100644
@@ -147,8 +153,232 @@ index 0000000..24274e7
 +		thread_deallocate(t);
 +	}
 +}
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index 291e5bc..95f6833 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -42,6 +42,9 @@
+ 
+ extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
+ extern void sweet_hid_touch(int finger, int down, int x, int y);
++extern bool a5xelte_irq_register(uint32_t intid, bool edge, void (*fn)(void *), void *arg);   /* pe_fiq.c */
++extern uint32_t a5xelte_irq_count(uint32_t intid);
++extern uint32_t a5xelte_fast_opt(const char *name);
+ void a3xelte_touch_init(void);
+ 
+ #define A3T_I2C_PA      0x13850000u
+@@ -112,6 +115,59 @@ a3t_sleep_ms(unsigned ms)
+ 	thread_block(THREAD_CONTINUE_NULL);
+ }
+ 
++/*
++ * a3xelte 0332, a3touchirq=1 (or a3fast=1): the chip's report line gpa1-1 as an interrupt
++ * instead of an 8 ms poll. gpa1-1 function 0xf (EINT); wakeup EINT (exynos7580: 5430 layout)
++ * CON 0x700 + 0x04 (4 bits per pin, 2 = falling edge), MASK 0x900 + 0x04, PEND 0xa00 + 0x04
++ * (pinctrl-exynos.c exynos7580_pin_banks0, gpa1 eint offset 0x04); gpa1 pin 1 -> SPI 9 = INTID 41
++ * (exynos7580-pinctrl.dtsi). The handler masks the pin and wakes the touch thread.
++ */
++#define A3T_EINT_CON    0x704u
++#define A3T_EINT_MASK   0x904u
++#define A3T_EINT_PEND   0xa04u
++#define A3T_IRQ_INTID   41u
++static bool a3t_irq_on;
++static int a3t_irq_ev;
++
++static void
++a3t_irq(__unused void *arg)
++{
++	a3t_wr(a3t_alive, A3T_EINT_MASK, a3t_rd(a3t_alive, A3T_EINT_MASK) | 0x2u);
++	thread_wakeup((event_t)&a3t_irq_ev);
++}
++
++static void
++a3t_irq_setup(void)
++{
++	if (!a5xelte_fast_opt("a3touchirq")) {
++		return;
++	}
++	a3t_wr(a3t_alive, A3T_EINT_MASK, a3t_rd(a3t_alive, A3T_EINT_MASK) | 0x2u);
++	a3t_wr(a3t_alive, A3T_EINT_CON, (a3t_rd(a3t_alive, A3T_EINT_CON) & ~0xf0u) | 0x20u);
++	a3t_wr(a3t_alive, A3T_GPA1_CON, (a3t_rd(a3t_alive, A3T_GPA1_CON) & ~0xf0u) | 0xf0u);
++	a3t_wr(a3t_alive, A3T_EINT_PEND, 0x2u);
++	if (!a5xelte_irq_register(A3T_IRQ_INTID, false, a3t_irq, NULL)) {
++		a3t_wr(a3t_alive, A3T_GPA1_CON, a3t_rd(a3t_alive, A3T_GPA1_CON) & ~0xf0u);
++		printf("A3XELTE TOUCH: interrupt %u not registered; polling\n", A3T_IRQ_INTID);
++		return;
++	}
++	a3t_irq_on = true;
++	printf("A3XELTE TOUCH: report line gpa1-1 as interrupt (INTID %u, falling edge); gpa1 con=%#x dat=%#x\n",
++	    A3T_IRQ_INTID, a3t_rd(a3t_alive, A3T_GPA1_CON), a3t_rd(a3t_alive, A3T_GPA1_DAT));
++}
++
++/* True when woken by the interrupt (a report is there even if the pin reads high again). */
++static bool
++a3t_irq_wait(unsigned ms)
++{
++	uint64_t deadline;
++	clock_interval_to_deadline(ms, NSEC_PER_MSEC, &deadline);
++	(void)assert_wait_deadline(&a3t_irq_ev, THREAD_UNINT, deadline);
++	/* PEND was cleared before the line was last read: an edge since then fires at once */
++	a3t_wr(a3t_alive, A3T_EINT_MASK, a3t_rd(a3t_alive, A3T_EINT_MASK) & ~0x2u);
++	return thread_block(THREAD_CONTINUE_NULL) == THREAD_AWAKENED;
++}
++
+ /*
+  * Touch power: S2MPU03 LDO33 ("tsp_avdd") through the PMIC on MIF HSI2C3.
+  *  - Bus: hsi2c@104c0000 (exynos7580.dtsi:749-761), PMIC s2mpu03_pmic@66 under it (DTS:631,666-667).
+@@ -1286,25 +1342,38 @@ a3t_thread(void *arg, wait_result_t result)
+ 	printf("A3XELTE TOUCH: IST3032C answers, message %#x, %s; polling gpa1-1\n", msg,
+ 	    a3t_scl >= 0 ? "GPIO bit-bang" : "I2C controller");
+ 	a3t_last_msg = msg;
++	a3t_irq_setup();
+ 	unsigned low_empty = 0, tick = 0;
++	uint64_t last_reread = mach_absolute_time(), reread_iv;
++	nanoseconds_to_absolutetime(32ull * NSEC_PER_MSEC, &reread_iv);
++	bool kicked = false;
+ 	for (;;) {
+ 		/* gpa1-1 low = the chip has a report (falling-edge interrupt in Linux).
+ 		 * The line may only pulse, so the message is also re-read every 32 ms
+ 		 * and handled when it changed. */
+-		bool low = !(a3t_rd(a3t_alive, A3T_GPA1_DAT) & 0x2u);
++		if (a3t_irq_on) {
++			a3t_wr(a3t_alive, A3T_EINT_PEND, 0x2u);
++		}
++		bool low = kicked || !(a3t_rd(a3t_alive, A3T_GPA1_DAT) & 0x2u);
++		kicked = false;
+ 		if (low && low_empty < 500) {
+ 			a3t_event(true);
+ 			low_empty = (a3t_rd(a3t_alive, A3T_GPA1_DAT) & 0x2u) ? 0 : low_empty + 1;
+ 			if (low_empty == 500) {
+ 				printf("A3XELTE TOUCH: gpa1-1 stays low; polling only\n");
+ 			}
+-		} else if ((++tick & 3) == 0) {
++		} else if (a3t_irq_on ? (mach_absolute_time() - last_reread >= reread_iv) : ((++tick & 3) == 0)) {
+ 			a3t_event(false);
++			last_reread = mach_absolute_time();
+ 		}
+ 		if (!low) {
+ 			low_empty = 0;
+ 		}
+-		a3t_sleep_ms(8);
++		if (a3t_irq_on && !low) {
++			kicked = a3t_irq_wait(32);      /* 0332: until the falling edge (or the 32 ms re-read) */
++		} else {
++			a3t_sleep_ms(8);
++		}
+ 	}
+ }
+ 
+diff --git a/bsd/dev/a3xelte_usb.c b/bsd/dev/a3xelte_usb.c
+index 8e229f7..c67e79b 100644
+--- a/bsd/dev/a3xelte_usb.c
++++ b/bsd/dev/a3xelte_usb.c
+@@ -653,6 +653,51 @@ u_poll(void)
+ 	}
+ }
+ 
++/*
++ * a3xelte 0332, a3usbirq=1 (or a3fast=1): the DWC2 interrupt, SPI 238 = INTID 270
++ * (exynos7580.dtsi usb@13580000), instead of a 1 ms poll. GINTMSK: bus reset, enumeration done,
++ * IN/OUT endpoint; the handler clears GAHBCFG.GlblIntrMsk and wakes the thread, which sets it
++ * again before sleeping. The log is still sent every 50 ms while the data interface is up.
++ */
++#define U_IRQ_INTID 270u
++extern bool a5xelte_irq_register(uint32_t intid, bool edge, void (*fn)(void *), void *arg);   /* pe_fiq.c */
++extern uint32_t a5xelte_irq_count(uint32_t intid);
++extern uint32_t a5xelte_fast_opt(const char *name);
++static int u_irq_ev;
++
++static void
++u_irq(__unused void *arg)
++{
++	wr(u_otg, G_AHBCFG, rd(u_otg, G_AHBCFG) & ~1u);
++	thread_wakeup((event_t)&u_irq_ev);
++}
++
++static bool
++u_irq_setup(void)
++{
++	if (!a5xelte_fast_opt("a3usbirq")) {
++		return false;
++	}
++	wr(u_otg, G_AHBCFG, rd(u_otg, G_AHBCFG) & ~1u);
++	if (!a5xelte_irq_register(U_IRQ_INTID, false, u_irq, NULL)) {
++		printf("A3XELTE USB: interrupt %u not registered; polling\n", U_IRQ_INTID);
++		return false;
++	}
++	printf("A3XELTE USB: controller interrupt on (INTID %u)\n", U_IRQ_INTID);
++	return true;
++}
++
++static void
++u_irq_wait(unsigned ms)
++{
++	uint64_t d;
++	clock_interval_to_deadline(ms, NSEC_PER_MSEC, &d);
++	(void)assert_wait_deadline(&u_irq_ev, THREAD_UNINT, d);
++	wr(u_otg, G_INTMSK, GI_USBRST | GI_ENUMDONE | GI_IEP | GI_OEP);
++	wr(u_otg, G_AHBCFG, rd(u_otg, G_AHBCFG) | 1u);
++	thread_block(THREAD_CONTINUE_NULL);
++}
++
+ static void
+ u_thread(__unused void *arg, __unused wait_result_t wr_)
+ {
+@@ -670,10 +715,12 @@ u_thread(__unused void *arg, __unused wait_result_t wr_)
+ 	wr(u_otg, D_CTL, rd(u_otg, D_CTL) & ~(1u << 1));      /* connect */
+ 	printf("A3XELTE USB: connected (D+ pull-up on); GOTGCTL=%#x DSTS=%#x\n",
+ 	    rd(u_otg, G_OTGCTL), rd(u_otg, D_STS));
+-	uint32_t ticks = 0;
++	bool irq = u_irq_setup(), checked = false;
++	uint32_t ticks = 0, last_send = 0;
++	uint64_t start = mach_absolute_time();
+ 	for (;;) {
+ 		u_poll();
+-		if (!u.reset_seen && !u.vbus_forced && ticks == 3000) {
++		if (!checked && ticks >= 3000u && !u.reset_seen && !u.vbus_forced) {
+ 			uint32_t otgctl = rd(u_otg, G_OTGCTL);
+ 			printf("A3XELTE USB: no bus reset after 3 s; GOTGCTL=%#x OTGLINK=%#x GINTSTS=%#x\n",
+ 			    otgctl, rd(u_phy, PHY_OTGLINK), rd(u_otg, G_INTSTS));
+@@ -685,10 +732,11 @@ u_thread(__unused void *arg, __unused wait_result_t wr_)
+ 				    "-> %#x, GOTGCTL now %#x\n", rd(u_phy, PHY_OTGLINK), rd(u_otg, G_OTGCTL));
+ 			}
+ 		}
+-		if (u.hold) {
+-			u.hold--;
++		if (ticks >= 3000u) {
++			checked = true;         /* the 3 s check runs once, as at tick 3000 before */
+ 		}
+-		if (u.alt1 && !u.hold && !u.tx_busy && (ticks % 50) == 0) {
++		if (u.alt1 && !u.hold && !u.tx_busy && ticks - last_send >= 50u) {
++			last_send = ticks;
+ 			for (unsigned k = 0; k < 64 && !u.tx_busy; k++) {
+ 				if (!u_send_log()) {
+ 					break;
+@@ -702,8 +750,19 @@ u_thread(__unused void *arg, __unused wait_result_t wr_)
+ 				}
+ 			}
+ 		}
+-		u_sleep_ms(1);
+-		ticks++;
++		if (irq) {
++			u_irq_wait(u.alt1 ? 50u : 200u);
++		} else {
++			u_sleep_ms(1);
++		}
++		uint64_t ns;
++		absolutetime_to_nanoseconds(mach_absolute_time() - start, &ns);
++		uint32_t now_ms = (uint32_t)(ns / 1000000ull);
++		if (now_ms > ticks) {
++			uint32_t el = now_ms - ticks;
++			u.hold = u.hold > el ? u.hold - el : 0u;
++			ticks = now_ms;
++		}
+ 	}
+ }
+ 
 diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
-index 400dd6d..512d5dc 100644
+index 400dd6d..2e82ffc 100644
 --- a/bsd/dev/a3xelte_wifi.c
 +++ b/bsd/dev/a3xelte_wifi.c
 @@ -38,6 +38,12 @@
@@ -164,7 +394,7 @@ index 400dd6d..512d5dc 100644
  
  extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
  extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
-@@ -45,7 +51,11 @@ extern void thread_deallocate(thread_t);
+@@ -45,7 +51,14 @@ extern void thread_deallocate(thread_t);
  extern bool a3xelte_pmic_read(uint8_t reg, uint8_t *v);
  void a3xelte_wifi_init(void);
  static bool w_stage2(void);
@@ -174,10 +404,13 @@ index 400dd6d..512d5dc 100644
 +extern void SweetNetworkStackStart(void);       /* iokit/Kernel/arm/SweetNetworkStack.cpp */
 +extern void SweetIOKitDaemonStandIn(void);
 +extern void thread_set_thread_name(thread_t thread, const char *name);
++extern bool a5xelte_irq_register(uint32_t intid, bool edge, void (*fn)(void *), void *arg);   /* pe_fiq.c */
++extern uint32_t a5xelte_irq_count(uint32_t intid);
++extern uint32_t a5xelte_fast_opt(const char *name);
  
  #define W_CMU_TOP_PA   0x10010000u
  #define W_CMU_FSYS_PA  0x13730000u
-@@ -576,7 +586,8 @@ w_run(void)
+@@ -576,7 +589,8 @@ w_run(void)
  		    id & 0xffffu, (id >> 16) & 0xfu, (id >> 20) & 0xfu, (id >> 24) & 0xfu,
  		    (id & 0xffffu) == 0xa9a6u ? " = BCM43430, as the firmware expects" : "");
  		if ((id & 0xffffu) == 0xa9a6u && w_stage2()) {
@@ -187,7 +420,7 @@ index 400dd6d..512d5dc 100644
  		}
  	}
  
-@@ -633,7 +644,8 @@ a3xelte_wifi_init(void)
+@@ -633,7 +647,8 @@ a3xelte_wifi_init(void)
   *  4-way handshake (this firmware has no in-dongle supplicant): PBKDF2 PMK, PRF PTK, EAPOL-Key
   *  2/4 and 4/4 with HMAC-SHA1 MICs, GTK by AES key unwrap, keys by WLC_SET_KEY; then one
   *  DHCPDISCOVER to show the encrypted data path (the OFFER is logged, no lease is kept).
@@ -197,7 +430,7 @@ index 400dd6d..512d5dc 100644
   * ====================================================================================== */
  
  extern void br_sha1_init(void *ctx);
-@@ -685,7 +697,7 @@ static unsigned w_ncores;
+@@ -685,7 +700,7 @@ static unsigned w_ncores;
  static uint32_t w_win = 0xffffffffu;
  static uint32_t w_sdio_base;
  static uint8_t w_rx[16384] __attribute__((aligned(8)));
@@ -206,7 +439,7 @@ index 400dd6d..512d5dc 100644
  static uint8_t w_nv[4096];
  static uint8_t w_cmp[64];
  static uint8_t w_txseq, w_txmax, w_rxfc;
-@@ -695,19 +707,13 @@ static uint8_t w_ssid[33];
+@@ -695,19 +710,13 @@ static uint8_t w_ssid[33];
  static uint32_t w_ssid_len;
  static char w_psk[64];
  static uint8_t w_pmk[32], w_ptk[48], w_anonce[32], w_snonce[32];
@@ -227,7 +460,7 @@ index 400dd6d..512d5dc 100644
  
  static inline void
  w_le16(uint8_t *p, uint32_t v)
-@@ -839,16 +845,20 @@ w_fill(const uint8_t *buf, uint32_t n, uint32_t *put)
+@@ -839,16 +848,20 @@ w_fill(const uint8_t *buf, uint32_t n, uint32_t *put)
  	}
  }
  
@@ -251,7 +484,23 @@ index 400dd6d..512d5dc 100644
  	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (1u << 10), &r);
  	if (e) {
  		w_host_recover(fn);
-@@ -1346,7 +1356,11 @@ w_tx_frame(uint32_t chan, const uint8_t *pl, uint32_t n)
+@@ -1243,6 +1256,7 @@ w_rx_abort(void)
+ }
+ 
+ static void w_dispatch(uint32_t len, uint32_t chan, uint32_t doff);
++static uint64_t w_frames;               /* SDPCM frames read (0332: is the interrupt needed?) */
+ 
+ /* Read one frame into w_rx. ENODATA when the device has none. */
+ static int
+@@ -1293,6 +1307,7 @@ w_rx_frame(void)
+ 		printf("A3XELTE WIFI: bad data offset %u len %u\n", doff, len);
+ 		return EIO;
+ 	}
++	w_frames++;
+ 	w_dispatch(len, chan, doff);
+ 	return 0;
+ }
+@@ -1346,7 +1361,11 @@ w_tx_frame(uint32_t chan, const uint8_t *pl, uint32_t n)
  			w_sleep_ms(2);
  		}
  	}
@@ -264,7 +513,7 @@ index 400dd6d..512d5dc 100644
  	w_le16(w_tx, len);
  	w_le16(w_tx + 2, ~len & 0xffffu);
  	w_le32(w_tx + 4, (uint32_t)w_txseq | ((chan & 0xfu) << 8) | (12u << 24));
-@@ -1355,7 +1369,7 @@ w_tx_frame(uint32_t chan, const uint8_t *pl, uint32_t n)
+@@ -1355,7 +1374,7 @@ w_tx_frame(uint32_t chan, const uint8_t *pl, uint32_t n)
  	if (w_setwin(0x18000000u)) {
  		return EIO;
  	}
@@ -273,7 +522,7 @@ index 400dd6d..512d5dc 100644
  }
  
  /* ---- BCDC ioctls ---- */
-@@ -1562,39 +1576,173 @@ w_aes_unwrap(const uint8_t *in, uint32_t n, uint8_t *out)
+@@ -1562,39 +1581,173 @@ w_aes_unwrap(const uint8_t *in, uint32_t n, uint8_t *out)
  	return true;
  }
  
@@ -461,7 +710,7 @@ index 400dd6d..512d5dc 100644
  }
  
  static void
-@@ -1602,6 +1750,9 @@ w_eapol_send(const uint8_t *replay, uint32_t info, const uint8_t *nonce, const u
+@@ -1602,6 +1755,9 @@ w_eapol_send(const uint8_t *replay, uint32_t info, const uint8_t *nonce, const u
  {
  	uint8_t p[256];
  	uint32_t body = 95u + kdlen;
@@ -471,7 +720,7 @@ index 400dd6d..512d5dc 100644
  	memset(p, 0, sizeof(p));
  	p[0] = 1;                                   /* 802.1X-2001 */
  	p[1] = 3;                                   /* EAPOL-Key */
-@@ -1625,6 +1776,11 @@ w_eapol_send(const uint8_t *replay, uint32_t info, const uint8_t *nonce, const u
+@@ -1625,6 +1781,11 @@ w_eapol_send(const uint8_t *replay, uint32_t info, const uint8_t *nonce, const u
  	}
  }
  
@@ -483,7 +732,7 @@ index 400dd6d..512d5dc 100644
  static void
  w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
  {
-@@ -1635,22 +1791,22 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
+@@ -1635,22 +1796,22 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
  	if (99u + kdlen > n || 4u + w_rbe16(p + 2) > n) {
  		return;
  	}
@@ -513,7 +762,7 @@ index 400dd6d..512d5dc 100644
  		printf("A3XELTE WIFI: EAPOL-Key info %#x unexpected\n", info);
  		return;
  	}
-@@ -1662,14 +1818,15 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
+@@ -1662,14 +1823,15 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
  	memset(chk + 81, 0, 16);
  	w_hmac_sha1(w_ptk, 16, chk, 4u + w_rbe16(p + 2), NULL, 0, mic);
  	if (memcmp(mic, p + 81, 16) != 0) {
@@ -532,7 +781,7 @@ index 400dd6d..512d5dc 100644
  			return;
  		}
  		kdn = kdlen - 8u;
-@@ -1689,92 +1846,61 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
+@@ -1689,92 +1851,61 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
  		}
  		i += 2u + l;
  	}
@@ -560,14 +809,11 @@ index 400dd6d..512d5dc 100644
 +		}
  	}
 -	w_keys_done = true;
-+	memset(kd, 0, sizeof(kd));
- }
- 
-+/* One wl_bss_info_le of an escan result into the list of what the scan heard. */
- static void
+-}
+-
+-static void
 -w_dhcp_discover(void)
-+w_heard_one(const uint8_t *bss, uint32_t blen)
- {
+-{
 -	uint8_t p[328];
 -	static const uint8_t bcast[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
 -	memset(p, 0, sizeof(p));
@@ -601,21 +847,24 @@ index 400dd6d..512d5dc 100644
 -	o[12] = 255;
 -	int e = w_tx_eth(bcast, 0x0800u, p, sizeof(p));
 -	printf("A3XELTE WIFI: DHCPDISCOVER sent: %d\n", e);
--}
--
--static void
++	memset(kd, 0, sizeof(kd));
+ }
+ 
++/* One wl_bss_info_le of an escan result into the list of what the scan heard. */
+ static void
 -w_ipv4(const uint8_t *p, uint32_t n)
--{
++w_heard_one(const uint8_t *bss, uint32_t blen)
+ {
 -	if (n < 28u + 240u || p[9] != 17u || w_rbe16(p + 22) != 68u) {
--		return;
--	}
--	uint32_t ihl = (p[0] & 0xfu) * 4u;
--	const uint8_t *bp = p + ihl + 8u;
--	if (ihl + 8u + 240u > n || bp[0] != 2u || memcmp(bp + 4, &w_dhcp_xid, 4) != 0) {
 +	struct hakios_sta_bss *b = NULL;
 +	if (blen < 124u) {
  		return;
  	}
+-	uint32_t ihl = (p[0] & 0xfu) * 4u;
+-	const uint8_t *bp = p + ihl + 8u;
+-	if (ihl + 8u + 240u > n || bp[0] != 2u || memcmp(bp + 4, &w_dhcp_xid, 4) != 0) {
+-		return;
+-	}
 -	uint8_t type = 0, sid[4] = { 0 }, router[4] = { 0 }, mask[4] = { 0 };
 -	const uint8_t *end = p + n;
 -	for (const uint8_t *o = bp + 240; o + 2 <= end && o[0] != 255u;) {
@@ -669,7 +918,7 @@ index 400dd6d..512d5dc 100644
  }
  
  static const char *
-@@ -1795,6 +1921,55 @@ w_event_name(uint32_t t)
+@@ -1795,6 +1926,55 @@ w_event_name(uint32_t t)
  	}
  }
  
@@ -725,22 +974,22 @@ index 400dd6d..512d5dc 100644
  static void
  w_dispatch(uint32_t len, uint32_t chan, uint32_t doff)
  {
-@@ -1829,25 +2004,27 @@ w_dispatch(uint32_t len, uint32_t chan, uint32_t doff)
+@@ -1829,25 +2009,27 @@ w_dispatch(uint32_t len, uint32_t chan, uint32_t doff)
  	const uint8_t *eth = p + skip;
  	uint32_t en = n - skip, type = w_rbe16(eth + 12);
  	if (chan == 1u || type == 0x886cu) {
 -		if (en < 14u + 10u + 48u) {
 -			return;
--		}
++		if (en >= 14u + 10u + 48u) {
++			w_event(eth + 24, en - 24u);
+ 		}
 -		const uint8_t *ev = eth + 24;
 -		uint32_t et = w_rbe32(ev + 4), st = w_rbe32(ev + 8), rs = w_rbe32(ev + 12);
 -		uint32_t fl = w_rbe16(ev + 2);
 -		printf("A3XELTE WIFI: event %s (%u) status %u reason %u flags %#x\n", w_event_name(et), et, st, rs, fl);
 -		if (et == 16u) {
 -			w_linked = (fl & 1u) != 0;
-+		if (en >= 14u + 10u + 48u) {
-+			w_event(eth + 24, en - 24u);
- 		}
+-		}
 -		if ((et == 0u && st == 0u) || (et == 16u && (fl & 1u))) {
 -			memcpy(w_bssid, ev + 24, 6);
 +		return;
@@ -768,7 +1017,7 @@ index 400dd6d..512d5dc 100644
  	}
  }
  
-@@ -1862,63 +2039,344 @@ w_wait(unsigned ms, bool *until)
+@@ -1862,63 +2044,428 @@ w_wait(unsigned ms, bool *until)
  	}
  }
  
@@ -785,7 +1034,6 @@ index 400dd6d..512d5dc 100644
 -	w_le32(sp + 52, 0xffffffffu);
 -	w_le32(sp + 56, 0xffffffffu);
 -	if (w_ioctl(WLC_SCAN, true, sp, sizeof(sp), 0)) {
--		return;
 +w_leave_locked(void)
 +{
 +	uint8_t scb[12];
@@ -793,29 +1041,13 @@ index 400dd6d..512d5dc 100644
 +	w_le32(scb, 3);                             /* WLAN_REASON_DEAUTH_LEAVING */
 +	if (w_phase >= HAKIOS_STA_JOINING) {
 +		(void)w_ioctl(WLC_DISASSOC, true, scb, sizeof(scb), 0);
- 	}
--	printf("A3XELTE WIFI: scanning\n");
--	w_wait(5000, NULL);
--	static uint8_t res[8192];
--	memset(res, 0, sizeof(res));
--	w_le32(res, sizeof(res));
--	if (w_ioctl(WLC_SCAN_RESULTS, false, res, 12, sizeof(res))) {
--		return;
++	}
 +	w_linked = w_keys_done = w_have_ptk = w_open = false;
 +	memset(w_pmk, 0, sizeof(w_pmk));
 +	memset(w_ptk, 0, sizeof(w_ptk));
 +	if (w_phase != HAKIOS_STA_OFF) {
 +		w_phase = HAKIOS_STA_IDLE;
- 	}
--	uint32_t total = w_resp_len < sizeof(res) ? w_resp_len : (uint32_t)sizeof(res);
--	uint32_t count = w_rle32(res + 8);
--	printf("A3XELTE WIFI: scan results: %u networks (%u bytes)\n", count, w_rle32(res));
--	uint32_t off = 12;
--	for (uint32_t i = 0; i < count && off + 82u <= total; i++) {
--		const uint8_t *b = res + off;
--		uint32_t blen = w_rle32(b + 4);
--		if (blen < 82u || off + blen > total) {
--			break;
++	}
 +	if (w_en0) {
 +		hakios_net_link_state(false);
 +	}
@@ -838,11 +1070,7 @@ index 400dd6d..512d5dc 100644
 +			if (w_tx_raw(f->bytes, f->len) == 0) {
 +				w_tx_count++;
 +			}
- 		}
--		char name[33];
--		uint32_t sl = b[18] < 32u ? b[18] : 32u;
--		for (uint32_t k = 0; k < sl; k++) {
--			name[k] = (b[19 + k] >= 0x20u && b[19 + k] < 0x7fu) ? (char)b[19 + k] : '?';
++		}
 +		lck_mtx_lock(&w_txq_lock);
 +		w_txq_out++;                            /* sent, or dropped while there is no network */
 +		lck_mtx_unlock(&w_txq_lock);
@@ -926,20 +1154,11 @@ index 400dd6d..512d5dc 100644
 +	for (uint32_t i = 0; i + 2u <= len; i += 2u + ie[i + 1]) {
 +		if (ie[i] == 0x30u && ie[i + 1] >= 6u && i + 8u <= len) {
 +			return ie[i + 7];
- 		}
--		name[sl] = 0;
--		int16_t rssi;
--		memcpy(&rssi, b + 78, 2);
--		printf("A3XELTE WIFI:   %-32s %02x:%02x:%02x:%02x:%02x:%02x ch %3u %4d dBm%s\n", name,
--		    b[8], b[9], b[10], b[11], b[12], b[13], w_rle16(b + 72) & 0xffu, rssi,
--		    (w_rle16(b + 16) & 0x10u) ? " secured" : " open");
--		off += blen;
- 	}
++		}
++	}
 +	return 0xff;
- }
- 
--static bool
--w_load_cfg(void)
++}
++
 +/*
 + * brcmf_cfg80211_connect() with the handshake on the host (this firmware has no supplicant):
 + * returns when frames can pass (0), the passphrase is wrong (EAUTH), or after 20 s.
@@ -1094,6 +1313,103 @@ index 400dd6d..512d5dc 100644
 +};
 +
 +/*
++ * 0332, a3wifiirq=1 (or a3fast=1): the SDIO card interrupt (in-band, DAT1) through dwmmc1's line,
++ * SPI 246 = INTID 278 (exynos7580.dtsi dwmmc1). dw_mmc: RINTSTS/INTMASK bit 16 = SDIO interrupt
++ * of slot 0, CTRL bit 4 = interrupt line enable; card: CCCR IEN (0x04) master + F1 + F2.
++ * The handler masks it and wakes the service thread, which re-arms it before sleeping.
++ * If no interrupt has come 10 s after enabling while frames were read, back to polling.
++ */
++#define W_IRQ_INTID 278u
++#define W_SDIO_INT  (1u << 16)
++static int w_irq_ev;
++static volatile bool w_irq_on;
++static uint64_t w_irq_since, w_irq_frames0;
++
++static void
++w_irq(__unused void *arg)
++{
++	w_wr(w_mmc, M_INTMASK, 0);
++	thread_wakeup((event_t)&w_irq_ev);
++}
++
++static void
++w_irq_enable(void)
++{
++	if (!a5xelte_fast_opt("a3wifiirq")) {
+ 		return;
+ 	}
+-	printf("A3XELTE WIFI: scanning\n");
+-	w_wait(5000, NULL);
+-	static uint8_t res[8192];
+-	memset(res, 0, sizeof(res));
+-	w_le32(res, sizeof(res));
+-	if (w_ioctl(WLC_SCAN_RESULTS, false, res, 12, sizeof(res))) {
++	w_wr(w_mmc, M_INTMASK, 0);
++	w_wr(w_mmc, M_RINTSTS, W_SDIO_INT);
++	if (w_cmd52(true, 0, 0x04, 0x07, NULL)) {
++		printf("A3XELTE WIFI: CCCR IEN write failed; polling\n");
+ 		return;
+ 	}
+-	uint32_t total = w_resp_len < sizeof(res) ? w_resp_len : (uint32_t)sizeof(res);
+-	uint32_t count = w_rle32(res + 8);
+-	printf("A3XELTE WIFI: scan results: %u networks (%u bytes)\n", count, w_rle32(res));
+-	uint32_t off = 12;
+-	for (uint32_t i = 0; i < count && off + 82u <= total; i++) {
+-		const uint8_t *b = res + off;
+-		uint32_t blen = w_rle32(b + 4);
+-		if (blen < 82u || off + blen > total) {
+-			break;
++	if (!a5xelte_irq_register(W_IRQ_INTID, false, w_irq, NULL)) {
++		printf("A3XELTE WIFI: interrupt %u not registered; polling\n", W_IRQ_INTID);
++		return;
++	}
++	w_wr(w_mmc, M_CTRL, w_rd(w_mmc, M_CTRL) | (1u << 4));
++	w_irq_since = mach_absolute_time();
++	w_irq_frames0 = w_frames;
++	w_irq_on = true;
++	printf("A3XELTE WIFI: SDIO interrupt on (INTID %u)\n", W_IRQ_INTID);
++}
++
++/* Sleep up to ms: polled, or until the card interrupts. */
++static void
++w_idle(unsigned ms)
++{
++	if (!w_irq_on) {
++		w_sleep_ms(ms);
++		return;
++	}
++	uint64_t d;
++	clock_interval_to_deadline(ms, NSEC_PER_MSEC, &d);
++	(void)assert_wait_deadline(&w_irq_ev, THREAD_UNINT, d);
++	w_wr(w_mmc, M_RINTSTS, W_SDIO_INT);
++	w_wr(w_mmc, M_INTMASK, W_SDIO_INT);
++	thread_block(THREAD_CONTINUE_NULL);
++}
++
++static void
++w_irq_check(uint64_t now)
++{
++	uint64_t ns;
++	if (!w_irq_on || w_irq_since == 0) {
++		return;
++	}
++	absolutetime_to_nanoseconds(now - w_irq_since, &ns);
++	if (ns < 10000000000ull) {
++		return;
++	}
++	w_irq_since = 0;
++	uint32_t n = a5xelte_irq_count(W_IRQ_INTID);
++	if (n == 0 && w_frames != w_irq_frames0) {
++		w_irq_on = false;
++		w_wr(w_mmc, M_INTMASK, 0);
++		printf("A3XELTE WIFI: no SDIO interrupt in 10 s (%llu frames polled): back to polling\n",
++		    w_frames - w_irq_frames0);
++	} else {
++		printf("A3XELTE WIFI: SDIO interrupt works: %u in 10 s, %llu frames\n", n, w_frames - w_irq_frames0);
++	}
++}
++
++/*
 + * The service thread: the chip every 2 ms while frames move, every 10 ms when not. A link that
 + * goes and does not come back in 10 s (the firmware roams/rejoins by itself) is lost: wifid joins again.
 + */
@@ -1125,20 +1441,35 @@ index 400dd6d..512d5dc 100644
 +					lost = true;
 +				}
 +			}
-+		}
+ 		}
+-		char name[33];
+-		uint32_t sl = b[18] < 32u ? b[18] : 32u;
+-		for (uint32_t k = 0; k < sl; k++) {
+-			name[k] = (b[19 + k] >= 0x20u && b[19 + k] < 0x7fu) ? (char)b[19 + k] : '?';
++		w_irq_check(now);
 +		absolutetime_to_nanoseconds(now - last_report, &ns);
 +		if (ns > 300000000000ull) {
 +			last_report = now;
-+			printf("A3XELTE WIFI: en0 so far %llu frames in, %llu out\n", w_rx_count, w_tx_count);
-+		}
++			printf("A3XELTE WIFI: en0 so far %llu frames in, %llu out; %llu SDPCM frames, %u interrupts\n",
++			    w_rx_count, w_tx_count, w_frames, a5xelte_irq_count(W_IRQ_INTID));
+ 		}
+-		name[sl] = 0;
+-		int16_t rssi;
+-		memcpy(&rssi, b + 78, 2);
+-		printf("A3XELTE WIFI:   %-32s %02x:%02x:%02x:%02x:%02x:%02x ch %3u %4d dBm%s\n", name,
+-		    b[8], b[9], b[10], b[11], b[12], b[13], w_rle16(b + 72) & 0xffu, rssi,
+-		    (w_rle16(b + 16) & 0x10u) ? " secured" : " open");
+-		off += blen;
 +		lck_mtx_unlock(&w_lock);
 +		if (lost) {
 +			hakios_sta_lost(ECONNRESET);
 +		}
-+		w_sleep_ms(moved ? 2u : 10u);
-+	}
-+}
-+
++		w_idle(moved ? 2u : (w_irq_on ? 50u : 10u));
+ 	}
+ }
+ 
+-static bool
+-w_load_cfg(void)
 +/* The payload's A3WiFiCfg network ("ssid=" / "psk=" lines; no psk: open), as the standing network. */
 +static void
 +w_standing(void)
@@ -1157,7 +1488,7 @@ index 400dd6d..512d5dc 100644
  	for (uint32_t i = 0; i < n;) {
  		uint32_t s = i;
  		while (i < n && c[i] != '\n' && c[i] != '\r') {
-@@ -1929,56 +2387,78 @@ w_load_cfg(void)
+@@ -1929,56 +2476,105 @@ w_load_cfg(void)
  			i++;
  		}
  		if (l > 5u && memcmp(c + s, "ssid=", 5) == 0 && l - 5u <= 32u) {
@@ -1206,26 +1537,16 @@ index 400dd6d..512d5dc 100644
 -	w_have_ptk = false;
 -	w_keys_done = false;
 -	if (w_ioctl(WLC_SET_SSID, true, s, sizeof(s), 0)) {
--		return;
 +	thread_t t;
 +	for (unsigned i = 0; i < 600 && !w_en0; i++) {      /* en0 is made in bsdinit_task */
 +		w_sleep_ms(100);
- 	}
--	w_wait(20000, &w_keys_done);
--	if (!w_keys_done) {
--		printf("A3XELTE WIFI: join did not complete (link %d, 4-way %s)\n", w_linked,
--		    w_have_ptk ? "started" : "not started");
++	}
 +	w_phase = HAKIOS_STA_IDLE;
++	w_irq_enable();
 +	if (kernel_thread_start(w_service, NULL, &t) != KERN_SUCCESS) {
 +		printf("A3XELTE WIFI: no service thread: no station\n");
- 		return;
- 	}
--	w_wait(500, NULL);
--	printf("A3XELTE WIFI: connected to \"%s\" %02x:%02x:%02x:%02x:%02x:%02x\n", (const char *)w_ssid,
--	    w_bssid[0], w_bssid[1], w_bssid[2], w_bssid[3], w_bssid[4], w_bssid[5]);
--	for (unsigned i = 0; i < 3 && !w_got_offer; i++) {
--		w_dhcp_discover();
--		w_wait(4000, &w_got_offer);
++		return;
++	}
 +	thread_set_thread_name(t, "a3xelte-wifi");
 +	thread_deallocate(t);
 +	static struct hakios_sta_scan all;
@@ -1248,6 +1569,41 @@ index 400dd6d..512d5dc 100644
 +}
 +
 +/*
++ * 0332, a3wificlk=1 (or a3fast=1): card clock 13 MHz instead of 6.5 (CLKSEL divider ratio 3 -> 1
++ * on the 26 MHz source; still default speed, < 25 MHz). Checked with a ChipID read; reverted if bad.
++ */
++static void
++w_bus_fast(void)
++{
++	if (!a5xelte_fast_opt("a3wificlk")) {
+ 		return;
+ 	}
+-	w_wait(20000, &w_keys_done);
+-	if (!w_keys_done) {
+-		printf("A3XELTE WIFI: join did not complete (link %d, 4-way %s)\n", w_linked,
+-		    w_have_ptk ? "started" : "not started");
++	uint32_t old = w_rd(w_mmc, M_CLKSEL), b = 0;
++	uint8_t id[4] = { 0 };
++	w_wr(w_mmc, M_CLKSEL, (old & ~(7u << 24)) | (1u << 24));
++	(void)w_set_clk(0);
++	if (w_cmd53_rd(1, 0x8000u, true, id, 4) == 0 && (w_rle32(id) & 0xffffu) == 0xa9a6u &&
++	    w_cmd53_rd(1, 0x8000u, true, id, 4) == 0 && (w_rle32(id) & 0xffffu) == 0xa9a6u) {
++		printf("A3XELTE WIFI: card clock 13 MHz (CLKSEL %#x)\n", w_rd(w_mmc, M_CLKSEL));
+ 		return;
+ 	}
+-	w_wait(500, NULL);
+-	printf("A3XELTE WIFI: connected to \"%s\" %02x:%02x:%02x:%02x:%02x:%02x\n", (const char *)w_ssid,
+-	    w_bssid[0], w_bssid[1], w_bssid[2], w_bssid[3], w_bssid[4], w_bssid[5]);
+-	for (unsigned i = 0; i < 3 && !w_got_offer; i++) {
+-		w_dhcp_discover();
+-		w_wait(4000, &w_got_offer);
++	b = w_rle32(id);
++	w_wr(w_mmc, M_CLKSEL, old);
++	(void)w_set_clk(0);
++	printf("A3XELTE WIFI: 13 MHz check failed (id %#x); back to 6.5 MHz\n", b);
++}
++
++/*
 + * 0332: 4-bit SDIO bus (CCCR 0x07 bus width 2, host CTYPE 1; brcmfmac and the DTS run 4-bit).
 + * Checked with a CMD53 ChipID read through F1; falls back to 1-bit if that fails.
 + */
@@ -1265,6 +1621,7 @@ index 400dd6d..512d5dc 100644
 +	if (w_setwin(0x18000000u) == 0 && w_cmd53_rd(1, 0x8000u, true, b, 4) == 0 &&
 +	    (w_rle32(b) & 0xffffu) == 0xa9a6u) {
 +		printf("A3XELTE WIFI: 4-bit bus\n");
++		w_bus_fast();
 +		return;
  	}
 +	w_wr(w_mmc, M_CTYPE, 0);
@@ -1274,7 +1631,7 @@ index 400dd6d..512d5dc 100644
  }
  
  /* Returns true when the firmware runs (the caller then keeps WLAN_EN high). */
-@@ -1993,6 +2473,7 @@ w_stage2(void)
+@@ -1993,6 +2589,7 @@ w_stage2(void)
  	}
  	printf("A3XELTE WIFI: stage 2 (0330): firmware %u bytes, NVRAM source %u bytes\n", fwlen, nvsrclen);
  	w_win = 0xffffffffu;
@@ -1282,7 +1639,7 @@ index 400dd6d..512d5dc 100644
  	/* F1 block size 64, F2 512 (FBR 0x110/0x210) */
  	(void)w_cmd52(true, 0, 0x110, 64, NULL);
  	(void)w_cmd52(true, 0, 0x111, 0, NULL);
-@@ -2118,34 +2599,73 @@ w_stage2(void)
+@@ -2118,34 +2715,73 @@ w_stage2(void)
  		printf("A3XELTE WIFI: MAC %02x:%02x:%02x:%02x:%02x:%02x\n", w_mac[0], w_mac[1], w_mac[2],
  		    w_mac[3], w_mac[4], w_mac[5]);
  	}
@@ -1370,6 +1727,110 @@ index 400dd6d..512d5dc 100644
 +	printf("A3XELTE WIFI: en0 %s, address %s; the radio comes later\n", w_en0 ? "made" : "NOT MADE",
 +	    adt ? "from the ADT (mac-address-wifi0)" : "random");
  }
+diff --git a/bsd/dev/a5xelte_emmc.c b/bsd/dev/a5xelte_emmc.c
+index f8dfa2d..4665006 100644
+--- a/bsd/dev/a5xelte_emmc.c
++++ b/bsd/dev/a5xelte_emmc.c
+@@ -117,6 +117,21 @@ emmc_wr(uint32_t off, uint32_t value)
+  */
+ #define EMMC_MAX_XFER_SECTORS 256u
+ static bool emmc_multi = true;
++/*
++ * a3xelte 0332, emmcirq=1 (or a3fast=1): DMA transfers of 32 KiB and more sleep until the
++ * data-transfer-over interrupt (RINTSTS DTO/errors through INTMASK, CTRL INT_ENABLE) of
++ * dwmmc0, SPI 245 = INTID 277, instead of spinning; 2 ms timeout as a safety net. Smaller
++ * transfers, and any caller that may not sleep (interrupts or preemption off), still spin.
++ */
++#define EMMC_IRQ_INTID 277u
++#define EMMC_IRQ_MIN_SECTORS 64u
++extern bool a5xelte_irq_register(uint32_t intid, bool edge, void (*fn)(void *), void *arg);
++extern uint32_t a5xelte_irq_count(uint32_t intid);
++extern uint32_t a5xelte_fast_opt(const char *name);
++static bool emmc_irq_on;
++static int emmc_irq_ev;
++static uint32_t emmc_irq_sleeps;
++
+ /* a3xelte 0323: throughput of the polled PIO path, one line per 32 MiB read. */
+ static uint64_t emmc_st_rbytes, emmc_st_rticks, emmc_st_wbytes, emmc_st_wticks;
+ static uint32_t emmc_st_rcmds, emmc_st_wcmds;
+@@ -144,6 +159,10 @@ emmc_stats_note(bool write, uint32_t nsect, uint64_t t0)
+ 	    emmc_st_rcmds, emmc_st_rcmds ? (emmc_st_rbytes >> 10) / emmc_st_rcmds : 0,
+ 	    emmc_st_wbytes >> 10, wns / 1000000, wns ? emmc_st_wbytes * 1000000ull / wns : 0,
+ 	    emmc_st_wcmds);
++	if (emmc_irq_on) {
++		printf("A3XELTE eMMC: %u interrupt waits, %u interrupts\n", emmc_irq_sleeps,
++		    a5xelte_irq_count(EMMC_IRQ_INTID));
++	}
+ }
+ static bool emmc_multi_read_noted, emmc_multi_write_noted;
+ 
+@@ -575,7 +594,8 @@ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 	emmc_wr(EMMC_BLKSIZ, 512);
+ 	emmc_wr(EMMC_BYTCNT, bytes);
+ 	emmc_wr(EMMC_RINTSTS, 0xffffffffu);
+-	emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) | CTRL_DMA_ENABLE | CTRL_USE_IDMAC);
++	emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) | CTRL_DMA_ENABLE | CTRL_USE_IDMAC |
++	    (emmc_irq_on ? CTRL_INT_ENABLE : 0u));
+ 	__builtin_arm_dsb(0xf);
+ 	emmc_wr(EMMC_BMOD, emmc_rd(EMMC_BMOD) | BMOD_DE | BMOD_FB);
+ 	emmc_wr(EMMC_PLDMND, 1);
+@@ -629,7 +649,17 @@ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 			error = ETIMEDOUT;
+ 			break;
+ 		}
+-		if (i >= 200) {
++		if (emmc_irq_on && i >= 20 && nsect >= EMMC_IRQ_MIN_SECTORS && !(pending & INT_DATA_OVER) &&
++		    ml_get_interrupts_enabled() && preemption_enabled()) {
++			/* 0332: sleep until DTO/error (the handler masks INTMASK again) */
++			uint64_t wake;
++			clock_interval_to_deadline(2, NSEC_PER_MSEC, &wake);
++			(void)assert_wait_deadline(&emmc_irq_ev, THREAD_UNINT, wake);
++			emmc_wr(EMMC_INTMASK, INT_DATA_OVER | INT_ERRORS);
++			thread_block(THREAD_CONTINUE_NULL);
++			emmc_wr(EMMC_INTMASK, 0);
++			emmc_irq_sleeps++;
++		} else if (i >= 200) {
+ 			delay(10);  /* let other threads run while the IDMAC works */
+ 		}
+ 	}
+@@ -699,6 +729,29 @@ emmc_dma_log_regs(const char *when)
+ 	    emmc_rd(EMMC_MPSBEGIN0), emmc_rd(EMMC_MPSEND0), emmc_rd(EMMC_MPSCTRL0));
+ }
+ 
++static void
++emmc_irq(__unused void *arg)
++{
++	emmc_wr(EMMC_INTMASK, 0);
++	thread_wakeup((event_t)&emmc_irq_ev);
++}
++
++static void
++emmc_irq_setup(void)
++{
++	if (!a5xelte_fast_opt("emmcirq")) {
++		return;
++	}
++	emmc_wr(EMMC_INTMASK, 0);
++	if (!a5xelte_irq_register(EMMC_IRQ_INTID, false, emmc_irq, NULL)) {
++		printf("A3XELTE eMMC: interrupt %u not registered; DMA waits stay polled\n", EMMC_IRQ_INTID);
++		return;
++	}
++	emmc_irq_on = true;
++	printf("A3XELTE eMMC: DMA completion interrupt on (INTID %u, transfers >= %u KiB sleep)\n",
++	    EMMC_IRQ_INTID, EMMC_IRQ_MIN_SECTORS / 2u);
++}
++
+ /* Called with the eMMC lock held, after the GPT is known. Enables DMA reads if they match PIO. */
+ static void
+ emmc_dma_setup(void)
+@@ -786,6 +839,7 @@ emmc_dma_setup(void)
+ 		dma_bytes += n * 512u;
+ 	}
+ 	emmc_dma_read_ok = true;
++	emmc_irq_setup();
+ 	printf("A3XELTE eMMC DMA: read self-test ok (%llu KiB: DMA %llu us, PIO %llu us); DMA reads on, "
+ 	    "desc pa=%llx\n", dma_bytes >> 10, dma_ns / 1000, pio_ns / 1000, emmc_dma_pa);
+ out:
 diff --git a/bsd/dev/hakios.net.h b/bsd/dev/hakios.net.h
 new file mode 100644
 index 0000000..9d49372
@@ -3701,3 +4162,129 @@ index 60bae49..02cfbf0 100644
  iokit/Kernel/arm/hid/SweetHID.cpp                                optional iokitcpp
  iokit/Kernel/arm/hid/IOHIDEvent.cpp                              optional iokitcpp
  iokit/Kernel/arm/hid/IOHIDEventServiceQueue.cpp                  optional iokitcpp
+diff --git a/osfmk/arm64/sleh.c b/osfmk/arm64/sleh.c
+index 87fb8a8..87cea87 100644
+--- a/osfmk/arm64/sleh.c
++++ b/osfmk/arm64/sleh.c
+@@ -1898,7 +1898,13 @@ sleh_irq(arm_saved_state_t *state)
+ 		cpu_signal_handler();
+ 	} else {
+ 		sleh_interrupt_handler_prologue(state, DBG_INTR_TYPE_OTHER);
++#if defined(A5XELTE)
++		/* a3xelte 0332: device SPIs registered with a5xelte_irq_register() (pe_fiq.c) */
++		extern bool a5xelte_irq_dispatch(uint32_t);
++		if (!a5xelte_irq_dispatch(intid) && cdp->interrupt_handler) {
++#else
+ 		if (cdp->interrupt_handler) {
++#endif
+ 			cdp->interrupt_handler(cdp->interrupt_target,
+ 			    cdp->interrupt_refCon,
+ 			    cdp->interrupt_nub,
+diff --git a/pexpert/arm/pe_fiq.c b/pexpert/arm/pe_fiq.c
+index d3f8767..02e85b5 100644
+--- a/pexpert/arm/pe_fiq.c
++++ b/pexpert/arm/pe_fiq.c
+@@ -3,6 +3,8 @@
+  */
+ 
+ #include <stdint.h>
++#include <stdbool.h>
++#include <pexpert/pexpert.h>
+ #include <libkern/section_keywords.h>
+ #include <arm64/proc_reg.h>
+ #include <kern/clock.h>
+@@ -284,6 +286,94 @@ a5xelte_gic_diagnostics(unsigned int logical, const char *stage)
+ 	    a5_gic_read32(a5_gicc_base, 0x018));
+ }
+ 
++/*
++ * a3xelte 0332: device interrupts (GIC-400 SPIs). Until now only the timer PPI and SGIs were
++ * used and every driver polled. A driver registers a handler for one INTID (SPI + 32); the
++ * SPI is routed to CPU0, priority 0xa0, enabled; sleh_irq() calls the handler in interrupt
++ * context, then EOIs. A handler must mask its device's interrupt source (the lines are level)
++ * and only wake a thread. Group: the secure side leaves SPIs non-secure (Linux runs non-secure).
++ */
++#define A5_IRQ_MAX 512u
++typedef void (*a5xelte_irq_handler_t)(void *arg);
++static a5xelte_irq_handler_t a5_irq_fn[A5_IRQ_MAX];
++static void *a5_irq_arg[A5_IRQ_MAX];
++static uint32_t a5_irq_count[A5_IRQ_MAX];
++
++bool a5xelte_irq_register(uint32_t intid, bool edge, a5xelte_irq_handler_t fn, void *arg);
++bool a5xelte_irq_dispatch(uint32_t intid);
++uint32_t a5xelte_irq_count(uint32_t intid);
++
++bool
++a5xelte_irq_register(uint32_t intid, bool edge, a5xelte_irq_handler_t fn, void *arg)
++{
++	if (!a5_gicd_base || fn == NULL || intid < 32u || intid >= A5_IRQ_MAX) {
++		return false;
++	}
++	uint32_t lines = ((a5_gic_read32(a5_gicd_base, 0x004) & 0x1fu) + 1u) * 32u;   /* GICD_TYPER */
++	if (intid >= lines || a5_gic_cpu_masks[0] == 0) {
++		kprintf("A5XELTE GIC: INTID %u refused (%u lines)\n", intid, lines);
++		return false;
++	}
++	a5_irq_arg[intid] = arg;
++	__builtin_arm_dmb(DMB_ISH);
++	a5_irq_fn[intid] = fn;
++	__builtin_arm_dsb(DSB_ISH);
++	unsigned int word = (intid / 4u) * 4u, shift = (intid % 4u) * 8u;
++	uint32_t v = a5_gic_read32(a5_gicd_base, 0x400 + word);                      /* IPRIORITYR */
++	a5_gic_write32(a5_gicd_base, 0x400 + word, (v & ~(0xffu << shift)) | (0xa0u << shift));
++	v = a5_gic_read32(a5_gicd_base, 0x800 + word);                               /* ITARGETSR: CPU0 */
++	a5_gic_write32(a5_gicd_base, 0x800 + word, (v & ~(0xffu << shift)) | ((uint32_t)a5_gic_cpu_masks[0] << shift));
++	unsigned int cfg = 0xc00 + (intid / 16u) * 4u, cbit = (intid % 16u) * 2u + 1u;  /* ICFGR */
++	v = a5_gic_read32(a5_gicd_base, cfg);
++	a5_gic_write32(a5_gicd_base, cfg, edge ? (v | (1u << cbit)) : (v & ~(1u << cbit)));
++	unsigned int bank = (intid / 32u) * 4u;
++	a5_gic_write32(a5_gicd_base, 0x080 + bank, a5_gic_read32(a5_gicd_base, 0x080 + bank) | (1u << (intid % 32u)));
++	a5_gic_write32(a5_gicd_base, 0x100 + bank, 1u << (intid % 32u));             /* ISENABLER */
++	__builtin_arm_dsb(DSB_SY);
++	kprintf("A5XELTE GIC: INTID %u (SPI %u) %s handler registered, enabled=%u\n", intid, intid - 32u,
++	    edge ? "edge" : "level", (a5_gic_read32(a5_gicd_base, 0x100 + bank) >> (intid % 32u)) & 1u);
++	return true;
++}
++
++bool
++a5xelte_irq_dispatch(uint32_t intid)
++{
++	if (intid >= A5_IRQ_MAX) {
++		return false;
++	}
++	a5xelte_irq_handler_t fn = a5_irq_fn[intid];
++	if (fn == NULL) {
++		return false;
++	}
++	a5_irq_count[intid]++;
++	fn(a5_irq_arg[intid]);
++	return true;
++}
++
++uint32_t
++a5xelte_irq_count(uint32_t intid)
++{
++	return intid < A5_IRQ_MAX ? a5_irq_count[intid] : 0u;
++}
++
++/*
++ * The interrupt/fast paths are opt-in per driver (emmcirq, a3wifiirq, a3wificlk, a3touchirq,
++ * a3usbirq); a3fast=1 turns on every one not given explicitly (a3fast=1 a3usbirq=0: all but USB).
++ */
++uint32_t a5xelte_fast_opt(const char *name);
++
++uint32_t
++a5xelte_fast_opt(const char *name)
++{
++	uint32_t v = 0;
++	if (PE_parse_boot_argn(name, &v, sizeof(v))) {
++		return v;
++	}
++	v = 0;
++	(void)PE_parse_boot_argn("a3fast", &v, sizeof(v));
++	return v;
++}
++
+ void
+ pe_init_fiq(void)
+ {

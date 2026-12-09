@@ -157,7 +157,14 @@ and a Wi-Fi icon. Apps: `a3apps=1` (bsd/dev/a3xelte_apps.c) deletes com.apple.mi
 mount phase, only while `/private/var/staged_system_apps` still has apps, so datamigrator/SystemAppMigrator
 installs the 32 apps as after a restore (same idea as untested commit 880028a). Expect one long boot
 (migration + 32 installs) and `A3XELTE APPS: ... removed com.apple.migration.plist: 0`.
-Boot 23 plan: boot 22 cmdline + `a3apps=1`.
+0332 also adds the port's first device interrupts (owner: "add it now behind the option ... fastest ways
+everywhere"): pe_fiq.c `a5xelte_irq_register()` (GIC-400 SPI -> CPU0, level/edge, enable) and dispatch in
+sleh_irq for INTIDs >= 32; handlers mask their source and wake a thread. Opt-in, `a3fast=1` = all (a single
+`name=0` overrides): `a3wifiirq` SDIO card interrupt INTID 278 (dw_mmc RINTSTS bit 16, CCCR IEN 7; back to
+polling if none in 10 s), `a3wificlk` SDIO 13 MHz (CLKSEL divider 1, ChipID check), `emmcirq` DMA >= 32 KiB
+sleeps for DTO on INTID 277, `a3touchirq` gpa1-1 wakeup EINT falling edge (CON 0x704, MASK 0x904, PEND 0xa04)
+INTID 41, `a3usbirq` DWC2 INTID 270. Expect `A5XELTE GIC: INTID n ... registered, enabled=1` per driver.
+Boot 23 plan: boot 22 cmdline + `a3apps=1 a3fast=1` (if it misbehaves: a3fast=0 = boot 22 behaviour + Wi-Fi/apps).
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
