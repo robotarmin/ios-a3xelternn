@@ -8,30 +8,19 @@ Current milestone: **M0 (Setup) complete** (2026-12-08). The project is now a fo
 (branch `a3xelte`, see `docs/a3xelte-port-plan.md`). A1 done on hardware, including hang → watchdog → TWRP. A2: XNU entry marker seen on hardware.
 Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our SM-A310F counts here.
 
-**Handoff (2026-12-09, after boot 11).** Boot 11 (`hwlogs/a4-diag-20261209-094114`, kernel run
-48261028662 = 0313+0314, BOOT `9fbf995d…`, restored root `53ab4359…`, `a3touchpwr=2 a3touchdiag=1
-sweetsample=SpringBoard,backboardd`): **still stuck on the Apple logo** (owner; 5 swaps in 7 dumps,
-no `exec PosterBoard`) with the bluetoothd/fairplayd jobs back, so cd05963 is **not** the cause
-(earlier guess withdrawn). Owner pressed keys: 76 key events reached HID, no change, so the
-"waits for a key press" guess is also withdrawn. Sampler: SpringBoard main thread (t0) shows the same
-backtrace in samples 2-6 (pc 0x1c5f6dad0, bt 0x1855e57b8 0x18554cbc0 0x185612238 …, slide 0x395c000);
-not symbolicated yet: `tools/sweet-crash.py` needs `ipsw`, not installed (download blocked by the
-agent's permission check; owner to decide). Unexplained: boots 4-8 reached `exec PosterBoard`.
-Touch (TDIAG): we own the pads (each line drives low and reads back, rises in <1 us); bit-bang scan
-0x08-0x77, both pin orders, 5 and 50 us steps: **no ACK at any address** with LDO33 on; controller
-never changes the pad levels (0 transitions, `stat=0xf0` no pending) with IICCON 0xe3 or 0xaa.
-PMIC read only: **L28CTRL=0x28, L29CTRL=0x3c: LDO28 (vtouch_2.8v) and LDO29 (vtouch_3.3v) are OFF in
-XNU, ON in TWRP** (stock driver users: ABOV touch keys, `abov_touchkey.c:1563-1568`). **Stall cause (symbolicated, `tools/sweet-crash.py` + ipsw 3.1.761 + the 16.7.16 cache in
-`out/ipsw/dyld`, sample 4):** SpringBoard t0 waits on an os_unfair_lock in `_LSContextInitCommon`
-(`-[CCSModuleRepository _queue_filterModuleMetadataByAssociatedBundleAvailability:]` →
-`-[LSApplicationRecord initWithBundleIdentifier:…]`); the lock holder is in
-`__LAUNCH_SERVICES_IS_RESEEDING_ITS_DATABASE_AND_MAY_BLOCK__` → sync XPC to lsd. lsd is rebuilding the
-LaunchServices database: every boot since 9 ran on a freshly written root (boot 4, also fresh, reached
-`exec PosterBoard` only near 1200 s; boots 5-8 reused a seeded root). Boots 9-11 were reset at 6-9 min,
-so the reseed never finished. Inference, not yet confirmed: the next boot must run uninterrupted.
-Owner approved LDO28/LDO29 writes (2026-12-09): patch `0315`, `a3touchpwr=3`, commit `0622d08`, CI
-run 48264251487. Plan boot 12: that kernel, `a3touchpwr=3`, `a3wdt_max=3600`,
-`sweetsample=SpringBoard,lsd`; owner does not force a reset.
+**Handoff (2026-12-09, after boot 12).** Boot 12 (`hwlogs/a4-ldo2829-20261209-101651`, run
+48264251487 = 0315, BOOT `33132fdf…`, root `53ab4359…` unchanged, `a3touchpwr=3 a3wdt_max=3600
+sweetsample=SpringBoard,lsd`): left alone; `exec PosterBoard` after dump 17 (~17 min). **Owner: lock
+screen, Home unlocks, battery 100 % charging (static 0311 values), touch not working.** This confirms
+the boot 9-11 stall was the LaunchServices reseed on a fresh root (boot 11 samples 2-5: SpringBoard
+waits in `__LAUNCH_SERVICES_IS_RESEEDING_ITS_DATABASE_AND_MAY_BLOCK__`); cd05963 was not the cause.
+Rule: after writing a new root, let the first boot run uninterrupted (~17-20 min).
+Touch: LDO28 `0x28→0xe8`, LDO29 `0x3c→0xfc`, LDO33 `0x3c→0xfc`, still no ACK at any address on
+gpc5-2/3. **Cause found:** the board GPIO file labels gpc5-2/3 `NFC_SDA/SCL_1P8` and gpc3-0/1
+`TSP_SDA/SCL_1P8` (`exynos7580-a3xelte_eur_open_gpio_02.dtsi:94-95,165-166`); TWRP's Linux has gpc3-0/1
+at function 2, pull-up 3 (debugfs pinctrl); the A5 fork used 0x13850000 on gpc3-0/1. We drove the
+NFC lines. Patch `0316` (commit after `afeccb0`, CI run 48269536501) moves touch to gpc3-0/1
+(`a3touchpins=5` = old pins). Next: boot 13 with it; root already seeded, expect lock screen in minutes.
 
 | Area | State | Evidence |
 |---|---|---|
