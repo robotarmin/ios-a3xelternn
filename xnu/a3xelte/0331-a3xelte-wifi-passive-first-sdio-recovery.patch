@@ -1,0 +1,160 @@
+a3xelte: Wi-Fi passive before RAM sizing, SDIO host recovery; USB log sends the whole boot log
+
+Boot 22 (0330): stage 2 found the firmware blobs and the EROM (cores CC 49, D11 39, SDIO 21,
+CM3 9, SOCRAM 22), then the first SOCRAM register read timed out and every later command
+got HLE. brcmf_chip_recognition sets the chip passive (CM3 off, D11/SOCRAM reset, bank 3
+remap off) before get_raminfo; do the same. On any CMD53 error reset the dw_mmc
+controller/FIFO, reload the clock and abort the function on the card.
+USB live log: on SET_INTERFACE alt 1 wait 3 s and start at the beginning of the console
+ring (the PC dropped everything until its interface had an address).
+
+diff --git a/bsd/dev/a3xelte_usb.c b/bsd/dev/a3xelte_usb.c
+index dc196d1..8e229f7 100644
+--- a/bsd/dev/a3xelte_usb.c
++++ b/bsd/dev/a3xelte_usb.c
+@@ -122,6 +122,7 @@ static struct {
+ 	uint8_t addr;
+ 	uint32_t resets, setups, rx_frames, tx_frames;
+ 	uint64_t log_pos;
++	uint32_t hold;     /* 0331: ms to wait after the data interface comes up */
+ 	uint32_t ip_id;
+ } u;
+ 
+@@ -495,6 +496,10 @@ u_setup(const uint8_t *st)
+ 		if (index == 1) {
+ 			u.alt1 = (value == 1);
+ 			if (u.alt1 && u.configured) {
++				/* 0331: the PC needs a moment to address the interface; then send the
++				 * whole boot log from the start of the ring (boot 22 lost the early part) */
++				u.log_pos = 0;
++				u.hold = 3000;
+ 				u_notify();
+ 				printf("A3XELTE USB: data interface on; streaming the console\n");
+ 			}
+@@ -680,7 +685,10 @@ u_thread(__unused void *arg, __unused wait_result_t wr_)
+ 				    "-> %#x, GOTGCTL now %#x\n", rd(u_phy, PHY_OTGLINK), rd(u_otg, G_OTGCTL));
+ 			}
+ 		}
+-		if (u.alt1 && !u.tx_busy && (ticks % 50) == 0) {
++		if (u.hold) {
++			u.hold--;
++		}
++		if (u.alt1 && !u.hold && !u.tx_busy && (ticks % 50) == 0) {
+ 			for (unsigned k = 0; k < 64 && !u.tx_busy; k++) {
+ 				if (!u_send_log()) {
+ 					break;
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 134ccf6..400dd6d 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -758,6 +758,23 @@ w_rbe32(const uint8_t *p)
+ 
+ /* ---- SDIO data transfers (PIO) ---- */
+ 
++/* 0331: after a failed CMD53 the dw_mmc data path stayed busy and every later command got
++ * HLE (boot 22). Reset controller/FIFO, reload the clock, abort the function on the card. */
++static void
++w_host_recover(unsigned fn)
++{
++	w_wr(w_mmc, M_CTRL, w_rd(w_mmc, M_CTRL) | 7u);
++	uint64_t d = w_deadline(50);
++	while ((w_rd(w_mmc, M_CTRL) & 7u) && mach_absolute_time() < d) {
++	}
++	w_wr(w_mmc, M_RINTSTS, 0xffffffffu);
++	(void)w_clk_update();
++	(void)w_cmd52(true, 0, 0x06, (uint8_t)(fn & 7u), NULL);
++	d = w_deadline(50);
++	while ((w_rd(w_mmc, M_STATUS) & (1u << 9)) && mach_absolute_time() < d) {
++	}
++}
++
+ /* CMD53 read: byte mode, n <= 512; incr = incrementing address (F1), fixed for F2 FIFO. */
+ static int
+ w_cmd53_rd(unsigned fn, uint32_t addr, bool incr, uint8_t *buf, uint32_t n)
+@@ -770,10 +787,12 @@ w_cmd53_rd(unsigned fn, uint32_t addr, bool incr, uint8_t *buf, uint32_t n)
+ 	    (n & 0x1ffu);
+ 	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA, &r);
+ 	if (e) {
++		w_host_recover(fn);
+ 		return e;
+ 	}
+ 	if ((r >> 8) & 0xcbu) {
+ 		printf("A3XELTE WIFI: CMD53 rd f%u %#x R5 %#x\n", fn, addr, (r >> 8) & 0xffu);
++		w_host_recover(fn);
+ 		return EIO;
+ 	}
+ 	uint64_t d = w_deadline(200);
+@@ -781,7 +800,7 @@ w_cmd53_rd(unsigned fn, uint32_t addr, bool incr, uint8_t *buf, uint32_t n)
+ 		uint32_t s = w_rd(w_mmc, M_RINTSTS);
+ 		if (s & I_DERR) {
+ 			printf("A3XELTE WIFI: CMD53 rd f%u %#x n %u data error rint=%#x\n", fn, addr, n, s);
+-			w_wr(w_mmc, M_RINTSTS, s);
++			w_host_recover(fn);
+ 			return EIO;
+ 		}
+ 		if (s & I_RXDR) {
+@@ -795,6 +814,7 @@ w_cmd53_rd(unsigned fn, uint32_t addr, bool incr, uint8_t *buf, uint32_t n)
+ 		}
+ 		if (mach_absolute_time() > d) {
+ 			printf("A3XELTE WIFI: CMD53 rd f%u %#x timeout rint=%#x got %u/%u\n", fn, addr, s, got, n);
++			w_host_recover(fn);
+ 			return ETIMEDOUT;
+ 		}
+ 	}
+@@ -831,10 +851,12 @@ w_cmd53_wr(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n)
+ 	uint32_t arg = (1u << 31) | ((fn & 7u) << 28) | (1u << 26) | ((addr & 0x1ffffu) << 9) | (n & 0x1ffu);
+ 	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (1u << 10), &r);
+ 	if (e) {
++		w_host_recover(fn);
+ 		return e;
+ 	}
+ 	if ((r >> 8) & 0xcbu) {
+ 		printf("A3XELTE WIFI: CMD53 wr f%u %#x R5 %#x\n", fn, addr, (r >> 8) & 0xffu);
++		w_host_recover(fn);
+ 		return EIO;
+ 	}
+ 	uint64_t d = w_deadline(200);
+@@ -843,7 +865,7 @@ w_cmd53_wr(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n)
+ 		uint32_t s = w_rd(w_mmc, M_RINTSTS);
+ 		if (s & I_DERR) {
+ 			printf("A3XELTE WIFI: CMD53 wr f%u %#x n %u data error rint=%#x\n", fn, addr, n, s);
+-			w_wr(w_mmc, M_RINTSTS, s);
++			w_host_recover(fn);
+ 			return EIO;
+ 		}
+ 		if (s & I_DTO) {
+@@ -852,6 +874,7 @@ w_cmd53_wr(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n)
+ 		}
+ 		if (mach_absolute_time() > d) {
+ 			printf("A3XELTE WIFI: CMD53 wr f%u %#x timeout rint=%#x put %u/%u\n", fn, addr, s, put, n);
++			w_host_recover(fn);
+ 			return ETIMEDOUT;
+ 		}
+ 	}
+@@ -1998,17 +2021,20 @@ w_stage2(void)
+ 			(void)w_cmd52(true, 1, 0x1001f, (uint8_t)(v | 1u), NULL);
+ 		}
+ 	}
+-	uint32_t ramsize = w_socram_size(sr);
+-	if (ramsize < 128u * 1024u || ramsize > 2u * 1024u * 1024u || fwlen + sizeof(w_nv) > ramsize) {
+-		printf("A3XELTE WIFI: implausible RAM size %u\n", ramsize);
+-		return false;
+-	}
+-	/* set_passive (CM3) */
++	/* set_passive (CM3) first, as brcmf_chip_recognition does before get_raminfo: with the
++	 * ROM firmware still running, the SOCRAM registers did not answer (boot 22). */
+ 	w_core_disable(cm3, 0, 0);
+ 	w_core_reset(d11, 0x8u | 0x4u, 0x4u, 0x4u);
+ 	w_core_reset(sr, 0, 0, 0);
+ 	(void)w_w32(sr->base + 0x10u, 3);                    /* bankidx 3 */
+ 	(void)w_w32(sr->base + 0x44u, 0);                    /* bankpda 0: bank 3 remap off */
++	printf("A3XELTE WIFI: chip passive (CM3 %s, SOCRAM %s)\n", w_core_up(cm3) ? "up?" : "held",
++	    w_core_up(sr) ? "up" : "down");
++	uint32_t ramsize = w_socram_size(sr);
++	if (ramsize < 128u * 1024u || ramsize > 2u * 1024u * 1024u || fwlen + sizeof(w_nv) > ramsize) {
++		printf("A3XELTE WIFI: implausible RAM size %u\n", ramsize);
++		return false;
++	}
+ 	if (w_clk_wait(0x08, 0x40, 100)) {
+ 		return false;
+ 	}

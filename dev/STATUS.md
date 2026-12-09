@@ -139,6 +139,11 @@ incremental, KDK dmg cached (commit b6de6fa).
 with host 4-way, DHCP probe; config out/wifi-fw/a3wifi.conf "ssid=/psk=" lines, git-ignored), power off/restart
 (PS_HOLD/SWRESET), eMMC diag cap. Boot image: tools/a3xelte-build-a2.sh adds Wi-Fi blobs when a3wifi=1.
 Boot 22 plan: boot 21 cmdline + a3wifi=1. Owner: iOS shutdown did not power off (fixed by 0330, untested).
+Boot 22 (BOOT `b9bc5016…`, run 48340958566 = 0330; `hwlogs/boot22-20261209-180517`): eMMC 63 MB/s; power
+handler installed and used: iOS shutdown -> PS_HOLD low, phone stayed on (cable) -> SWRESET restart (as designed;
+unplugged power-off untested). Wi-Fi stage 2: blobs found, EROM cores CC r49 D11 r39 SDIO r21 CM3 r9 SOCRAM r22
+(+0x135, 0x240), then SOCRAM coreinfo read timed out and the host stayed in HLE -> `0331` (passive before RAM
+sizing as brcmfmac, CMD53 error recovery; USB log restarts from ring start 3 s after alt 1; usblog.sh NM profile).
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
