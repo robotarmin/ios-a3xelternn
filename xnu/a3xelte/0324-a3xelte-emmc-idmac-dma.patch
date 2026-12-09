@@ -1,0 +1,428 @@
+a3xelte: eMMC internal DMA (IDMAC), opt-in emmcdma=1, self-tested against PIO
+
+Boot 17 (0323): S-Boot leaves the card in 8-bit DDR mode, but polled PIO reads
+only ~6 MB/s (two 32-bit FIFO reads per 8 bytes, MMIO bound); TWRP's Linux reads
+the same card at ~238 MB/s. App launches wait on this.
+
+- emmc_xfer_dma(): the downstream Exynos7580 dw_mmc IDMAC path
+  (CONFIG_MMC_DW_64_IDMAC): 128-byte chained descriptors (des0 OWN/CH/FD/LD,
+  des2 size <= 4 KiB, des4/5 buffer, des6/7 next), DBADDRL/U, BMOD SWRESET,
+  CTRL DMA_ENABLE|USE_IDMAC, BMOD DE|FB, PLDMND, then CMD17/18/24/25 (+CMD12).
+  Completion: RINTSTS DATA_OVER|CMD_DONE and IDSTS RI/TI; IDSTS FBE/DU/CES/AIS
+  and RINTSTS errors fail. Polled, sleeping 10 us between polls after the first
+  200, so other threads run while the controller moves data.
+- One contiguous allocation: descriptors + 128 KiB bounce (kmem_alloc_contig);
+  clean before writes, clean+invalidate around reads (host not coherent).
+- SMU/FMP registers (MPSECURITY, MPSBEGIN0/END0/CTRL0) and FIFOTH are logged,
+  never written; DAS/FAS = 0 (no inline encryption).
+- Read self-test before use: 1/8/37/256/256 sectors (GPT header, USERDATA start
+  and middle) by PIO and by DMA must match byte for byte.
+- Write self-test: last 8 sectors of the SYSTEM log ring saved by PIO, written by
+  DMA with a text pattern, read back by PIO, restored by PIO. Only then DMA writes.
+- Any DMA error: the request is redone by PIO and DMA is off until reboot.
+- Without emmcdma=1 nothing changes.
+
+diff --git a/bsd/dev/a5xelte_emmc.c b/bsd/dev/a5xelte_emmc.c
+index 712d718..5d403fa 100644
+--- a/bsd/dev/a5xelte_emmc.c
++++ b/bsd/dev/a5xelte_emmc.c
+@@ -26,6 +26,13 @@
+ #include <machine/atomic.h>
+ #include <kern/clock.h>
+ #include <mach/mach_time.h>
++#include <kern/kalloc.h>
++#include <machine/machine_routines.h>
++#include <arm/caches_internal.h>
++#include <vm/pmap.h>
++#include <vm/vm_kern.h>
++
++extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
+ 
+ extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+ extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
+@@ -255,7 +262,7 @@ emmc_write_allowed(uint64_t lba, uint32_t nsect)
+ 
+ /* Polled PIO, preserving the bootloader's clock, pads and bus timing. */
+ static int
+-emmc_xfer(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
++emmc_xfer_pio(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ {
+ 	uint32_t unit, data_off;
+ 	uint32_t ctrl, ints;
+@@ -387,6 +394,356 @@ out:
+ 	return error;
+ }
+ 
++/*
++ * a3xelte 0324: internal DMA (IDMAC) for eMMC transfers, opt-in with emmcdma=1.
++ *
++ * Polled PIO moved ~6 MB/s (boot 17, 0323); TWRP's Linux reads this card at ~238 MB/s.
++ * Layout and sequence follow the downstream Exynos7580 dw_mmc (CONFIG_MMC_DW_64_IDMAC,
++ * dw_mmc-exynos.h SFR map): DBADDRL 0x88/U 0x8c, IDSTS 0x90, IDINTEN 0x94; 64-bit
++ * descriptors (des0 control, des2[12:0] buffer size, des4/5 buffer, des6/7 next) in
++ * 128-byte slots (extended FMP descriptors, DESCTYPE 3), chained (CH), <= 4 KiB each
++ * (DW_MMC_MAX_TRANSFER_SIZE), DAS/FAS 0 = no FMP encryption. dw_mci_idmac_start_dma:
++ * CTRL |= DMA_ENABLE | USE_IDMAC, BMOD |= ENABLE | FB, PLDMND = 1, then the command.
++ * The SMU (MPSECURITY/MPSCTRL0) is read and logged, never written: S-Boot's state is kept.
++ *
++ * Data goes through one contiguous 128 KiB bounce buffer (as sweet_ufs does); the host
++ * is not cache coherent: clean before a write, clean+invalidate around a read.
++ * A read self-test compares DMA with PIO before DMA reads are used; DMA writes are only
++ * used after a DMA write to the end of the SYSTEM log ring read back correctly by PIO.
++ * Any DMA error: the request is redone by PIO and DMA is off for the rest of the boot.
++ */
++#define EMMC_FIFOTH     0x04cu
++#define EMMC_BMOD       0x080u
++#define EMMC_PLDMND     0x084u
++#define EMMC_DBADDRL    0x088u
++#define EMMC_DBADDRU    0x08cu
++#define EMMC_IDSTS      0x090u
++#define EMMC_IDINTEN    0x094u
++#define EMMC_MPSECURITY 0x1010u
++#define EMMC_MPSBEGIN0  0x1200u
++#define EMMC_MPSEND0    0x1204u
++#define EMMC_MPSCTRL0   0x120cu
++#define CTRL_DMA_RESET  (1u << 2)
++#define BMOD_SWRESET    (1u << 0)
++#define BMOD_FB         (1u << 1)
++#define BMOD_DE         (1u << 7)
++#define IDSTS_TI        (1u << 0)
++#define IDSTS_RI        (1u << 1)
++#define IDSTS_ERRORS    ((1u << 2) | (1u << 4) | (1u << 5) | (1u << 9))
++#define DES0_DIC        (1u << 1)
++#define DES0_LD         (1u << 2)
++#define DES0_FD         (1u << 3)
++#define DES0_CH         (1u << 4)
++#define DES0_OWN        (1u << 31)
++#define EMMC_DESC_BYTES 128u
++#define EMMC_DESC_CHUNK 4096u
++#define EMMC_DMA_DESC   0u
++#define EMMC_DMA_BOUNCE 0x4000u
++#define EMMC_BOUNCE     (EMMC_MAX_XFER_SECTORS * 512u)
++#define EMMC_DMA_SIZE   (EMMC_DMA_BOUNCE + EMMC_BOUNCE)
++
++static vm_offset_t emmc_dma_va;
++static uint64_t emmc_dma_pa;
++static bool emmc_dma_read_ok, emmc_dma_write_ok;
++static uint32_t emmc_dma_errors;
++
++static void
++emmc_dma_stop(void)
++{
++	emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) & ~(CTRL_USE_IDMAC | CTRL_DMA_ENABLE));
++	emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) | CTRL_DMA_RESET);
++	for (unsigned i = 0; i < 100000 && (emmc_rd(EMMC_CTRL) & CTRL_DMA_RESET); i++) {
++	}
++	emmc_wr(EMMC_BMOD, emmc_rd(EMMC_BMOD) & ~(BMOD_DE | BMOD_FB));
++	emmc_wr(EMMC_IDSTS, 0x3ffu);
++}
++
++/* One CMD17/18/24/25 through the IDMAC. buf may be anywhere; data is bounced. */
++static int
++emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
++{
++	uint32_t unit, data_off, ctrl, ints, bytes = nsect * 512u;
++	bool multi = nsect > 1;
++	int error = emmc_host_check(&unit, &data_off);
++	if (error) {
++		return error;
++	}
++	if ((emmc_rd(EMMC_STATUS) & STATUS_DATA_BUSY) && emmc_wait_not_busy(500)) {
++		return EBUSY;
++	}
++	(void)unit;
++	(void)data_off;
++	uint8_t *bounce = (uint8_t *)(emmc_dma_va + EMMC_DMA_BOUNCE);
++	uint64_t bounce_pa = emmc_dma_pa + EMMC_DMA_BOUNCE;
++	uint32_t ndesc = (bytes + EMMC_DESC_CHUNK - 1) / EMMC_DESC_CHUNK;
++	for (uint32_t i = 0; i < ndesc; i++) {
++		volatile uint32_t *d = (volatile uint32_t *)(emmc_dma_va + EMMC_DMA_DESC + i * EMMC_DESC_BYTES);
++		uint32_t len = MIN(EMMC_DESC_CHUNK, bytes - i * EMMC_DESC_CHUNK);
++		uint64_t pa = bounce_pa + (uint64_t)i * EMMC_DESC_CHUNK;
++		uint64_t next = emmc_dma_pa + EMMC_DMA_DESC + (uint64_t)(i + 1) * EMMC_DESC_BYTES;
++		for (unsigned w = 0; w < EMMC_DESC_BYTES / 4; w++) {
++			d[w] = 0;
++		}
++		uint32_t des0 = DES0_OWN | DES0_CH | DES0_DIC;
++		if (i == 0) {
++			des0 |= DES0_FD;
++		}
++		if (i == ndesc - 1) {
++			des0 = (des0 & ~(DES0_CH | DES0_DIC)) | DES0_LD;
++			next = 0;
++		}
++		d[2] = len & 0x1fffu;
++		d[4] = (uint32_t)pa;
++		d[5] = (uint32_t)(pa >> 32);
++		d[6] = (uint32_t)next;
++		d[7] = (uint32_t)(next >> 32);
++		d[0] = des0;
++	}
++	clean_dcache64((addr64_t)(emmc_dma_pa + EMMC_DMA_DESC), ndesc * EMMC_DESC_BYTES, TRUE);
++	if (write) {
++		memcpy(bounce, buf, bytes);
++		clean_dcache64((addr64_t)bounce_pa, bytes, TRUE);
++	} else {
++		flush_dcache64((addr64_t)bounce_pa, bytes, TRUE);
++	}
++
++	ctrl = emmc_rd(EMMC_CTRL);
++	ints = emmc_rd(EMMC_INTMASK);
++	emmc_wr(EMMC_INTMASK, 0);
++	emmc_wr(EMMC_CTRL, (ctrl & ~(CTRL_INT_ENABLE | CTRL_DMA_ENABLE | CTRL_USE_IDMAC)) |
++	    CTRL_FIFO_RESET | CTRL_DMA_RESET);
++	for (unsigned i = 0; (emmc_rd(EMMC_CTRL) & (CTRL_FIFO_RESET | CTRL_DMA_RESET)); i++) {
++		if (i == 1000000) {
++			error = ETIMEDOUT;
++			goto out;
++		}
++	}
++	emmc_wr(EMMC_BMOD, BMOD_SWRESET);
++	for (unsigned i = 0; (emmc_rd(EMMC_BMOD) & BMOD_SWRESET); i++) {
++		if (i == 100000) {
++			error = ETIMEDOUT;
++			goto out;
++		}
++	}
++	emmc_wr(EMMC_IDSTS, 0x3ffu);
++	emmc_wr(EMMC_IDINTEN, 0);
++	emmc_wr(EMMC_DBADDRL, (uint32_t)(emmc_dma_pa + EMMC_DMA_DESC));
++	emmc_wr(EMMC_DBADDRU, (uint32_t)((emmc_dma_pa + EMMC_DMA_DESC) >> 32));
++	emmc_wr(EMMC_TMOUT, 0x573177ffu);
++	emmc_wr(EMMC_BLKSIZ, 512);
++	emmc_wr(EMMC_BYTCNT, bytes);
++	emmc_wr(EMMC_RINTSTS, 0xffffffffu);
++	emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) | CTRL_DMA_ENABLE | CTRL_USE_IDMAC);
++	__builtin_arm_dsb(0xf);
++	emmc_wr(EMMC_BMOD, emmc_rd(EMMC_BMOD) | BMOD_DE | BMOD_FB);
++	emmc_wr(EMMC_PLDMND, 1);
++
++	emmc_wr(EMMC_CMDARG, lba);
++	uint32_t opcode = write ? (multi ? 25u : 24u) : (multi ? 18u : 17u);
++	uint32_t command = CMD_START | CMD_WAIT_DATA | CMD_DATA |
++	    CMD_RESP_CRC | CMD_RESP | opcode | (write ? CMD_WRITE : 0);
++	if ((emmc_rd(EMMC_CLKSEL) >> 16) & 7u) {
++		command |= CMD_HOLD;
++	}
++	emmc_wr(EMMC_CMD, command);
++
++	uint64_t deadline = emmc_deadline_ms(1000 + 20 * nsect);
++	uint32_t pending = 0, idsts = 0;
++	for (unsigned i = 0;; i++) {
++		pending = emmc_rd(EMMC_RINTSTS);
++		idsts = emmc_rd(EMMC_IDSTS);
++		if ((pending & INT_ERRORS) || (idsts & IDSTS_ERRORS)) {
++			printf("A3XELTE eMMC DMA: CMD%u error lba=%u n=%u rint=%x idsts=%x status=%x\n",
++			    opcode, lba, nsect, pending, idsts, emmc_rd(EMMC_STATUS));
++			error = EIO;
++			break;
++		}
++		if ((pending & INT_DATA_OVER) && (pending & INT_CMD_DONE) &&
++		    (idsts & (write ? IDSTS_TI : IDSTS_RI))) {
++			break;
++		}
++		if (mach_absolute_time() > deadline) {
++			printf("A3XELTE eMMC DMA: CMD%u timeout lba=%u n=%u rint=%x idsts=%x tcbc=%u\n",
++			    opcode, lba, nsect, pending, idsts, emmc_rd(EMMC_TCBCNT));
++			error = ETIMEDOUT;
++			break;
++		}
++		if (i >= 200) {
++			delay(10);  /* let other threads run while the IDMAC works */
++		}
++	}
++	emmc_dma_stop();
++	if (multi || error) {
++		int stop_error = emmc_send_stop();
++		if (stop_error && !error) {
++			error = stop_error;
++		}
++	}
++	if ((write || multi || error) && emmc_wait_not_busy(write ? 2000 : 200) && !error) {
++		error = ETIMEDOUT;
++	}
++	if (!error && !write) {
++		flush_dcache64((addr64_t)bounce_pa, bytes, TRUE);
++		memcpy(buf, bounce, bytes);
++	}
++out:
++	if (error) {
++		emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) | CTRL_FIFO_RESET);
++		for (unsigned i = 0; i < 1000000 && (emmc_rd(EMMC_CTRL) & CTRL_FIFO_RESET); i++) {
++		}
++	}
++	emmc_wr(EMMC_RINTSTS, 0xffffffffu);
++	emmc_wr(EMMC_INTMASK, ints);
++	return error;
++}
++
++static int
++emmc_xfer(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
++{
++	if (nsect == 0 || nsect > EMMC_MAX_XFER_SECTORS) {
++		return EINVAL;
++	}
++	if (write && !emmc_write_allowed(lba, nsect)) {
++		return EROFS;
++	}
++	if (write ? emmc_dma_write_ok : emmc_dma_read_ok) {
++		const uint64_t t0 = mach_absolute_time();
++		int error = emmc_xfer_dma(lba, nsect, buf, write);
++		if (!error) {
++			emmc_stats_note(write, nsect, t0);
++			return 0;
++		}
++		emmc_dma_errors++;
++		emmc_dma_read_ok = emmc_dma_write_ok = false;
++		printf("A3XELTE eMMC DMA: %s lba=%u n=%u failed (%d); PIO for the rest of the boot\n",
++		    write ? "write" : "read", lba, nsect, error);
++	}
++	return emmc_xfer_pio(lba, nsect, buf, write);
++}
++
++static void
++emmc_dma_log_regs(const char *when)
++{
++	printf("A3XELTE eMMC DMA: %s ctrl=%x bmod=%x fifoth=%x idsts=%x dbaddr=%x:%x "
++	    "mpsecurity=%x mpsbegin0=%x mpsend0=%x mpsctrl0=%x\n", when,
++	    emmc_rd(EMMC_CTRL), emmc_rd(EMMC_BMOD), emmc_rd(EMMC_FIFOTH), emmc_rd(EMMC_IDSTS),
++	    emmc_rd(EMMC_DBADDRU), emmc_rd(EMMC_DBADDRL), emmc_rd(EMMC_MPSECURITY),
++	    emmc_rd(EMMC_MPSBEGIN0), emmc_rd(EMMC_MPSEND0), emmc_rd(EMMC_MPSCTRL0));
++}
++
++/* Called with the eMMC lock held, after the GPT is known. Enables DMA reads if they match PIO. */
++static void
++emmc_dma_setup(void)
++{
++	int want = 0;
++	(void)PE_parse_boot_argn("emmcdma", &want, sizeof(want));
++	if (want != 1) {
++		return;
++	}
++	emmc_dma_log_regs("S-Boot state");
++	if (kmem_alloc_contig(kernel_map, &emmc_dma_va, EMMC_DMA_SIZE, PAGE_MASK, 0, 0,
++	    KMA_DATA | KMA_ZERO | KMA_PERMANENT, VM_KERN_MEMORY_IOKIT) != KERN_SUCCESS) {
++		printf("A3XELTE eMMC DMA: no contiguous memory; PIO\n");
++		return;
++	}
++	ppnum_t pn = pmap_find_phys(kernel_pmap, (addr64_t)emmc_dma_va);
++	if (!pn) {
++		printf("A3XELTE eMMC DMA: no physical address; PIO\n");
++		return;
++	}
++	emmc_dma_pa = ptoa_64(pn);
++	uint8_t *a = kalloc_data(EMMC_BOUNCE, Z_WAITOK);
++	uint8_t *b = kalloc_data(EMMC_BOUNCE, Z_WAITOK);
++	if (!a || !b) {
++		goto out;
++	}
++	static const uint32_t counts[] = { 1, 8, 37, 256, 256 };
++	uint64_t dma_ns = 0, pio_ns = 0, dma_bytes = 0;
++	for (unsigned t = 0; t < sizeof(counts) / sizeof(counts[0]); t++) {
++		uint32_t n = counts[t];
++		uint32_t lba = t == 0 ? 1u : (uint32_t)(emmc_first_lba + (t == 4 ? emmc_nsectors / 2 : 0));
++		memset(a, 0x5a, n * 512u);
++		memset(b, 0xa5, n * 512u);
++		uint64_t t0 = mach_absolute_time();
++		int e1 = emmc_xfer_pio(lba, n, a, false);
++		uint64_t t1 = mach_absolute_time();
++		int e2 = emmc_xfer_dma(lba, n, b, false);
++		uint64_t t2 = mach_absolute_time();
++		if (e1 || e2 || memcmp(a, b, n * 512u)) {
++			uint32_t first = 0;
++			while (first < n * 512u && a[first] == b[first]) {
++				first++;
++			}
++			printf("A3XELTE eMMC DMA: read self-test %u (lba=%u n=%u) failed: pio=%d dma=%d "
++			    "first diff at byte %u; PIO\n", t, lba, n, e1, e2, first);
++			emmc_dma_log_regs("after failure");
++			goto out;
++		}
++		uint64_t ns;
++		absolutetime_to_nanoseconds(t1 - t0, &ns);
++		pio_ns += ns;
++		absolutetime_to_nanoseconds(t2 - t1, &ns);
++		dma_ns += ns;
++		dma_bytes += n * 512u;
++	}
++	emmc_dma_read_ok = true;
++	printf("A3XELTE eMMC DMA: read self-test ok (%llu KiB: DMA %llu us, PIO %llu us); DMA reads on, "
++	    "desc pa=%llx\n", dma_bytes >> 10, dma_ns / 1000, pio_ns / 1000, emmc_dma_pa);
++out:
++	if (a) {
++		kfree_data(a, EMMC_BOUNCE);
++	}
++	if (b) {
++		kfree_data(b, EMMC_BOUNCE);
++	}
++}
++
++/*
++ * DMA write self-test (eMMC lock held): the last 8 sectors of the SYSTEM log ring are saved by
++ * PIO, written by DMA with a text pattern, read back by PIO, then restored by PIO.
++ */
++static void
++emmc_dma_write_test(void)
++{
++	if (!emmc_dma_read_ok || !emmc_log_enabled) {
++		return;
++	}
++	const uint32_t n = 8;
++	uint32_t lba = (uint32_t)(emmc_log_first_lba + A5_LOG_SECTORS - n);
++	uint8_t *save = kalloc_data(n * 512u, Z_WAITOK);
++	uint8_t *pat = kalloc_data(n * 512u, Z_WAITOK);
++	uint8_t *back = kalloc_data(n * 512u, Z_WAITOK);
++	if (!save || !pat || !back) {
++		goto out;
++	}
++	static const char line[] = "A3XELTE eMMC DMA write self-test pattern 0324\n";
++	for (uint32_t i = 0; i < n * 512u; i++) {
++		pat[i] = (uint8_t)line[i % (sizeof(line) - 1)];
++	}
++	int e0 = emmc_xfer_pio(lba, n, save, false);
++	int e1 = e0 ? e0 : emmc_xfer_dma(lba, n, pat, true);
++	int e2 = e1 ? e1 : emmc_xfer_pio(lba, n, back, false);
++	bool same = !e2 && !memcmp(pat, back, n * 512u);
++	int e3 = e0 ? e0 : emmc_xfer_pio(lba, n, save, true);
++	if (same && !e3) {
++		emmc_dma_write_ok = true;
++		printf("A3XELTE eMMC DMA: write self-test ok (lba=%u, %u sectors); DMA writes on\n", lba, n);
++	} else {
++		printf("A3XELTE eMMC DMA: write self-test failed (pio %d dma %d back %d same %d restore %d); "
++		    "writes stay PIO\n", e0, e1, e2, same, e3);
++	}
++out:
++	if (save) {
++		kfree_data(save, n * 512u);
++	}
++	if (pat) {
++		kfree_data(pat, n * 512u);
++	}
++	if (back) {
++		kfree_data(back, n * 512u);
++	}
++}
++
+ static int
+ emmc_read_sector(uint32_t lba, uint8_t *sector)
+ {
+@@ -848,6 +1205,9 @@ emmc_log_start(void)
+ 	emmc_log_enabled = true;
+ 	printf("A5XELTE LOG: SYSTEM GPT first=%llu, %u sectors reserved\n",
+ 	    emmc_log_first_lba, A5_LOG_SECTORS);
++	lck_mtx_lock(&a5xelte_emmc_lock);
++	emmc_dma_write_test();
++	lck_mtx_unlock(&a5xelte_emmc_lock);
+ 	if (kernel_thread_start(emmc_log_thread, NULL, &thread) == KERN_SUCCESS) {
+ 		thread_deallocate(thread);
+ 	} else {
+@@ -882,6 +1242,9 @@ a5xelte_emmc_rootdev(dev_t *dev)
+ 		(void)PE_parse_boot_argn("emmcmulti", &multi, sizeof(multi));
+ 		emmc_multi = multi != 0;
+ 		emmc_ready = true;
++		lck_mtx_lock(&a5xelte_emmc_lock);
++		emmc_dma_setup();
++		lck_mtx_unlock(&a5xelte_emmc_lock);
+ 		printf("A5XELTE eMMC: /dev/emmcroot0 ready, GPT %s %s, %s\n",
+ 		    emmc_partition_name, emmc_writable ? "writable" : "read-only",
+ 		    emmc_multi ? "multi-block up to 256 sectors" : "single-block");
