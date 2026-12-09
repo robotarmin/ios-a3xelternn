@@ -94,6 +94,15 @@ Boot 15c (`hwlogs/boot15c-20261209-142447`, GPU off, `a3cpu=1500`): owner "notic
 baseline: ~9.5 fps while touching, avg copy ~2.5 ms, avg wait ~18 ms.
 Boot 16 written: BOOT sha256 `0a9f2373…` (0321 kernel, cmdline of boot 15). Expect the whole screen to switch to
 the iOS picture once backboardd presents; if console text stays, check GPU write memory attributes/panel mapping.
+Boot 16 (`hwlogs/boot16-20261209-143408`): **GPU draws the whole screen** (owner: "the gpu draws", smoother
+UI; apps load slowly). Full-frame jobs at G3D 133 MHz: avg copy ~5.9 ms, up to ~10 fps (iOS frame rate).
+Boot 17 (`hwlogs/boot17-20261209-145715`, kernel run 48314360109 = 0322 + 0323, BOOT `5ee37568…`, `a3gpu400=1`):
+BUCK4 1.0 V, G3D div 0x30 (400 MHz), avg copy ~3.0 ms, up to ~11 fps. eMMC left by S-Boot: clkdiv=1,
+ctype=0x10000 (8-bit), uhs=0x10000 (DDR), clksel=0x3040002. **PIO reads ~6.0 MB/s** (754 MiB in 130 s,
+avg 37-55 KiB per command), writes ~8-15 MB/s. TWRP's Linux reads the same card at ~238 MB/s (dd, HS400).
+Storage is the app-launch bottleneck: next is IDMAC DMA (64-bit descriptors, dw_mmc-exynos layout).
+TWRP a3x2 (Material 3 theme, `tools/a3xelte-twrp-m3.py`) written to RECOVERY (owner-approved 2026-12-09),
+readback `b84e1824…`; boots, theme + includes load, startup restore/reload ran (`/tmp/recovery.log`).
 
 | Area | State | Evidence |
 |---|---|---|
