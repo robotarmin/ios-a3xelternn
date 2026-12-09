@@ -15,6 +15,7 @@
  */
 #import <Foundation/Foundation.h>
 #include <dlfcn.h>
+#include <objc/runtime.h>
 #include <errno.h>
 #include <stdarg.h>
 #include <stdlib.h>
@@ -39,8 +40,11 @@ static void logf_(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
 static void logf_(const char *fmt, ...)
 {
     va_list ap;
+    static CFAbsoluteTime t0;
+    if (!t0)
+        t0 = CFAbsoluteTimeGetCurrent();
     va_start(ap, fmt);
-    fprintf(stderr, "A3XELTE Apps: ");
+    fprintf(stderr, "A3XELTE Apps: [%6.1f] ", CFAbsoluteTimeGetCurrent() - t0);
     vfprintf(stderr, fmt, ap);
     fputc('\n', stderr);
     va_end(ap);
@@ -58,6 +62,7 @@ static BOOL validProxy(Class proxy, NSString *identifier, NSString *path)
 static NSString *containerPath(Class kind, NSString *identifier)
 {
     NSError *error = nil;
+    logf_("MCM %s %s", class_getName(kind), identifier.UTF8String);
     id container = [kind containerWithIdentifier:identifier createIfNecessary:YES existed:NULL error:&error];
     NSURL *url = [container respondsToSelector:@selector(url)] ? [container url] : nil;
     if (!url.isFileURL || !url.path.length) {
@@ -134,41 +139,62 @@ int main(void)
             return 2;
         }
         NSUInteger n = apps.count, verified = 0;
-        BOOL *done = calloc(n, sizeof(BOOL));
+        BOOL *done = calloc(n, sizeof(BOOL)), *stuck = calloc(n, sizeof(BOOL));
+        dispatch_queue_t work = dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0);
         logf_("start, %lu app(s)", (unsigned long)n);
-        /* lsd and containermanagerd may still be starting: retry for up to 4 minutes. */
+        /* lsd and containermanagerd may still be starting: retry for up to 4 minutes. Each
+         * app's container lookups + registration get 60 s on a worker thread; an app that
+         * exceeds it is logged and skipped for this boot (its thread may stay blocked). */
         for (unsigned attempt = 1; attempt <= 48 && verified < n; attempt++) {
             if (attempt > 1)
                 sleep(5);
+            BOOL pending = NO;
             for (NSUInteger i = 0; i < n; i++) {
-                if (done[i])
+                if (done[i] || stuck[i])
                     continue;
-                @autoreleasepool {
-                    NSDictionary *record = apps[i];
-                    NSString *bid = record[@"CFBundleIdentifier"], *path = record[@"Path"];
-                    @try {
-                        if (validProxy(proxy, bid, path)) {
-                            done[i] = YES;
-                            verified++;
-                            logf_("VERIFIED %s (already registered)", bid.UTF8String);
-                            continue;
+                pending = YES;
+                NSDictionary *record = apps[i];
+                NSString *bid = record[@"CFBundleIdentifier"], *path = record[@"Path"];
+                __block int result = 0; /* 1 verified, 2 registered+verified */
+                dispatch_semaphore_t sem = dispatch_semaphore_create(0);
+                dispatch_async(work, ^{
+                    @autoreleasepool {
+                        @try {
+                            if (validProxy(proxy, bid, path)) {
+                                result = 1;
+                            } else {
+                                NSDictionary *full = complete(record, appClass, sharedClass, systemClass);
+                                if (full) {
+                                    logf_("register %s", bid.UTF8String);
+                                    BOOL accepted = [workspace registerApplicationDictionary:full];
+                                    BOOL after = validProxy(proxy, bid, path);
+                                    logf_("REGISTER %s attempt=%u accepted=%d valid=%d", bid.UTF8String, attempt, accepted, after);
+                                    if (accepted && after)
+                                        result = 2;
+                                }
+                            }
+                        } @catch (NSException *e) {
+                            logf_("exception %s: %s %s", bid.UTF8String, e.name.UTF8String, e.reason.UTF8String);
                         }
-                        NSDictionary *full = complete(record, appClass, sharedClass, systemClass);
-                        if (!full)
-                            continue;
-                        BOOL accepted = [workspace registerApplicationDictionary:full];
-                        BOOL after = validProxy(proxy, bid, path);
-                        logf_("REGISTER %s attempt=%u accepted=%d valid=%d", bid.UTF8String, attempt, accepted, after);
-                        if (accepted && after) {
-                            done[i] = YES;
-                            verified++;
-                        }
-                    } @catch (NSException *e) {
-                        logf_("exception %s: %s %s", bid.UTF8String, e.name.UTF8String, e.reason.UTF8String);
                     }
+                    dispatch_semaphore_signal(sem);
+                });
+                if (dispatch_semaphore_wait(sem, dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC))) {
+                    stuck[i] = YES;
+                    logf_("TIMEOUT %s after 60 s; skipped this boot", bid.UTF8String);
+                    continue;
+                }
+                if (result) {
+                    done[i] = YES;
+                    verified++;
+                    if (result == 1)
+                        logf_("VERIFIED %s (already registered)", bid.UTF8String);
                 }
             }
+            if (!pending)
+                break;
         }
+        free(stuck);
         free(done);
         if (verified < n) {
             logf_("incomplete: verified %lu/%lu; manifest kept for the next boot", (unsigned long)verified, (unsigned long)n);
