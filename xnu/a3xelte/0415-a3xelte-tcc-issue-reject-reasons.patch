@@ -1,0 +1,87 @@
+a3xelte: log why TCC sandbox extension issue is refused
+
+Boot 29 (a5uidiag=1): assetsd aborts "assetsd requires TCCPhotosService access"; tccd
+reports "Failed to issue Sandbox Extension for kTCCServicePhotos". tccd reached op 5, but
+the donor 0202 issue path printed nothing, so one of its silent early returns refused it.
+Log the reason (first 24) and the issuer identity/platform/path on mismatch.
+
+diff --git a/bsd/kern/a5xelte_sandbox_extensions.inc b/bsd/kern/a5xelte_sandbox_extensions.inc
+index 0ef31ca..094d2df 100644
+--- a/bsd/kern/a5xelte_sandbox_extensions.inc
++++ b/bsd/kern/a5xelte_sandbox_extensions.inc
+@@ -79,14 +79,21 @@ a5_sb_issuer_allowed(proc_t p)
+     struct cs_blob *blob = csproc_get_blob(p);
+     const char *identity = blob ? csblob_get_identity(blob) : NULL;
+     if (!identity || strcmp(identity, "com.apple.tccd") ||
+-        !csproc_get_platform_binary(p)) return false;
++        !csproc_get_platform_binary(p)) {
++        printf("A3XELTE TCC: issuer identity '%s' platform %d\n", identity ? identity : "(none)",
++            csproc_get_platform_binary(p));
++        return false;
++    }
+     vnode_t vp = proc_getexecutablevnode(p);
+     if (!vp) return false;
+     char path[128]; int length = sizeof(path);
+     int error = vn_getpath(vp, path, &length);
+     vnode_put(vp);
+-    return !error && !strcmp(path,
+-        "/System/Library/PrivateFrameworks/TCC.framework/Support/tccd");
++    if (error || strcmp(path, "/System/Library/PrivateFrameworks/TCC.framework/Support/tccd")) {
++        printf("A3XELTE TCC: issuer path '%s' err %d\n", error ? "" : path, error);
++        return false;
++    }
++    return true;
+ }
+ 
+ /* Called only while holding a5_sb_lock. Pending bearer tokens expire;
+@@ -101,6 +108,13 @@ a5_sb_expire(uint64_t now)
+     }
+ }
+ 
++/* a3xelte 0415: boot 29: tccd op 5 (issue) ran but assetsd still died on
++ * "Failed to issue Sandbox Extension for kTCCServicePhotos"; log why each issue is refused. */
++static unsigned a5_sb_reject_logs;
++#define A5_SB_REJECT(err, why) do { if (a5_sb_reject_logs++ < 24) \
++	printf("A3XELTE TCC: extension issue refused (%s) err %d type %llu flags %#llx pid %llu\n", \
++	    why, err, (unsigned long long)a.type, (unsigned long long)a.flags, (unsigned long long)a.pid); \
++	return err; } while (0)
+ static int
+ a5_sb_issue(proc_t p, user_addr_t address)
+ {
+@@ -109,25 +123,25 @@ a5_sb_issue(proc_t p, user_addr_t address)
+     size_t copied = 0;
+     if (!address) return EFAULT;
+     int error = copyin(address, &a, sizeof(a));
+-    if (error) return error;
++    if (error) { printf("A3XELTE TCC: issue copyin %d\n", error); return error; }
+     if (a.type != 3 || a.resource || (a.flags & ~0x30010ULL) ||
+-        (a.flags & 0x30000) == 0x20000) return ENOTSUP;
+-    if (!a.extension_class || !a.token) return EFAULT;
++        (a.flags & 0x30000) == 0x20000) A5_SB_REJECT(ENOTSUP, "type/resource/flags");
++    if (!a.extension_class || !a.token) A5_SB_REJECT(EFAULT, "null class/token");
+     error = copyinstr(a.extension_class, extension_class, sizeof(extension_class), &copied);
+-    if (error) return error;
+-    if (!a5_sb_class_valid(extension_class)) return ENOTSUP;
+-    if (!a5_sb_issuer_allowed(p)) return EPERM;
++    if (error) A5_SB_REJECT(error, "class copyinstr");
++    if (!a5_sb_class_valid(extension_class)) { printf("A3XELTE TCC: class '%.80s'\n", extension_class); A5_SB_REJECT(ENOTSUP, "class"); }
++    if (!a5_sb_issuer_allowed(p)) A5_SB_REJECT(EPERM, "issuer");
+     uint32_t pid = 0, version = 0;
+     if (a.flags & 0x10000) {
+-        if (!a.pid || a.pid > INT32_MAX || a.pidversion > UINT32_MAX) return EINVAL;
++        if (!a.pid || a.pid > INT32_MAX || a.pidversion > UINT32_MAX) A5_SB_REJECT(EINVAL, "pid range");
+         proc_t target = proc_find((int)a.pid);
+-        if (!target) return ESRCH;
++        if (!target) A5_SB_REJECT(ESRCH, "no target");
+         pid = (uint32_t)proc_pid(target);
+         version = (uint32_t)proc_pidversion(target);
+         proc_rele(target);
+-        if ((a.flags & 0x20000) && version != (uint32_t)a.pidversion) return ESRCH;
+-        if (!(a.flags & 0x20000) && a.pidversion) return EINVAL;
+-    } else if (a.pid || a.pidversion) return EINVAL;
++        if ((a.flags & 0x20000) && version != (uint32_t)a.pidversion) A5_SB_REJECT(ESRCH, "pidversion");
++        if (!(a.flags & 0x20000) && a.pidversion) A5_SB_REJECT(EINVAL, "stray pidversion");
++    } else if (a.pid || a.pidversion) A5_SB_REJECT(EINVAL, "stray pid");
+     uint8_t random[32];
+     read_random(random, sizeof(random));
+     memcpy(token, "A5TCC1:", 7);

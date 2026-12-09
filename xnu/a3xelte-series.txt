@@ -236,3 +236,4 @@ xnu/a3xelte/0411-a3xelte-a5port-port-fixes.patch
 xnu/a3xelte/0412-a3xelte-a5port-port-0195-0196-0205-merged---0164-flush-ranges.patch
 xnu/a3xelte/0413-a3xelte-a5port-queue-header-guard.patch
 xnu/a3xelte/0414-a3xelte-wifi-cmd52-register-writes.patch
+xnu/a3xelte/0415-a3xelte-tcc-issue-reject-reasons.patch
