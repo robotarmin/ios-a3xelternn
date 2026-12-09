@@ -1,0 +1,1819 @@
+Darwin Kernel Version 22.6.0: Mon Aug 14 05:06:07 UTC 2023; runner:xnu-8796.141.3
+pmap_startup() init/release time: 25991 microsec
+pmap_startup() delayed init/release of 0 pages
+vm_page_bootstrap: 151835 free pages, 12005 wired pages, (up to 0 of which are delayed free)
+VM boostrap: 73 maps, 153 entries and 128 holes available
+Maximum number of VM swap files: 100
+zone_meta               : 0xfffffff06e000000 - 0xfffffff0741e5000 (97M)
+compressor              : 0xfffffff0741e5000 - 0xfffffff2f431d000 (10G)
+zones                   : 0xfffffff2f431d000 - 0xfffffff8f431d000 (24G)
+io_submap               : 0xfffffff8f431d000 - 0xfffffff8f4b1d000 (8M)
+gIOKitPageableFixed3    : 0xfffffff8f4b1d000 - 0xfffffff8fab1d000 (96M)
+ipc_kernel_copy_map     : 0xfffffff8fab1d000 - 0xfffffff8fb31d000 (8M)
+mb                      : 0xfffffff8fb31d000 - 0xfffffff8ff31d000 (64M)
+bufferhdr               : 0xfffffff8ff31d000 - 0xfffffff8ff4dc000 (1788K)
+gIOKitPageableFixed0    : 0xfffffff8ff4dc000 - 0xfffffff9054dc000 (96M)
+kmem_data_range         : 0xfffffff9054dc000 - 0xfffffffb20d46000 (8G)
+ipc_kernel_map          : 0xfffffffb20d46000 - 0xfffffffb24d46000 (64M)
+gIOKitPageableFixed2    : 0xfffffffb24d46000 - 0xfffffffb2ad46000 (96M)
+kmem_ptr_range_meta     : 0xfffffffb2ad46000 - 0xfffffffb2add2000 (560K)
+bsd_pageable            : 0xfffffffb2add2000 - 0xfffffffb2cf14000 (33M)
+gIOKitPageableFixed1    : 0xfffffffb2cf14000 - 0xfffffffb32f14000 (96M)
+kmem_sprayqtn_range     : 0xfffffffb32f14000 - 0xfffffffb45c9c000 (301M)
+kmem_ptr_range          : 0xfffffffb45c9c000 - 0xfffffffbffdfc000 (2977M)
+kmem_large_ranges[1]    : 0 - 0 (0B)
+kmem_large_ranges[2]    : 0 - 0 (0B)
+kmem_large_ranges[3]    : 0 - 0 (0B)
+kmem_large_ranges[4]    : 0xfffffffb354c5000 - 0xfffffffb45c9c000 (263M)
+kmem_large_ranges[5]    : 0xfffffff948be9400 - 0xfffffffb20d46000 (7G)
+"vm_compressor_mode" is 4
+zone_init: pgzalloc  0xfffffff2f431d000:0xfffffff2f444a000 (1204K) [150 slots]
+zone_init: map VM    0xfffffff2f444a000:0xfffffff3daa83000 (3686M)
+zone_init: map RO    0xfffffff3daa83000:0xfffffff427740000 (1228M)
+zone_init: map GEN0  0xfffffff427740000:0xfffffff50dd79000 (3686M)
+zone_init: map GEN1  0xfffffff50dd79000:0xfffffff5f43b2000 (3686M)
+zone_init: map GEN2  0xfffffff5f43b2000:0xfffffff6da9eb000 (3686M)
+zone_init: map GEN3  0xfffffff6da9eb000:0xfffffff7c1025000 (3686M)
+zone_init: map DATA  0xfffffff7c1025000:0xfffffff8f431d000 (4914M)
+zone_init: metadata  0xfffffff06e010000:0xfffffff074010000 (96M)
+zone_init: metabits  0xfffffff074010000:0xfffffff0741d5000 (1812K)
+zone_init: extra     0:0 (0B)
+VM bootstrap done: 61 maps, 112 entries and 117 holes left
+Firehose configured: 16 chunks, 8 io pages
+Long logs support configured: size: 16384
+Log queues configured: slot count: 32, per-slot size: 32768, total size: 1048576
+OSLog stream configured: stream: 8192 bytes, cache: 2112 bytes
+OSLog stream verification: 0
+standard timeslicing quantum is 10000 us
+standard background quantum is 2500 us
+mig_table_max_displ = 54 mach_kobj_count = 374
+debug_log_init: Error!! gPanicBase is still not initialized
+debug_log_init: Error!! gPanicBase is still not initialized
+kdp_core zlib memory 0x7000
+Serial requested, consistent debug disabled or debug boot arg not present, configuring debugging over serial
+iBoot version: a3xelte-entry
+iBoot Stage 2 version: a3xelte-entry
+"name" not a kext
+"AAPL,phandle" not a kext
+A5XELTE AMFI: built-in interface registered (XML entitlements)
+calling mpo_policy_init for vnguard
+Security policy loaded: Guarded vnode policy (vnguard)
+SWEET: trust caches unavailable (Image4/AMFI not installed)
+keepsyms boot arg specified; keeping linkedit segment for symbols.
+No POST boot-arg set.
+A5XELTE: starting device-tree platform expert
+A5XELTE: platform expert registered
+SWEET AKS: AppleKeyStore registered (no passcode, unlocked)
+SWEET WDT: IOWatchdog registered (accepts check-ins, never fires)
+SWEET SURF: IOCoreSurfaceRoot registered
+SWEET HID: buttons registered (test every 0 s)
+SWEET HID: touch registered
+SWEET BATTERY: static fallback, 100% 4200mV external=1 charging=0
+SWEET FB: AppleCLCD 720x1280 stride 2880 at 0x67000000, default surface 1, presented as 720x1280
+A5XELTE CPU: requested=4 selected=4 (limit=8)
+A5XELTE CPU: cpu=0 mpidr=0x0 came alive; SGI1 OK
+A5XELTE CPU: cpu=1 CPU_ON target=0x1 entry_pa=0x69417000 context=1
+A5XELTE CPU: cpu=1 PSCI CPU_ON rc=0
+A5XELTE CPU: cpu=1 mpidr=0x1 came alive; SGI1 OK
+A5XELTE CPU: cpu=2 CPU_ON target=0x2 entry_pa=0x69417000 context=2
+A5XELTE CPU: cpu=2 PSCI CPU_ON rc=0
+A5XELTE CPU: cpu=2 mpidr=0x2 came alive; SGI1 OK
+A5XELTE CPU: cpu=3 CPU_ON target=0x3 entry_pa=0x69417000 context=3
+A5XELTE CPU: cpu=3 PSCI CPU_ON rc=0
+A5XELTE CPU: cpu=3 mpidr=0x3 came alive; SGI1 OK
+A5XELTE CPU: 4/4 CPUs initialized, SGI1 verified
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California. All rights reserved.
+
+MAC Framework successfully initialized
+using 3087 buffer headers and 3087 cluster IO buffer headers
+ktriage_register_subsystem_strings: set subsystem 8 strings
+calling mpo_policy_init for A5XELTE AMFI
+Security policy loaded: A5XELTE built-in Mobile File Integrity (A5XELTE AMFI)
+A5XELTE AMFI: platform binary policy registered (0)
+calling mpo_policy_init for Sandbox
+Security policy loaded: A5XELTE permissive sandbox stand-in (Sandbox)
+A5XELTE Sandbox: permissive policy registered (0)
+SWEET HFS: hfs-627.100.6 registered
+mcache: 4 CPU(s), 64 bytes CPU cache line size
+mbinit: done [64 MB total pool size, (42/21) split]
+dlil_init: Waiting for all the create dlil kernel threads to get scheduled at least once.
+dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding.
+ifnet_attach: All kernel threads created for interface lo0 have been scheduled at least once. Proceeding.
+ifnet_attach: Waiting for all kernel threads created for interface gif0 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface gif0 have been scheduled at least once. Proceeding.
+skip attaching fsw to lo0 using legacy TX modelifnet_attach: Waiting for all kernel threads created for interface stf0 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface stf0 have been scheduled at least once. Proceeding.
+A3XELTE WDT: reloading every 5 s, stopping after 1200 s
+A5XELTE KEYS: GPA2 con=0 dat=0xa3 pud=0x1d5f (read only)
+A5XELTE eMMC: host ctrl=10 status=8906 clk=1 hcon=8e42541
+A5XELTE eMMC: GPT USERDATA first=1081344 sectors=29687808 writable
+A5XELTE eMMC: /dev/emmcroot0 ready, GPT USERDATA writable, multi-block up to 256 sectors
+A5XELTE LOG: SYSTEM GPT first=507904, 8193 sectors reserved
+BSD root: emmcroot0, major 1, minor 0
+A3XELTE eMMC: first multi-block CMD18 ok (lba=1098656, 8 sectors)
+hfs: Initializing the journal (joffset 0x74000 sz 0x800000)...
+hfs: mounted iOSRoot on device b(1, 0)
+A5XELTE: root volume is not authenticated (error 25); continuing unsealed
+No POST boot-arg set.
+load_init_program: attempting to load /usr/appleinternal/sbin/launchd.development
+VM Swap Subsystem is ON
+load_init_program: attempting to load /sbin/launchd
+exec launchd
+shared_region: 0x27a620eb12f23109 [1(launchd)] check_np(0x16fc5fbc0) vm_shared_region_start_address() failed
+A5XELTE Sandbox: launchd op 2
+Darwin Ignition Sequence Version 1.0.0: Tue Jul  2 20:41:23 PDT 2024; root:libignition-51~1974/libignition_core/RELEASE_ARM64
+libignition: 1: arguments           :
+libignition: 1:   ignition level    : 0x1
+libignition: 1:   force dylib root  : 0x0
+libignition: 1:   halt after stage  : n/a
+libignition: 1: ignition blob not available
+libignition: 1: configuration         :
+libignition: 1:   program             : launchd
+libignition: 1:   os environment      : n/a
+libignition: 1:   rd                  : emmcroot0
+libignition: 1:   arp0                : n/a
+libignition: 1:   rp                  : n/a
+libignition: 1:   pivot src           : n/a
+libignition: 1:   root ramdisk        : 0x0
+libignition: 1:   restore             : 0x0
+libignition: 1:   root device info    : 0x0
+libignition: 1:   can haz debugger    : 0x1
+libignition: 1:   rootfs mount flags  : 0x480d001
+libignition: 1:   ecid                : 0x0
+libignition: 1:   hardware target     : samsung,a3xelte
+libignition: 1:   initproc            : 0x1
+libignition: 1:   single user         : 0x0
+libignition: 1:   userspace reboot    : 0x0
+libignition: 1:   secure boot level   : 0x0
+libignition: 1:   os version          : n/a
+libignition: 1: parameters          :
+libignition: 1:   version           : 0x1
+libignition: 1:   argc              : 0x1
+libignition: 1:   log fd            : 0xffffffffffffffff
+libignition: 1:   platform          : 0x2
+libignition: 1: boot spec           :
+libignition: 1:   name              : local
+libignition: 1:   stage count       : 0x7
+libignition: 1:        hello: commence primary ignition
+libignition: 1:        hello: hello from launchd.1
+libignition: 1:      preboot: ignition level insufficient: actual = 1, required >= 2
+libignition: 1: cryptex1 sniff: ignition level insufficient: actual = 1, required >= 2
+libignition: 1:        graft: ignition level insufficient: actual = 1, required >= 3
+libignition: 1: select os cryptex path: ignition level insufficient: actual = 1, required >= 3
+libignition: 1:  dylib_cache: discovering shared library cache
+libignition: 1:  dylib_cache: finding shared cache on system volume: ignition level = 1, search root fd = 4, subpath = System/Library/Caches/com.apple.dyld/
+libignition: 1:  dylib_cache: opened shared cache directory: /System/Library/Caches/com.apple.dyld
+libignition: 1:      goodbye: ignition sequence complete
+shared_region: 0x27a620eb12f23109 [1(launchd)] check_np(0x16fc5f150) vm_shared_region_start_address() failed
+hfs: set hardlink bit on vol=iOSRoot cnid=320986 inoid=349631217
+hfs: set hardlink bit on vol=iOSRoot cnid=320986 inoid=349631217
+hfs: set hardlink bit on vol=iOSRoot cnid=320988 inoid=720702201
+hfs: set hardlink bit on vol=iOSRoot cnid=320988 inoid=720702201
+hfs: set hardlink bit on vol=iOSRoot cnid=320990 inoid=5303990
+hfs: set hardlink bit on vol=iOSRoot cnid=320990 inoid=5303990
+hfs: set hardlink bit on vol=iOSRoot cnid=320992 inoid=787836481
+hfs: set hardlink bit on vol=iOSRoot cnid=320992 inoid=787836481
+A5XELTE Sandbox: launchd op 4
+com.apple.xpc.launchd|1970-01-01 00:00:34.722069 <Notice>: hello
+com.apple.xpc.launchd|1970-01-01 00:00:34.737626 <Error>: Could not opt into 50 MB Jetsam high watermark: 22: Invalid argument
+com.apple.xpc.launchd|1970-01-01 00:00:34.738037 <Notice>: Darwin Bootstrapper Version 7.0.0: Thu Feb  1 20:33:09 PST 2024; root:libxpc_executables-2462.140.4.702.1~1/launchd/RELEASE_ARM64
+com.apple.xpc.launchd|1970-01-01 00:00:34.738420 <Notice>: boot-args = debug=0xc serial=3 cpus=4 keepsyms=1 -noprogress rd=emmcroot0 emmcroot=USERDATA emmcwrite=1 cs_enforcement_disable=1 unentitled_ios_sim_launch=1 ignition_level=1 wdt_test=no_user_checkin launchd_unsecure_cache=1 wdt=-1 a5log=1 a3wdt_max=1200 a5fb_keep_on=1 a5fb_noconsole=1 a3fbdump=60 a3touchpwr=2 a3touchlog=40 a3ram=0x000000004689a000
+com.apple.xpc.launchd|1970-01-01 00:00:34.753946 (system) <Notice>: entering ondemand mode
+com.apple.xpc.launchd|1970-01-01 00:00:34.754528 (system) <Notice>: created
+skip attaching fsw to lo0 using legacy TX modelcom.apple.xpc.launchd|1970-01-01 00:00:34.757343 (fsck) <Notice>: Doing boot task
+exec fsck
+failed to get filesystem info
+fsck: not booting main or diagnostic OS. Skipping fsck on OS container
+com.apple.xpc.launchd|1970-01-01 00:00:36.479488 (mount-phase-1) <Notice>: Doing boot task
+exec mount
+failed to get filesystem info
+failed to get filesystem info
+mount: data volume missing, but not required in env: 0
+vnode_create_internal: alias vnode 0xfffffff4278e1780 is in state of change (start)
+vnode_create_internal: alias vnode 0xfffffff4278e1780 is in state of change (end)
+exec mount_hfs
+GetMasterBlock: Error 16 opening /dev/emmcroot0
+/dev/emmcroot0 on / (hfs, local, journaled, noatime)
+ERROR: BindFS bindfs_mount: lookup of /private/preboot/5CBE36011D7D831515CDF1122A93FFCAD48B05E9194388AD12E9752A1AE4A5A0B934008B37985301041D7E086FFF5205/usr/standalone/firmware failed error: 2
+com.apple.xpc.launchd|1970-01-01 00:00:36.906735 (data-protection) <Notice>: Doing boot task
+exec seputil
+init_data_protection: No SEP present on this device
+com.apple.xpc.launchd|1970-01-01 00:00:38.983122 (finish-obliteration) <Notice>: Doing boot task
+exec mobile_obliterator
+Obliterator: In INIT check
+Thu Jan  1 00:00:39 1970: checkOblitNVRAMkey: IORegistryEntryFromPath failed [gF: 0x0000000000000000]
+Obliterator: No obliteration needed, continue booting, returning 0
+com.apple.xpc.launchd|1970-01-01 00:00:39.935285 (detect-installed-roots) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:39.940239 <Notice>: No cookie from system volume
+com.apple.xpc.launchd|1970-01-01 00:00:39.940880 <Notice>: No cookie: /private/preboot/5CBE36011D7D831515CDF1122A93FFCAD48B05E9194388AD12E9752A1AE4A5A0B934008B37985301041D7E086FFF5205/.roots-installed
+com.apple.xpc.launchd|1970-01-01 00:00:39.941302 (commit-boot-mode) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:39.941604 <Notice>: boot-mode committed: (null)
+com.apple.xpc.launchd|1970-01-01 00:00:39.941801 (restore-datapartition) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:39.944420 (restore-datapartition) <Notice>: optional boot task not present
+com.apple.xpc.launchd|1970-01-01 00:00:39.944982 (mount-phase-2) <Notice>: Doing boot task
+exec mount
+failed to get filesystem info
+failed to get filesystem info
+mount: data volume missing, but not required in env: 0
+ERROR: BindFS bindfs_mount: lookup of /private/var/hardware/FactoryData/System/Library/Caches/com.apple.factorydata failed error: 2
+com.apple.xpc.launchd|1970-01-01 00:00:39.987433 (init-with-data-volume) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:40.060862 (MSUEarlyBootTask) <Notice>: Doing boot task
+exec MSUEarlyBootTask
+A3XELTE eMMC: first multi-block CMD25 ok (lba=507905, 28 sectors)
+MSUEarlyBootTask: MSUEarlyBootTask running
+main: Content from the ramdisk will be present at /private/var/MobileSoftwareUpdate//5cbe36011d7d831515cdf1122a93ffcad48b05e9194388ad12e9752a1ae4a5a0b934008b37985301041d7e086fff5205-MSUData if it exists
+MSUEarlyBootTask: I have nothing to do. Goodbye!!
+com.apple.xpc.launchd|1970-01-01 00:00:40.993057 (fips) <Notice>: Doing boot task
+exec cc_fips_test
+About to call the FIPS_POST function in the corecrypto.dylib
+Tracing: disabled
+FIPSPOST_USER [1069565164] fipspost_post:152: [FIPSPOST][Module-ID] Apple corecrypto Module v13.0 [Apple ARM, User, Software, SL1]
+FIPSPOST_USER [1069606221] fipspost_post:160: PASSED: (0 ms) - fipspost_post_hmac
+FIPSPOST_USER [1069708731] fipspost_post:164: PASSED: (3 ms) - fipspost_post_integrity
+FIPSPOST_USER [1069732115] fipspost_post:168: PASSED: (0 ms) - fipspost_post_indicator
+FIPSPOST_USER [1069741625] fipspost_post:169: PASSED: (0 ms) - fipspost_post_aes_ecb
+FIPSPOST_USER [1069751832] fipspost_post:170: PASSED: (0 ms) - fipspost_post_aes_cbc
+FIPSPOST_USER [1070575044] fipspost_post:171: PASSED: (31 ms) - fipspost_post_rsa_sig
+FIPSPOST_USER [1072059478] fipspost_post:172: PASSED: (56 ms) - fipspost_post_ecdsa
+FIPSPOST_USER [1072126639] fipspost_post:173: PASSED: (2 ms) - fipspost_post_ecdh
+FIPSPOST_USER [1072141913] fipspost_post:174: PASSED: (0 ms) - fipspost_post_aes_ccm
+FIPSPOST_USER [1072152161] fipspost_post:175: PASSED: (0 ms) - fipspost_post_aes_cmac
+FIPSPOST_USER [1072167369] fipspost_post:176: PASSED: (0 ms) - fipspost_post_hkdf
+FIPSPOST_USER [1074202473] fipspost_post:177: PASSED: (77 ms) - fipspost_post_pbkdf
+FIPSPOST_USER [1074217688] fipspost_post:178: PASSED: (0 ms) - fipspost_post_drbg_hmac
+FIPSPOST_USER [1074230184] fipspost_post:180: PASSED: (0 ms) - fipspost_post_kdf_ctr
+FIPSPOST_USER [1074239847] fipspost_post:181: PASSED: (0 ms) - fipspost_post_aes_gcm
+FIPSPOST_USER [1074249278] fipspost_post:182: PASSED: (0 ms) - fipspost_post_aes_xts
+FIPSPOST_USER [1074262328] fipspost_post:183: PASSED: (0 ms) - fipspost_post_tdes_ecb
+FIPSPOST_USER [1074272581] fipspost_post:184: PASSED: (0 ms) - fipspost_post_drbg_ctr
+FIPSPOST_USER [1077162348] fipspost_post:186: PASSED: (110 ms) - fipspost_post_ffdh
+FIPSPOST_USER [1078812696] fipspost_post:187: PASSED: (63 ms) - fipspost_post_rsa_enc_dec
+FIPSPOST_USER [1078823687] fipspost_post:206: all tests PASSED (356 ms)
+Returned from calling the FIPS_POST function in the corecrypto.dylib: result = true
+com.apple.xpc.launchd|1970-01-01 00:00:41.495666 (keybag) <Notice>: Doing boot task
+exec keybagd
+****** IN MKB_INIT ****
+SWEET AKS: keybagd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: keybagd sel 14 arg0 0 in 0/0 out 1/0 -> 0x0
+SWEET AKS: keybagd sel 14 arg0 0 in 0/0 out 1/0 -> 0x0
+MKB_INIT: mount is with NO CPROTECT:0x1480d000 on  (/private/var/)
+MKB_INIT: mount point (/private/var/) does not support Data Protection
+MKB_INIT: System Keybag loaded
+MKB_INIT: Could not get options entry from the device tree
+Unable to set /private/var//tmp to class D!mount point (/private/var) does not support Data Protection****** DONE MKB_INIT ****
+com.apple.xpc.launchd|1970-01-01 00:00:42.233056 (usermanagerd) <Notice>: Doing boot task
+exec usermanagerd
+****** IN UMD_INIT ****
+****** STARTING EARLYBOOT SETUP ****
+UMD_INIT: STARTING EARLYBOOT SETUP
+UMD_INIT: LOADING USER SESSIONS
+UMD_INIT: LoadAllUserSessions: diskLoadUserSessions failed
+UMD_INIT: NO USER SESSIONS
+UMD_INIT: Creating New Primary Session with uid 501
+UMD_INIT: creating with shortname mobile
+UMD_INIT: Setting Default Language
+UMD_INIT: Session default uuid created
+UMD_INIT: Session  creation date set
+UMD_INIT: Set Primary true
+UMD_INIT: Libinfo Path set to /var/mobile
+UMD_INIT: Adding to session dictionary
+UMD_INIT: Savind sessions
+UMD_INIT: SAVING SESSION TODISK
+UMD_INIT: SESSION TABLE TO BLOB
+UMD_INIT: NOTHING TO SAVE IN LRU UID LIST
+UMD_INIT: diskSaveUserSessions Success
+UMD_INIT: Created Default User Session, saving..
+UMD_INIT: SAVING SESSION TODISK
+UMD_INIT: SESSION TABLE TO BLOB
+UMD_INIT: NOTHING TO SAVE IN LRU UID LIST
+UMD_INIT: diskSaveUserSessions Success
+UMD_INIT: failed to read nextsession dict
+UMD_INIT: Unable to Obtained foreground, curFG:502, nextID:-1
+UMD_INIT: Failed to get next session, booting with default id to be Loginwindow UID
+UMD_INIT: BootedUser is:501
+UMD_INIT: Regular mode Setup for user:501: Num Sessions:1, CurrentsessionID:-1
+UMD_INIT: FAILED to Set Foreground ID + multiuser in commpage successfully
+UMD_INIT: LOADING PERSONA..
+UMD_INIT: Failed to read contents of file /private/var/keybags/persona.kb: Error Domain=NSCocoaErrorDomain Code=260 "The file b persona.kbb  couldnb t be opened because there is no such file." UserInfo={NSFilePath=/private/var/keybags/persona.kb, NSUnderlyingError=0x1004046a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+UMD_INIT: Failed to load persona manifest: Failed to read persona manifest file from disk
+UMD_INIT: Failed to load personas: Failed to load persona manifest
+UMD_INIT: Failed to load persona manifest: No such file or directory
+UMD_INIT: Creating system session personas...
+UMD_INIT: Creating System Persona
+UMD_INIT: Creating new persona with ID:99
+UMD_INIT: Setup Default Bundles for System
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:99
+UMD_INIT: Allocated kernel persona with ID: 99, Type: 4, UID: 4294967295
+UMD_INIT: PersonaID:99 registered with Kernel
+UMD_INIT: PRINTING ALL 1 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "D7CE9A34-2D87-4159-A4D8-AFB07C66668B";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created System Persona Successfully
+UMD_INIT: Created system session System persona
+UMD_INIT: Creating Default Persona
+UMD_INIT: Creating new persona with ID:199
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:199
+UMD_INIT: Allocated kernel persona with ID: 199, Type: 6, UID: 4294967295
+UMD_INIT: PersonaID:199 registered with Kernel
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "D7CE9A34-2D87-4159-A4D8-AFB07C66668B";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "ED8FC3A0-631B-4A3A-8766-36CB153DB17F";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Default Persona Successfully
+UMD_INIT: Created system session Default persona
+UMD_INIT: PersonaID:99 is already loaded to kernel, skipping..
+UMD_INIT: PersonaID:199 is already loaded to kernel, skipping..
+UMD_INIT: No personas for user CD2C38D5-2D4E-452B-B4D4-F46736EC28DB found, creating new set of default personas
+UMD_INIT: Creating new persona with ID:1000
+UMD_INIT: Allocated kernel persona with ID: 1000, Type: 5, UID: 501
+UMD_INIT: Not an Enerprise Persona so skipping creating APFS volume
+UMD_INIT: PRINTING ALL 1 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "BB12DEE7-A25C-4293-937F-0D1C604B356F";
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "D7CE9A34-2D87-4159-A4D8-AFB07C66668B";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "ED8FC3A0-631B-4A3A-8766-36CB153DB17F";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Personal Persona Successfully
+UMD_INIT: Creating System Persona
+UMD_INIT: Creating new persona with ID:100
+UMD_INIT: Setup Default Bundles for System
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:100
+UMD_INIT: Allocated kernel persona with ID: 100, Type: 4, UID: 501
+UMD_INIT: PersonaID:100 registered with Kernel
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "BB12DEE7-A25C-4293-937F-0D1C604B356F";
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 100;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "CBAFECE7-A1AE-41D7-A500-43A15C9832D3";
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "D7CE9A34-2D87-4159-A4D8-AFB07C66668B";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "ED8FC3A0-631B-4A3A-8766-36CB153DB17F";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created System Persona Successfully
+UMD_INIT: Creating Default Persona
+UMD_INIT: Creating new persona with ID:200
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:200
+UMD_INIT: Allocated kernel persona with ID: 200, Type: 6, UID: 501
+UMD_INIT: PersonaID:200 registered with Kernel
+UMD_INIT: PRINTING ALL 3 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "BB12DEE7-A25C-4293-937F-0D1C604B356F";
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 100;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "CBAFECE7-A1AE-41D7-A500-43A15C9832D3";
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: 2 PersonaSession is {
+    UserPersonaID = 200;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "575F9171-E842-4B5A-9DAD-72F0DB5BB7BC";
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "D7CE9A34-2D87-4159-A4D8-AFB07C66668B";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "ED8FC3A0-631B-4A3A-8766-36CB153DB17F";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Default Persona Successfully
+UMD_INIT: Creating Universal Persona
+UMD_INIT: Setup Default Bundles for Universal
+UMD_INIT: PRINTING ALL 4 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "BB12DEE7-A25C-4293-937F-0D1C604B356F";
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 100;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "CBAFECE7-A1AE-41D7-A500-43A15C9832D3";
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: 2 PersonaSession is {
+    UserPersonaID = 200;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "575F9171-E842-4B5A-9DAD-72F0DB5BB7BC";
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: 3 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.mobilecal"
+    );
+    UserPersonaNickName = Universal;
+    UserPersonaType = 4;
+    UserPersonaUserODUUID = "CD2C38D5-2D4E-452B-B4D4-F46736EC28DB";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "D7CE9A34-2D87-4159-A4D8-AFB07C66668B";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "ED8FC3A0-631B-4A3A-8766-36CB153DB17F";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Universal Persona Successfully
+UMD_INIT: PersonaID:1000 is already loaded to kernel, skipping..
+UMD_INIT: PersonaID:100 is already loaded to kernel, skipping..
+UMD_INIT: PersonaID:200 is already loaded to kernel, skipping..
+UMD_INIT: setup kernel personas
+UMD_INIT: Failed to notify_register_check com.apple.mobile.usermanagerd.personageneration_changed: 8
+UMD_INIT: Failed to notify generation changed: Failed to register for darwin notification token
+UMD_INIT: DONE EARLYBOOT SETUP
+****** DONE EARLYBOOT SETUP ****
+****** DONE UMD_INIT ****
+com.apple.xpc.launchd|1970-01-01 00:00:44.531922 (dirs_cleaner) <Notice>: Doing boot task
+exec dirs_cleaner
+dc_reset: /tmp: Invalid argument
+dc_reset: /var/run: Invalid argument
+exec xpcroleaccountd
+[System Event] [1160711641] [INFO] [Subsystem: launchd] [Event: fsck] Doing boot task
+[System Event] [1160727660] [INFO] [Subsystem: launchd] [Event: mount-phase-1] Doing boot task
+[System Event] [1160750774] [INFO] [Subsystem: launchd] [Event: data-protection] Doing boot task
+[System Event] [1160768820] [INFO] [Subsystem: launchd] [Event: finish-obliteration] Doing boot task
+[System Event] [1160788777] [INFO] [Subsystem: launchd] [Event: detect-installed-roots] Doing boot task
+[System Event] [1160823900] [INFO] [Subsystem: launchd] [Event: commit-boot-mode] Doing boot task
+[System Event] [1160851502] [INFO] [Subsystem: launchd] [Event: restore-datapartition] Doing boot task
+[System Event] [1160869233] [INFO] [Subsystem: launchd] [Event: restore-datapartition] optional boot task not present
+[System Event] [1160888754] [INFO] [Subsystem: launchd] [Event: mount-phase-2] Doing boot task
+[System Event] [1160906238] [INFO] [Subsystem: launchd] [Event: init-with-data-volume] Doing boot task
+[System Event] [1160928671] [INFO] [Subsystem: launchd] [Event: MSUEarlyBootTask] Doing boot task
+[System Event] [1160947773] [INFO] [Subsystem: launchd] [Event: fips] Doing boot task
+[System Event] [1160963099] [INFO] [Subsystem: launchd] [Event: keybag] Doing boot task
+[System Event] [1160978063] [INFO] [Subsystem: launchd] [Event: usermanagerd] Doing boot task
+[System Event] [1160995939] [INFO] [Subsystem: launchd] [Event: dirs_cleaner] Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:44.598907 <Notice>: launchd logging initialized. name: com.apple.xpc.launchd pid: 1
+com.apple.xpc.launchd|1970-01-01 00:00:44.598933 (xpcroleaccountd) <Notice>: Doing boot task
+[System Event] [1161043876] [INFO] [Subsystem: launchd] [Event: xpcroleaccountd] Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:44.680805 (init_featureflags) <Notice>: Doing boot task
+[System Event] [1161732662] [INFO] [Subsystem: launchd] [Event: init_featureflags] Doing boot task
+exec init_featureflags
+com.apple.xpc.launchd|1970-01-01 00:00:45.586508 (auearlyboot) <Notice>: Doing boot task
+[System Event] [1185277765] [INFO] [Subsystem: launchd] [Event: auearlyboot] Doing boot task
+exec auearlyboot
+auearlyboot: -[FudEarlyBoot doFUDEarlyBoot:](): Starting Early Boot
+auearlyboot: -[AppleFirmwareUpdateController getEarlyBootListInternal:]: Pending critical earlyBoot entries (
+)
+auearlyboot: No Early Boot Accessories
+auearlyboot: -[FudEarlyBoot calculateTimeTakenForEarlyBootEntries] Time Taken to wait for critical earlyBoot entries: 0.000000 sec
+auearlyboot: -[FudEarlyBoot doFUDEarlyBoot:](): End Early Boot
+auearlyboot: Exitng Early Boot
+com.apple.xpc.launchd|1970-01-01 00:00:45.848207 (tzinit) <Notice>: Doing boot task
+[System Event] [1192082469] [INFO] [Subsystem: launchd] [Event: tzinit] Doing boot task
+exec tzinit
+tzinit: Bad zoneinfo link : No such file or directory
+tzinit: Invalid current symlinks; resetting to system partition: No such file or directory
+exec FinishRestoreFromBackup
+exec finish_demo_restore
+exec sysstatuscheck
+com.apple.xpc.launchd|1969-12-31 16:00:45.902060 (finish-restore) <Notice>: Doing boot task
+[System Event] [1197776280] [INFO] [Subsystem: launchd] [Event: finish-restore] Doing boot task
+com.apple.xpc.launchd|1969-12-31 16:00:45.935941 (finish-demo-restore) <Notice>: Doing boot task
+[System Event] [1197810190] [INFO] [Subsystem: launchd] [Event: finish-demo-restore] Doing boot task
+com.apple.xpc.launchd|1969-12-31 16:00:46.010578 (sysstatuscheck) <Notice>: Doing boot task
+[System Event] [1197839345] [INFO] [Subsystem: launchd] [Event: sysstatuscheck] Doing boot task
+com.apple.xpc.launchd|1969-12-31 16:00:46.080430 (prng_seedctl) <Notice>: Doing boot task
+[System Event] [1198113390] [INFO] [Subsystem: launchd] [Event: prng_seedctl] Doing boot task
+exec prng_seedctl
+kern.prng.user_reseed_count: (-1) (2) No such file or directory
+failed to load kernel prng seed: (-76) (2) No such file or directory
+failed to load virtual random: (-147) (-536870212)
+com.apple.xpc.launchd|1969-12-31 16:00:46.147290 (launchd_cache_loader) <Notice>: Doing boot task
+[System Event] [1199854624] [INFO] [Subsystem: launchd] [Event: launchd_cache_loader] Doing boot task
+exec launchd_cache_loader
+0 Found valid port: 7683 Valid: 1
+1 Found valid port: 0 Valid: 0
+2 Found valid port: 0 Valid: 0
+Using default cache paths
+Code: /System/Library/xpc/launchd.plist Sig: /System/Library/xpc/launchd.plist.sig
+Using unsecure cache: /System/Library/xpc/launchd.plist
+Trying to send bytes to launchd: 7683 16384
+Sending validated cache to launchd
+Cache sent to launchd successfully
+com.apple.xpc.launchd|1969-12-31 16:00:48.541692 <Notice>: launchd UUID: 5C15DB07-B3BC-3DF3-B62F-3E498B993B8E
+com.apple.xpc.launchd|1969-12-31 16:00:48.541826 (boot) <Notice>: Early boot complete. Continuing system boot.
+[System Event] [1262126429] [INFO] [Subsystem: launchd] [Event: boot] Early boot complete. Continuing system boot.
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec SpringBoard
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec UserEventAgent
+exec keybagd
+exec usermanagerd
+exec mediaserverd
+exec remoted
+exec logd
+A3XELTE TOUCH: PMIC bus: EN_PCLK_MIF=0x1f79f0ff (hsi2c3 gate bit 27), gpm0 con=0x11 dat=0x3 pud=0
+A3XELTE TOUCH: S2MPU03 ID=0x2 L33CTRL=0x3c (enable bits 0, vsel 0x3c)
+A3XELTE TOUCH: writing L33CTRL 0x3c -> 0xfc
+A3XELTE TOUCH: LDO33 on at 3.3 V, readback 0xfc
+A3XELTE TOUCH: gpc5 con=0 pud=0x55 dat=0xc, gpa1 con=0 dat=0x2a, i2c con=0xa stat=0 lc=0
+A3XELTE TOUCH: CMU EN_PCLK_PERIC=0x53fbfff (i2c2 gate bit 9)
+A3XELTE TOUCH: gpio lines gpc5-2=1 gpc5-3=1 (released)
+A3XELTE TOUCH: bitbang scl=gpc5-2 sda=gpc5-3 idle=1 addr-ack=1 (0 ack 1 nack 2 scl-low 3 start) stretched=0 read=-1 msg=0
+A3XELTE TOUCH: bitbang scl=gpc5-3 sda=gpc5-2 idle=1 addr-ack=1 (0 ack 1 nack 2 scl-low 3 start) stretched=0 read=-1 msg=0
+SWEET AKS: keybagd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+exec aggregated
+exec distnoted
+exec fseventsd
+exec WirelessRadioManagerd
+exec IOMFB_FDR_Loader
+exec locationd
+exec watchdogd
+exec peakpowermanagerd
+A5XELTE container: com.apple.containermanagerd XML entitlements=17 system-container=0
+exec containermanagerd
+exec mtmergeprops
+exec magicswitchd
+exec driverkitd
+exec AppleCredentialManagerDaemon
+exec nfcd
+exec remindd
+A5XELTE container: com.apple.backboardd XML entitlements=80 system-container=1
+exec backboardd
+exec timed
+exec lockdownd
+exec notifyd
+exec sleepd
+exec rapportd
+exec navd
+A3XELTE TOUCH: probe read 0 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+exec ptpd
+exec mobiletimerd
+exec configd
+exec passd
+exec amfid
+exec imagent
+exec accessoryupdaterd
+exec sharingd
+exec runningboardd
+exec healthd
+exec atc
+exec askpermissiond
+exec DumpPanic
+exec misd
+exec OTACrashCopier
+exec dasd
+exec seld
+exec wcd
+exec cloudpaird
+exec amsaccountsd
+exec mediaremoted
+exec routined
+exec powerd
+exec nanoprefsyncd
+exec identityservicesd
+exec thermalmonitord
+exec ManagedSettingsAgent
+exec safetyalertsd
+exec familynotificationd
+exec bluetoothuserd
+exec biomed
+exec assistantd
+exec tccd
+exec softwareupdated
+exec contextstored
+exec axassetsd
+exec peopled
+A3XELTE TOUCH: probe read 1 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+SWEET FB: frame at vsync 3540, 0 swaps
+SWEET FB: |..  : .                             |
+SWEET FB: |=-= ==-=-=:=..                      |
+SWEET FB: |.:  =:-:-.. -.                      |
+SWEET FB: |..  ... ...                         |
+SWEET FB: |..  :.  .                           |
+SWEET FB: |=-= -+---=-:==:...                  |
+SWEET FB: |.:  -: ..- :.- -.                   |
+SWEET FB: |..  -. ::.: ..  -:                  |
+SWEET FB: |..  .:  .:   ..                     |
+SWEET FB: |=-= :==.==-.:=- .-:                 |
+SWEET FB: |.:  -:. -. ...                      |
+SWEET FB: |..  ... ....                        |
+SWEET FB: |..  .                               |
+SWEET FB: |=-= ==--=---==:-                    |
+SWEET FB: |.:  -:...:....                      |
+SWEET FB: |..  :.  :.                          |
+SWEET FB: |:-..-..:-:. :  .  .. .....  .  . .:.|
+SWEET FB: |=-:-.=-.:+=- =-.+-- ..    ....      |
+SWEET FB: |-= ...: :  . .  ..  .      ...      |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .      .                    |
+SWEET FB: |..    .     .                       |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .                           |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+exec xpcproxy
+exec logd_helper
+A3XELTE TOUCH: probe read 2 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+A3XELTE TOUCH: gpio lines gpc5-2=1 gpc5-3=1 (released)
+A3XELTE TOUCH: bitbang scl=gpc5-2 sda=gpc5-3 idle=1 addr-ack=1 (0 ack 1 nack 2 scl-low 3 start) stretched=0 read=-1 msg=0
+A3XELTE TOUCH: bitbang scl=gpc5-3 sda=gpc5-2 idle=1 addr-ack=1 (0 ack 1 nack 2 scl-low 3 start) stretched=0 read=-1 msg=0
+A3XELTE TOUCH: probe read 3 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+A3XELTE TOUCH: probe read 4 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+A3XELTE TOUCH: probe read 5 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+A3XELTE TOUCH: probe read 6 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+A3XELTE TOUCH: probe read 7 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+A3XELTE TOUCH: probe read 8 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+A3XELTE TOUCH: probe read 9 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+A3XELTE TOUCH: probe read 10 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+A3XELTE TOUCH: probe read 11 failed 3 stat=0xf0 con=0xe3 gpc5 dat=0xc
+SWEET FB: frame at vsync 7080, 0 swaps
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .                           |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. ..                          |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. ..   .                      |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+A3XELTE TOUCH: IST3032C at 0x50 not answering; touch off
+A5XELTE Sandbox: logd privilege 1002 denied
+exec xpcproxy
+exec cfprefsd
+exec xpcproxy
+exec ACCHWComponentAuthService
+CRASH driverkitd[68] sig 9 code 0x0 sub 0x0 slide 0x12990000 mh 0x1008e0000
+CRASH driverkitd pc 0x1d4fa1d98 lr 0x193b343a4 sp 0x16f51d1f0 fp 0x16f51d260 far 0x100afccf0
+CRASH driverkitd bt 0x193b2912c 0x193b1a514 0x10097e6b4 0x1009c937c 0x1009ca81c 0x10090831c 0x10095900c 0x10097097c 0x100986cf8 0x1009824a8
+CRASH driverkitd reason ns 1 code 0x7: (none)
+exec xpcproxy
+A5XELTE Sandbox: cfprefsd op 12
+A5XELTE Sandbox: distnoted op 28
+exec xpcproxy
+exec MobileGestaltHelper
+exec xpcproxy
+exec ReportCrash
+exec xpcproxy
+SWEET WDT: watchdogd sel 0 in 0/0 out 1/0 -> ok
+SWEET AKS: powerd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: powerd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE Sandbox: containermanager op 16
+A5XELTE Sandbox: containermanager op 15
+exec pfd
+exec chronod
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec lsd
+SWEET AKS: containermanagerd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: containermanagerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec com.apple.datamigrator
+SWEET HID: SweetHIDTouch open by IOHIDEventServiceUserClient -> 1
+exec xpcproxy
+SWEET AKS: powerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: powerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: powerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: powerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: nfcd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: nfcd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec apfs_iosd
+exec triald
+exec analyticsd
+exec PowerUIAgent
+SWEET HID: SweetHIDButtons open by IOHIDEventServiceUserClient -> 1
+SWEET FB: backboardd sel 57 in 0/0 out 1/0 -> 0x0
+SWEET FB: MobileGestaltHelper sel 8 in 0/0 out 2/0 -> 0x0
+SWEET FB: MobileGestaltHelper sel 28 in 0/0 out 1/0 -> 0x0
+SWEET FB: backboardd sel 15 in 2/0 out 1/0 -> 0x0
+SWEET FB: backboardd sel 22 in 1/0 out 0/0 -> 0x0
+SWEET FB: backboardd sel 29 in 0/0 out 0/8 -> 0x0
+SWEET FB: backboardd sel 33 in 1/0 out 0/0 -> 0x0
+SWEET FB: backboardd sel 79 in 2/0 out 0/1580 -> 0x0
+SWEET FB: backboardd sel 74 in 1/0 out 1/64 -> 0x0
+exec mobileassetd
+SWEET AKS: contextstored sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: contextstored sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec audioclocksyncd
+SWEET AKS: bluetoothuserd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: bluetoothuserd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE Sandbox: tccd op 22
+A5XELTE Sandbox: tccd op 1
+exec xpcproxy
+exec iconservicesagent
+SWEET AKS: ReportCrash sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: ReportCrash sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: ReportCrash sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec coreduetd
+SWEET AKS: mediaserverd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: mediaserverd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+SWEET AKS: coreduetd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec dmd
+SWEET FB: frame at vsync 10620, 0 swaps
+SWEET FB: |--..-....:      .   ..              |
+SWEET FB: |===:==--==-:. .:-.: .               |
+SWEET FB: |.:  :...:.   .  ..                  |
+SWEET FB: |-- ..-  .: . :...  ......:.: . :.. .|
+SWEET FB: | ..: . :.:                          |
+SWEET FB: |=+-.:=-..-:---..-..:. . -.: - . ...:|
+SWEET FB: |-- ..-  .: :.: ..   .  ....: . ... .|
+SWEET FB: |.  :   :..               .          |
+SWEET FB: |..  .. ...                          |
+SWEET FB: |=+-.:--.-=- --..-..::.. -.: - . -..:|
+SWEET FB: |-- .::  .-  ..  . .  .. .   :   ....|
+SWEET FB: |... : . :..                         |
+SWEET FB: |..  ..  ..                          |
+SWEET FB: |===..=-: -.:--:- -: - .--.. :..: -: |
+SWEET FB: |-- ..-..    :... .. ..  :.  . . :   |
+SWEET FB: |...::   ..              .           |
+SWEET FB: |..  :..                             |
+SWEET FB: |=*-..=- -..: : .--: .=-: ..::-:     |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... ... .. ..                   |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .   .  .                    |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+exec xpcproxy
+exec awdd
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+A5XELTE Sandbox: iconservicesagen op 5
+SWEET AKS: lsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: lsd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec apsd
+SWEET AKS: sleepd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: sleepd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: sleepd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: sleepd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: cloudpaird sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: cloudpaird sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: cloudpaird sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec securityd
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: securityd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: securityd sel 14 arg0 0 in 0/0 out 1/0 -> 0x0
+SWEET AKS: wcd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: wcd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec mobileactivationd
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec geod
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec profiled
+exec xpcproxy
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec nehelper
+SWEET AKS: mobileassetd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: mobileassetd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec CloudKeychainProxy
+exec findmydeviced
+exec donotdisturbd
+exec xpcproxy
+exec mDNSResponder
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: passd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: passd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: passd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec nsurlsessiond
+SWEET AKS: passd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec liveactivitiesd
+SWEET AKS: mediaserverd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: mediaserverd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+ifnet_attach: Waiting for all kernel threads created for interface utun0 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface utun0 have been scheduled at least once. Proceeding.
+_dlil_attach_flowswitch_nexus: not attaching flowswitch to utun0
+exec OTATaskingAgent
+A5XELTE Sandbox: rapportd privilege 12000 denied
+exec xpcproxy
+exec seserviced
+SWEET AKS: safetyalertsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: safetyalertsd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: safetyalertsd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec syncdefaultsd
+SWEET AKS: seserviced sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: seserviced sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec corespeechd
+exec xpcproxy
+SWEET AKS: identityservicesd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: identityservicesd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: identityservicesd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: identityservicesd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: donotdisturbd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: donotdisturbd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec accountsd
+SWEET AKS: CloudKeychainProxy sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: CloudKeychainProxy sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 26 arg0 0 in 3/0 out 0/0 -> 0x0
+exec com.apple.MobileSoftwareUpdate.C
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+SWEET FB: display on
+SWEET FB: backboardd sel 12 in 1/0 out 0/0 -> 0x0
+exec cloudd
+SWEET FB: backboardd sel 79 in 2/0 out 0/40 -> 0x0
+SWEET FB: backboardd sel 6 in 3/0 out 0/0 -> 0x0
+SWEET FB: backboardd sel 27 in 0/0 out 0/3084 -> 0x0
+SWEET FB: backboardd sel 17 in 0/3084 out 0/0 -> 0x0
+SWEET FB: backboardd sel 84 in 0/4 out 0/0 -> 0x0
+SWEET FB: backboardd sel 50 in 2/0 out 0/0 -> 0x0
+SWEET SURF: backboardd sel 13
+exec com.apple.datamigrator
+SWEET FB: backboardd sel 68 in 1/8 out 0/0 -> 0x0
+SWEET SURF: backboardd create id 2 720x1280 fmt 0x42475241 bpe 4 bpr 3072 planes 0 size 3932160 keys 11 -> 0x0
+SWEET SURF: backboardd sel 9
+SWEET SURF: backboardd sel 27
+SWEET SURF: backboardd sel 5
+SWEET SURF: backboardd trap 2
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: dmd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: dmd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: dmd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET SURF: backboardd trap 3
+SWEET FB: backboardd sel 4 in 0/0 out 1/0 -> 0x0
+SWEET FB: backboardd sel 68 in 1/8 out 0/0 -> 0x0
+SWEET FB: backboardd sel 5 in 0/1132 out 0/0 -> 0x0
+SWEET FB: backboardd sel 3 in 2/0 out 1/0 -> 0x0
+SWEET SURF: backboardd sel 34
+SWEET FB: backboardd sel 55 in 1/72 out 0/0 -> 0x0
+SWEET SURF: backboardd create id 3 720x1280 fmt 0x42475241 bpe 4 bpr 3072 planes 0 size 3932160 keys 11 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET FB: swap 2 layer 0 surface 3 720x1280 fmt 0x42475241 bpr 3072 a 0,0 720x1280 b 0,0 720x1280
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: SpringBoard sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: SpringBoard sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: SpringBoard sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: SpringBoard sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: triald sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: triald sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+Failed to open swap file 2
+SWEET AKS: chronod sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: chronod sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: chronod sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec coreauthd
+exec xpcproxy
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 27 arg0 0 in 2/0 out 0/0 -> 0x0
+exec CircleJoinRequested
+exec symptomsd
+exec cdpd
+exec backupd
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec ProtectedCloudKeySyncing
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: chronod sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: liveactivitiesd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: liveactivitiesd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: corespeechd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: corespeechd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec localizationswitcherd
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: sharingd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: sharingd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: contextstored sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: contextstored sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec transparencyd
+exec xpcproxy
+ifnet_attach: Waiting for all kernel threads created for interface utun1 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface utun1 have been scheduled at least once. Proceeding.
+A5XELTE Sandbox: identityservicesd privilege 12001 denied
+_dlil_attach_flowswitch_nexus: not attaching flowswitch to utun1
+SWEET AKS: UserEventAgent sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: UserEventAgent sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: UserEventAgent sel 103 arg0 0 in 0/0 out 1/0 -> 0x0
+SWEET AKS: UserEventAgent sel 102 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: dmd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: keybagd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: mediaserverd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: dmd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: containermanagerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: CloudKeychainProxy sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: identityservicesd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: contextstored sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: CircleJoinRequested sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: CircleJoinRequested sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: CloudKeychainProxy sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: safetyalertsd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec installcoordinationd
+exec siriactionsd
+exec xpcproxy
+exec xpcproxy
+exec adprivacyd
+exec mapspushd
+exec remotepairingdeviced
+exec ScreenTimeAgent
+exec akd
+exec ind
+exec appleaccountd
+exec calaccessd
+SWEET AKS: backupd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: backupd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec misagent
+exec xpcproxy
+exec clipserviced
+exec xpcproxy
+exec corecaptured
+exec budd
+exec callservicesd
+SWEET AKS: profiled sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET FB: swap 3 layer 0 surface 2 720x1280 fmt 0x42475241 bpr 3072 a 0,0 720x1280 b 0,0 720x1280
+SWEET FB: swap 5 layer 0 surface 2 720x1280 fmt 0x42475241 bpr 3072 a 0,0 720x1280 b 0,0 720x1280
+SWEET AKS: transparencyd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: transparencyd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET FB: swap 6 layer 0 surface 3 720x1280 fmt 0x42475241 bpr 3072 a 0,0 720x1280 b 0,0 720x1280
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec webbookmarksd
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+exec xpcproxy
+exec homed
+exec xpcproxy
+SWEET AKS: cloudd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: cloudd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec announced
+SWEET AKS: tccd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: tccd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec fontservicesd
+exec xpcproxy
+exec itunescloudd
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec carkitd
+exec xpcproxy
+SWEET FB: frame at vsync 14160, 6 swaps
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                  +:                |
+SWEET FB: |               *@%#@=               |
+SWEET FB: |              .@@@@@=               |
+SWEET FB: |               -@@@@*               |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET AKS: locationd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: akd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: akd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec dataaccessd
+exec maild
+exec UserFontManager
+exec online-auth-agent
+SWEET AKS: profiled sel 31 arg0 0 in 1/0 out 0/32768 -> 0xe00002c7
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: remotepairingdeviced sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: remotepairingdeviced sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: WirelessRadioManagerd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: WirelessRadioManagerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec tailspind
+exec fitcored
+SWEET AKS: geod sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: geod sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: adprivacyd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: adprivacyd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+SWEET AKS: imagent sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: imagent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: imagent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: imagent sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec TVRemoteConnectionService
+exec wifianalyticsd
+exec fmfd
+SWEET AKS: carkitd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: carkitd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: sharingd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec CommCenterMobileHelper
+exec betaenrollmentd
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: ind sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: ind sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: assistantd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: carkitd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: carkitd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: carkitd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: carkitd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: calaccessd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: calaccessd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: ScreenTimeAgent sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: ScreenTimeAgent sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: fmfd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: fmfd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec fmflocatord
+exec searchpartyd
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: maild sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: maild sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: profiled sel 31 arg0 0 in 1/0 out 0/32768 -> 0xe00002c7
+SWEET AKS: geod sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec IMDPersistenceAgent
+exec com.apple.datamigrator
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: remindd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: remindd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: remindd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: remindd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: IMDPersistenceAgent sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: IMDPersistenceAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: IMDPersistenceAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: IMDPersistenceAgent sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: findmydeviced sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: findmydeviced sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec CMFSyncAgent
+exec xpcproxy
+exec contactsd
+SWEET AKS: homed sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: homed sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec pipelined
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec nanoregistryd
+A5XELTE Sandbox: rapportd privilege 1002 denied
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+SWEET AKS: maild sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: lockdownd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: lockdownd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: nanoregistryd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: nanoregistryd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: contactsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: contactsd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+exec watchdogd
+SWEET AKS: pipelined sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: pipelined sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec fitnesscoachingd
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: locationd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec com.apple.datamigrator
+exec networkserviceproxy
+exec xpcproxy
+exec cryptexd
+exec followupd
+exec xpcproxy
+exec swcd
+SWEET AKS: networkserviceproxy sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: networkserviceproxy sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: UserEventAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec searchd
+SWEET AKS: dataaccessd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: dataaccessd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: akd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: ScreenTimeAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: searchpartyd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: searchpartyd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: searchpartyd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: searchpartyd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec adid
+exec xpcproxy
+exec com.apple.datamigrator
+exec privacyaccountingd
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: ScreenTimeAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: healthd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: healthd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: healthd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec softwareupdateservicesd
+exec xpcproxy
+exec familycircled
+SWEET AKS: familycircled sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: familycircled sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: accountsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: accountsd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: backupd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec coreidvd
+exec xpcproxy
+exec SCHelper
+SWEET FB: frame at vsync 17700, 6 swaps
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                  +:                |
+SWEET FB: |               *@%#@=               |
+SWEET FB: |              .@@@@@=               |
+SWEET FB: |               -@@@@*               |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+exec xpcproxy
+exec contactsdonationagent
+exec xpcproxy
+exec com.apple.datamigrator
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: navd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: navd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: navd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec coresymbolicationd
+exec xpcproxy
+exec ReportMemoryException
+SWEET AKS: wifianalyticsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: wifianalyticsd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec pkd
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreidvd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: coreidvd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: biomed sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: biomed sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: searchd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: searchd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec CAReportingService
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+A5XELTE Sandbox: symptomsd privilege 10003 denied
+SWEET AKS: callservicesd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: callservicesd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: coreidvd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreidvd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec siriknowledged
+exec parsec-fbf
+exec siriinferenced
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: siriinferenced sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: siriinferenced sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: siriinferenced sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: siriinferenced sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec rtcreportingd
+exec fileproviderd
+SWEET AKS: searchd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: searchd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: softwareupdateservicesd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: softwareupdateservicesd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: symptomsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: symptomsd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: fileproviderd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: fileproviderd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: fileproviderd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: fileproviderd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreidvd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreidvd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+process searchd[180] crossed thread count high watermark (32), EXC_RESOURCE supressed, internal diagnostics disabled.
+exec deleted
+SWEET AKS: fileproviderd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: fileproviderd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: fileproviderd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec voiced
+SWEET AKS: symptomsd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec nesessionmanager
+SWEET FB: frame at vsync 21240, 6 swaps
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                  +:                |
+SWEET FB: |               *@%#@=               |
+SWEET FB: |              .@@@@@=               |
+SWEET FB: |               -@@@@*               |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+exec xpcproxy
+exec xpcproxy
+exec suggestd
+exec assetsd
+SWEET AKS: suggestd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: suggestd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: suggestd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: suggestd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: suggestd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: suggestd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: suggestd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec medialibraryd
+process appleaccountd[144] crossed thread count high watermark (32), EXC_RESOURCE supressed, internal diagnostics disabled.
+SWEET FB: frame at vsync 24780, 6 swaps
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                  +:                |
+SWEET FB: |               *@%#@=               |
+SWEET FB: |              .@@@@@=               |
+SWEET FB: |               -@@@@*               |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+exec mount_hfs
+SWEET FB: frame at vsync 28320, 6 swaps
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                  +:                |
+SWEET FB: |               *@%#@=               |
+SWEET FB: |              .@@@@@=               |
+SWEET FB: |               -@@@@*               |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: frame at vsync 31860, 6 swaps
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                  +:                |
+SWEET FB: |               *@%#@=               |
+SWEET FB: |              .@@@@@=               |
+SWEET FB: |               -@@@@*               |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
