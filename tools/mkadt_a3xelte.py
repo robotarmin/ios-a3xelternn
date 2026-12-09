@@ -10,7 +10,8 @@ changes what differs on the SM-A310F (docs/a3xelte-hardware.md):
     A2-A3 used 0x80000000 + 256 MiB. --dram BASE:SIZE overrides.
   * four Cortex-A53 cores, MPIDR 0..3, cluster 0 only (section 1, QDTSI:96-145).
   * 720x1280 display and early framebuffer, stride 2880 (section 10); display-scale 2.
-  * no gpu node (the A5 stage-1 G3D nub; GPU power is out of scope, rule 4).
+  * the A5 stage-1 `gpu` nub is kept (patch 0318): same Mali-T720 at 0x11400000, G3D CMU
+    and PMU (exynos7580.dtsi mali node); the service stays off unless a5gpu=N.
 The `a5xelte-fbcon` / `a5xelte-emmc` node names stay: the kernel looks them up
 by those names (pexpert/arm/pe_serial.c). The eMMC node is inert unless the
 command line asks for emmcprobe/emmcroot (A3+); writes need A4=1 in the packer.
@@ -47,7 +48,6 @@ def build():
     keep = {mkadt.cstr(f'cpu{i}') for i in range(4)}
     cpus.children = [n for n in cpus.children if n.prop('name') in keep]
     arm_io = child(root, 'arm-io')
-    arm_io.children = [n for n in arm_io.children if n.prop('name') != mkadt.cstr('gpu')]
     disp0 = child(arm_io, 'disp0')
     set_prop(disp0, 'compatible', mkadt.cstr('samsung,a3xelte-display') +
              mkadt.cstr('samsung,a5xelte-display'))
@@ -72,7 +72,7 @@ def check(root):
     assert regs == [0, 1, 2, 3], regs
     arm_io = child(root, 'arm-io')
     names = {n.prop('name') for n in arm_io.children}
-    assert mkadt.cstr('gpu') not in names and mkadt.cstr('gic') in names
+    assert mkadt.cstr('gpu') in names and mkadt.cstr('gic') in names
     assert child(root, 'a5xelte-fbcon').prop('stride') == mkadt.u32(STRIDE)
 
 

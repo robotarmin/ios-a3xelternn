@@ -1,0 +1,880 @@
+a3xelte: Mali-T720 stage 1 (A5 fork 0125-0135) with the A3 BUCK4 helper
+
+Opt-in A5XELTEGPU service, a5gpu=1..7 (default off). A3 changes: 720x1280
+scanout constants for a5gpu=5; BUCK4 900 mV helper on the shared HSI2C3 PMIC
+code in a3xelte_touch.c, serialized with the touch power path by a mutex.
+
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index dd73c0d..6b42919 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -36,6 +36,7 @@
+ #include <kern/clock.h>
+ #include <kern/thread.h>
+ #include <kern/sched_prim.h>
++#include <kern/locks.h>
+ #include <machine/machine_routines.h>
+ #include <pexpert/pexpert.h>
+ 
+@@ -297,9 +298,77 @@ a3p_ldo_on(const char *name, uint8_t reg, uint8_t vsel)
+ 	return true;
+ }
+ 
++/* One owner of the PMIC bus at a time: the touch thread and the GPU service (patch 0318). */
++static LCK_GRP_DECLARE(a3p_lck_grp, "a3xelte_pmic");
++static LCK_MTX_DECLARE(a3p_lock, &a3p_lck_grp);
++
++/*
++ * GPU core supply for A5XELTEGPU (patch 0318; the A5 fork's 0129 on this board):
++ * S2MPU03 BUCK4 "vdd_g3d" (DTS:725-733, 0.6-1.3 V). B4CTRL1 0x20 holds the enable, B4CTRL2
++ * 0x21 the voltage, 400 mV + 6.25 mV per step (s2mpu03.h enum, BUCK_MIN1/STEP1;
++ * s2mpu03.c:415). The DTS sets g3d_en = <1> (DTS:674): Linux never writes the BUCK4 enable,
++ * so neither does this. Only the selector is set, to 0x50 = 900 mV, the A3 kernel's G3D
++ * voltage for 160 and 266 MHz (t7xx/r15p0/platform/exynos/gpu_exynos7580.c:53-54); the GPU
++ * service runs Mali at TOP 400 MHz / 3. The A5 saw 0x3e (787.5 mV) before this write.
++ */
++bool a5xelte_gpu_prepare_buck4(void);
++bool
++a5xelte_gpu_prepare_buck4(void)
++{
++	uint8_t id = 0xff, sel = 0xff, en = 0xff, chk = 0xff;
++	bool ok = false;
++	lck_mtx_lock(&a3p_lock);
++	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
++	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
++	a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	if (!gpm0 || !mif || !a3p_hsi || !(a3t_rd(mif, 0x900) & (1u << 27))) {
++		printf("A3XELTE G3D: PMIC bus unavailable (mapping or hsi2c3 gate); BUCK4 unchanged\n");
++		lck_mtx_unlock(&a3p_lock);
++		return false;
++	}
++	uint32_t con = a3t_rd(gpm0, 0), pud = a3t_rd(gpm0, 8);
++	a3t_wr(gpm0, 8, (pud & ~0xfu) | 0xfu);
++	a3t_wr(gpm0, 0, (con & ~0xffu) | 0x22u);
++	delay(100);
++	a3p_bus_init();
++	if (!a3p_read(A3P_REG_ID, &id) || id != A3P_ID || !a3p_read(0x21u, &sel) || !a3p_read(0x20u, &en)) {
++		printf("A3XELTE G3D: PMIC ID/BUCK4 read failed (id %#x); BUCK4 unchanged\n", id);
++		goto out;
++	}
++	printf("A3XELTE G3D: BUCK4 selector %#x (%u uV), B4CTRL1 %#x\n",
++	    sel, 400000u + (unsigned)sel * 6250u, en);
++	if (sel != 0x50u && !a3p_write(0x21u, 0x50u)) {
++		printf("A3XELTE G3D: BUCK4 write failed\n");
++		goto out;
++	}
++	if (!a3p_read(0x21u, &chk) || chk != 0x50u) {
++		printf("A3XELTE G3D: BUCK4 readback %#x, wanted 0x50\n", chk);
++		goto out;
++	}
++	delay(1000);    /* 12 mV/us ramp (DTS:731): far below 1 ms for <= 112.5 mV */
++	printf("A3XELTE G3D: BUCK4 at 900000 uV (readback %#x); enable left alone\n", chk);
++	ok = true;
++out:
++	a3t_wr(gpm0, 0, con);
++	a3t_wr(gpm0, 8, pud);
++	lck_mtx_unlock(&a3p_lock);
++	return ok;
++}
++
++static bool a3p_touch_power_locked(int mode);
++
+ /* Returns true when LDO33 reads enabled at 3.3 V. mode: 1 = read only, 2 = may enable, 3 = also LDO28/29. */
+ static bool
+ a3p_touch_power(int mode)
++{
++	lck_mtx_lock(&a3p_lock);
++	bool on = a3p_touch_power_locked(mode);
++	lck_mtx_unlock(&a3p_lock);
++	return on;
++}
++
++static bool
++a3p_touch_power_locked(int mode)
+ {
+ 	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
+ 	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+new file mode 100644
+index 0000000..783cb6d
+--- /dev/null
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -0,0 +1,671 @@
++/*
++ * Exynos7580 Mali-T720 resource service, A5 fork patches 0125-0135 carried
++ * to the SM-A310F (a3xelte) by patch 0318. Same SoC, G3D/CMU/PMU addresses,
++ * Mali node (exynos7580.dtsi mali@11400000), PMIC (S2MPU03 BUCK4 "vdd_g3d")
++ * and DVFS table as the A5; only the panel differs (720x1280, stride 2880),
++ * which a5gpu=5 uses for its 16x16 scanout patch at the screen centre.
++ *
++ * a5gpu=1 registers resources, a5gpu=2 probes the existing GPU state,
++ * a5gpu=3 runs a private WRITE_VALUE job, a5gpu=4 clears a private 16x16
++ * target, a5gpu=5 clears a 16x16 patch of the DECON scanout buffer, and
++ * a5gpu=6 checks two serialized private clears with completion fences, and
++ * a5gpu=7 tests a private tiler/texture-sampling/fragment chain.
++ * None of these paths accelerates iOS graphics.
++ *
++ * The Exynos7580 G3D domain needs an ordered BUCK4/bus/PMU/CMU sequence.
++ * Reading GPU_ID while power-gated can abort. Active power-up and job
++ * submission require a separately verified BUCK4/bus/PMU/CMU sequence.
++ */
++#include <pexpert/arm64/board_config.h>
++
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++#include <IOKit/IOService.h>
++#include <IOKit/IOLib.h>
++#include <IOKit/IOBufferMemoryDescriptor.h>
++#include <pexpert/pexpert.h>
++#include <vm/memory_types.h>
++#include <arm/memory_types.h>
++
++/* The IOKit exported machine header omits these kernel-private mappings. */
++extern "C" vm_offset_t ml_io_map_unmappable(vm_offset_t phys_addr, vm_size_t size,
++    unsigned int flags);
++extern "C" void ml_io_unmap(vm_offset_t addr, vm_size_t size);
++extern "C" bool a5xelte_gpu_prepare_buck4(void);
++
++/* Passive probe of the already-powered GPU only. All offsets are from the
++ * native Exynos7580 Linux G3D clock/PMU driver. A powered-off GPU register
++ * access can abort XNU, so the PMU and both CMU gate banks are checked first.
++ */
++static uint32_t
++a5g3d_read32(vm_offset_t base, vm_offset_t offset)
++{
++    return *reinterpret_cast<volatile uint32_t *>(base + offset);
++}
++
++static void
++a5g3d_write32(vm_offset_t base, vm_offset_t offset, uint32_t value)
++{
++    *reinterpret_cast<volatile uint32_t *>(base + offset) = value;
++}
++
++/* Panfrost's Mali-LPAE format uses four 4-KiB levels even for a low IOVA.
++ * Keep the test's descriptors and output in four private mapped pages.
++ * No identity mapping or access to the display buffer is provided to Mali.
++ */
++static const uint64_t kA5G3DTestVA = 0x02000000ULL;
++static const uint32_t kA5G3DTestBytes = 0x10000;
++static const uint32_t kA5G3DDataOffset = 0x4000;
++static const uint32_t kA5G3DOutputOffset = 0x100;
++static const uint32_t kA5G3DFragmentFBOffset = 0x100;
++static const uint32_t kA5G3DPolygonListOffset = 0x1000;
++static const uint32_t kA5G3DFragmentOutputOffset = 0x2000;
++static const uint32_t kA5G3DFragmentPixels = 16 * 16;
++static const uint32_t kA5G3DFragmentRed = 0xff0000ff;
++static const uint32_t kA5G3DScanoutGreen = 0xff00ff00;
++static const uint64_t kA5G3DScanoutVA = kA5G3DTestVA + 0x10000;
++/* a3xelte early framebuffer: 720x1280 XRGB8888 at 0x67000000, stride 2880
++ * (ADT a5xelte-fbcon, docs/a3xelte-hardware.md section 10). Centre patch:
++ * x = (720 - 16) / 2, y = (1280 - 16) / 2. */
++static const uint32_t kA5G3DScanoutStride = 2880;
++static const uint32_t kA5G3DScanoutX = 352;
++static const uint32_t kA5G3DScanoutY = 632;
++static const uint64_t kA5G3DScanoutPixelPhys = 0x67000000ULL +
++    kA5G3DScanoutY * kA5G3DScanoutStride + kA5G3DScanoutX * 4;
++static const uint64_t kA5G3DScanoutPagePhys = kA5G3DScanoutPixelPhys & ~0xfffULL;
++static const uint32_t kA5G3DScanoutPageOffset = kA5G3DScanoutPixelPhys & 0xfff;
++static const uint32_t kA5G3DScanoutPages =
++    (kA5G3DScanoutPageOffset + 15 * kA5G3DScanoutStride + 64 + 4095) / 4096;
++
++/* Queue depth one until an interrupt controller binding and independent
++ * address spaces exist. State 2 is sticky after an ambiguous completion:
++ * never reuse AS0 or its pinned pages while a job might still access them.
++ */
++static volatile uint32_t gA5G3DQueueState = 0; /* 0 idle, 1 in flight, 2 halted */
++static uint64_t gA5G3DNextFence = 0;
++static uint64_t gA5G3DCompletedFence = 0;
++
++struct A5G3DWriteValueJob {
++    uint32_t exceptionStatus;
++    uint32_t firstIncompleteTask;
++    uint64_t faultPointer;
++    uint8_t typeAndSize;      /* 64-bit descriptor: 1 | (WRITE_VALUE=2)<<1 */
++    uint8_t flags;
++    uint16_t index;
++    uint16_t dependency1;
++    uint16_t dependency2;
++    uint64_t next;
++    uint64_t outputVA;
++    uint64_t valueType;        /* Midgard WRITE_VALUE zeroes 64 bits for 3 */
++} __attribute__((packed));
++static_assert(sizeof(A5G3DWriteValueJob) == 48, "Mali job descriptor size");
++
++static bool
++a5g3d_power_cores(IOService *service, vm_offset_t gpu, vm_offset_t cmu)
++{
++    uint32_t mux = a5g3d_read32(cmu, 0x208);
++    uint32_t divider = a5g3d_read32(cmu, 0x600);
++    const uint32_t shader = a5g3d_read32(gpu, 0x100);
++    const uint32_t tiler = a5g3d_read32(gpu, 0x110);
++    const uint32_t l2 = a5g3d_read32(gpu, 0x120);
++    IOLog("A5XELTE G3D: core gate mux=%08x div=%08x present shader=%08x tiler=%08x l2=%08x\n",
++        mux, divider, shader, tiler, l2);
++    if (!shader || !tiler || !l2 || (l2 & (l2 - 1))) {
++        service->setProperty("A5G3DJobResult", "clock-or-core-mask-unverified");
++        return false;
++    }
++    if (!a5xelte_gpu_prepare_buck4()) {
++        service->setProperty("A5G3DJobResult", "buck4-unverified");
++        return false;
++    }
++    /* Mirror the native Exynos7580 CCF sequence at its first verified OPP:
++     * slow both dividers, switch to the inherited TOP 400 MHz parent, then
++     * select core /3 and peripheral /4. Never switch a running shader.
++     */
++    if ((mux & 1) != 1 || (divider & 7) != 2) {
++        if (a5g3d_read32(gpu, 0x140) || a5g3d_read32(gpu, 0x160)) {
++            service->setProperty("A5G3DJobResult", "active-cores-unknown-clock");
++            return false;
++        }
++        a5g3d_write32(cmu, 0x600, (divider & ~0x77u) | 0x77u);
++        unsigned us = 0;
++        for (; us < 10000 && (a5g3d_read32(cmu, 0x700) & 0x11u); ++us)
++            IODelay(1);
++        if (us == 10000) {
++            service->setProperty("A5G3DJobResult", "slow-divider-timeout");
++            return false;
++        }
++        a5g3d_write32(cmu, 0x208, mux | 1u);
++        for (us = 0; us < 10000 && (a5g3d_read32(cmu, 0x408) & 7u) != 2u; ++us)
++            IODelay(1);
++        if (us == 10000) {
++            service->setProperty("A5G3DJobResult", "top-mux-timeout");
++            return false;
++        }
++        a5g3d_write32(cmu, 0x600, (divider & ~0x77u) | 0x32u);
++        for (us = 0; us < 10000 && (a5g3d_read32(cmu, 0x700) & 0x11u); ++us)
++            IODelay(1);
++        mux = a5g3d_read32(cmu, 0x208);
++        divider = a5g3d_read32(cmu, 0x600);
++        IOLog("A5XELTE G3D: clock final mux=%08x div=%08x status=%08x/%08x\n",
++            mux, divider, a5g3d_read32(cmu, 0x408), a5g3d_read32(cmu, 0x700));
++        if (us == 10000 || (mux & 1) != 1 || (divider & 0x77u) != 0x32u) {
++            service->setProperty("A5G3DJobResult", "safe-clock-unverified");
++            return false;
++        }
++    }
++    /* Match panfrost_gpu_power_on: L2, shader, then tiler. The domain
++     * and CMU gates were verified in a5g3d_probe_existing_power().
++     */
++    const struct { uint32_t on, ready, mask, timeout_us; } steps[] = {
++        { 0x1a0, 0x160, l2, 20000 },
++        { 0x180, 0x140, shader, 20000 },
++        { 0x190, 0x150, tiler, 1000 },
++    };
++    for (const auto &step : steps) {
++        a5g3d_write32(gpu, step.on, step.mask);
++        uint32_t ready = 0;
++        for (unsigned us = 0; us < step.timeout_us; us += 10) {
++            ready = a5g3d_read32(gpu, step.ready);
++            if ((ready & step.mask) == step.mask)
++                break;
++            IODelay(10);
++        }
++        IOLog("A5XELTE G3D: core power on=%03x mask=%08x ready=%08x\n",
++            step.on, step.mask, ready);
++        if ((ready & step.mask) != step.mask) {
++            service->setProperty("A5G3DJobResult", "core-power-timeout");
++            return false;
++        }
++    }
++    return true;
++}
++
++static bool
++a5g3d_submit_fenced(IOService *service, vm_offset_t gpu,
++    IOBufferMemoryDescriptor *storage, uint8_t *bytes, uint32_t slot,
++    uint32_t shader, bool fragment, bool scanout, uint32_t expectedColor,
++    uint32_t jobOffset = 0, bool tiler = false)
++{
++    /* The ADT has no usable GPU interrupt parent yet. Keep one job in flight
++     * and use finite polling. A timed-out job retains AS0 and its pages.
++     */
++    if (!__sync_bool_compare_and_swap(&gA5G3DQueueState, 0u, 1u)) {
++        service->setProperty("A5G3DFenceResult", "queue-busy-or-halted");
++        return false;
++    }
++    const uint32_t slotBase = 0x1800 + slot * 0x80;
++    const uint32_t slotMask = (1u << slot) | (1u << (slot + 16));
++    /* Linux Panfrost: clearing an IRQ refreshes the sampled JS_STATE. */
++    a5g3d_write32(gpu, 0x1004, slotMask);
++    if ((a5g3d_read32(gpu, 0x1010) & slotMask) ||
++        a5g3d_read32(gpu, slotBase + 0x60) ||
++        a5g3d_read32(gpu, slotBase + 0x24) ||
++        (a5g3d_read32(gpu, 0x2428) & 1)) {
++        service->setProperty("A5G3DFenceResult", "slot-or-as-busy");
++        gA5G3DQueueState = 2;
++        return false;
++    }
++    const uint64_t fence = ++gA5G3DNextFence;
++    service->setProperty("A5G3DSubmittedFence", fence, 64);
++    if (storage->performOperation(kIOMemoryIncoherentIOStore, 0,
++        kA5G3DTestBytes) != kIOReturnSuccess) {
++        service->setProperty("A5G3DFenceResult", "cache-store-failed");
++        gA5G3DQueueState = 0; /* no GPU job was submitted */
++        return false;
++    }
++    __sync_synchronize();
++    a5g3d_write32(gpu, slotBase + 0x40,
++        static_cast<uint32_t>(kA5G3DTestVA + jobOffset));
++    a5g3d_write32(gpu, slotBase + 0x44, 0);
++    a5g3d_write32(gpu, slotBase + 0x50, shader);
++    a5g3d_write32(gpu, slotBase + 0x54, 0);
++    a5g3d_write32(gpu, slotBase + 0x58, (8 << 16) | (3 << 8) | (3 << 12));
++    __sync_synchronize();
++    a5g3d_write32(gpu, slotBase + 0x60, 1); /* JS_COMMAND_NEXT = START */
++
++    uint32_t jobIRQ = 0, mmuIRQ = 0, gpuIRQ = 0;
++    for (unsigned i = 0; i < 20000; ++i) {
++        jobIRQ = a5g3d_read32(gpu, 0x1000);
++        mmuIRQ = a5g3d_read32(gpu, 0x2000);
++        gpuIRQ = a5g3d_read32(gpu, 0x20);
++        if ((jobIRQ & ((1u << slot) | (1u << (slot + 16)))) ||
++            mmuIRQ || (gpuIRQ & 0x81))
++            break;
++        IODelay(10);
++    }
++    const bool terminalIRQ = (jobIRQ & ((1u << slot) | (1u << (slot + 16)))) ||
++        mmuIRQ || (gpuIRQ & 0x81);
++    if (!terminalIRQ) {
++        IOLog("A5XELTE G3D: fence=%llu slot=%u timed out; AS0/pages pinned\n",
++            fence, slot);
++        service->setProperty("A5G3DFenceResult", "poll-timeout-pinned");
++        gA5G3DQueueState = 2;
++        return false;
++    }
++
++    /* A done IRQ alone is insufficient: wait for the slot to quiesce, then
++     * invalidate CPU caches and check the hardware-written job header.
++     */
++    uint32_t slotStatus = 0, pending = 0;
++    bool slotIdle = false;
++    for (unsigned i = 0; i < 1000; ++i) {
++        slotStatus = a5g3d_read32(gpu, slotBase + 0x24);
++        pending = a5g3d_read32(gpu, slotBase + 0x60);
++        if (!slotStatus && !pending) {
++            slotIdle = true;
++            break;
++        }
++        IODelay(10);
++    }
++    const uint32_t resultOffset = fragment ? kA5G3DFragmentOutputOffset :
++        kA5G3DOutputOffset;
++    const uint32_t resultLength = fragment ? kA5G3DFragmentPixels * 4 :
++        sizeof(uint64_t);
++    const bool headerFlushed = storage->performOperation(
++        kIOMemoryIncoherentIOFlush, kA5G3DDataOffset + jobOffset, 16) ==
++        kIOReturnSuccess;
++    const bool outputFlushed = scanout || tiler || storage->performOperation(
++        kIOMemoryIncoherentIOFlush, kA5G3DDataOffset + resultOffset,
++        resultLength) == kIOReturnSuccess;
++    __sync_synchronize();
++    const uint32_t *header = reinterpret_cast<const uint32_t *>(
++        bytes + kA5G3DDataOffset + jobOffset);
++    bool validOutput = false;
++    unsigned matchingPixels = 0;
++    if (tiler) {
++        validOutput = true; /* descriptor status and idle slot checked below */
++    } else if (fragment) {
++        if (scanout) {
++            validOutput = true; /* screen pixels require device observation */
++        } else if (outputFlushed) {
++            const uint32_t *pixels = reinterpret_cast<const uint32_t *>(
++                bytes + kA5G3DDataOffset + kA5G3DFragmentOutputOffset);
++            for (unsigned i = 0; i < kA5G3DFragmentPixels; ++i)
++                matchingPixels += pixels[i] == expectedColor;
++            validOutput = matchingPixels == kA5G3DFragmentPixels;
++        }
++    } else if (outputFlushed) {
++        const uint64_t *output = reinterpret_cast<const uint64_t *>(
++            bytes + kA5G3DDataOffset + kA5G3DOutputOffset);
++        validOutput = *output == 0;
++    }
++    if (jobIRQ)
++        a5g3d_write32(gpu, 0x1004, jobIRQ);
++    if (mmuIRQ)
++        a5g3d_write32(gpu, 0x2004, mmuIRQ);
++    const uint32_t jsState = a5g3d_read32(gpu, 0x1010);
++    const bool complete = !(jsState & slotMask) &&
++        (jobIRQ & (1u << slot)) &&
++        !(jobIRQ & (1u << (slot + 16))) && !mmuIRQ && !(gpuIRQ & 0x81) &&
++        slotIdle && headerFlushed && outputFlushed &&
++        (header[0] & 0xff) == 1 && validOutput;
++    IOLog("A5XELTE G3D: fence=%llu slot=%u irq=%08x mmu=%08x gpu=%08x js=%08x state=%08x pending=%08x header=%08x pixels=%u/256 complete=%u\n",
++        fence, slot, jobIRQ, mmuIRQ, gpuIRQ, slotStatus, jsState, pending,
++        headerFlushed ? header[0] : 0xffffffffu, matchingPixels, complete);
++    if (complete) {
++        gA5G3DCompletedFence = fence;
++        service->setProperty("A5G3DCompletedFence", fence, 64);
++        service->setProperty("A5G3DFenceResult", "completed");
++        __sync_synchronize();
++        gA5G3DQueueState = 0;
++    } else {
++        service->setProperty("A5G3DFenceResult", "fault-or-incomplete-pinned");
++        gA5G3DQueueState = 2;
++    }
++    return complete;
++}
++
++static bool
++a5g3d_try_private_job(IOService *service, vm_offset_t gpu, vm_offset_t cmu,
++    IOBufferMemoryDescriptor *&storage, bool fragment, bool scanout,
++    bool twoFences, bool texture)
++{
++    /* Linux Panfrost sends fragment jobs to JS0 and WRITE_VALUE to JS1.
++     * Never disturb a running job or an active address space.
++     */
++    const uint32_t slot = fragment ? 0 : 1;
++    const uint32_t slotBase = 0x1800 + slot * 0x80;
++    uint32_t shader = a5g3d_read32(gpu, 0x140);
++    const uint32_t l2 = a5g3d_read32(gpu, 0x160);
++    const uint32_t addressSpaces = a5g3d_read32(gpu, 0x018);
++    const uint32_t jobSlots = a5g3d_read32(gpu, 0x01c);
++    const uint32_t pending = a5g3d_read32(gpu, slotBase + 0x60);
++    const uint32_t slotStatus = a5g3d_read32(gpu, slotBase + 0x24);
++    const uint32_t as0Status = a5g3d_read32(gpu, 0x2400 + 0x28);
++    const uint32_t as0Transtab = a5g3d_read32(gpu, 0x2400);
++    IOLog("A5XELTE G3D: job gate slot=%u shader=%08x l2=%08x as=%08x js=%08x pending=%08x status=%08x as0=%08x ttbr=%08x\n",
++        slot, shader, l2, addressSpaces, jobSlots, pending, slotStatus,
++        as0Status, as0Transtab);
++    if (!(addressSpaces & 1) || !(jobSlots & (1u << slot)) ||
++        pending || slotStatus || (as0Status & 1) || as0Transtab ||
++        (texture && (!(jobSlots & 2) || a5g3d_read32(gpu, 0x18e0) ||
++        a5g3d_read32(gpu, 0x18a4)))) {
++        service->setProperty("A5G3DJobResult", "not-ready");
++        return false;
++    }
++    if (!a5g3d_power_cores(service, gpu, cmu))
++        return false;
++    shader = a5g3d_read32(gpu, 0x140);
++    if (!shader || !a5g3d_read32(gpu, 0x160)) {
++        service->setProperty("A5G3DJobResult", "cores-still-off");
++        return false;
++    }
++
++
++    storage = IOBufferMemoryDescriptor::withOptions(
++        kIODirectionInOut | kIOMemoryPhysicallyContiguous,
++        kA5G3DTestBytes, kA5G3DTestBytes);
++    if (!storage || !storage->getBytesNoCopy()) {
++        service->setProperty("A5G3DJobResult", "allocation-failed");
++        return false;
++    }
++    IOByteCount segmentLength = 0;
++    const uint64_t physical = storage->getPhysicalSegment(0, &segmentLength,
++        kIOMemoryMapperNone);
++    if (!physical || segmentLength < kA5G3DTestBytes ||
++        (physical & 0xfff) != 0) {
++        service->setProperty("A5G3DJobResult", "physical-segment-invalid");
++        return false;
++    }
++    uint8_t *bytes = static_cast<uint8_t *>(storage->getBytesNoCopy());
++    bzero(bytes, kA5G3DTestBytes);
++    uint64_t *l0 = reinterpret_cast<uint64_t *>(bytes);
++    uint64_t *l1 = reinterpret_cast<uint64_t *>(bytes + 0x1000);
++    uint64_t *l2table = reinterpret_cast<uint64_t *>(bytes + 0x2000);
++    uint64_t *l3 = reinterpret_cast<uint64_t *>(bytes + 0x3000);
++    l0[0] = (physical + 0x1000) | 3;
++    l1[0] = (physical + 0x2000) | 3;
++    l2table[(kA5G3DTestVA >> 21) & 0x1ff] = (physical + 0x3000) | 3;
++    for (unsigned i = 0; i < 4; ++i) {
++        /* Mali-LPAE: read/write, outer-shareable, implementation-defined
++         * noncached attribute, level-3 leaf type 1 (Linux io-pgtable-arm).
++         */
++        l3[i] = (physical + kA5G3DDataOffset + i * 0x1000) | 0x2c1;
++    }
++    if (scanout) {
++        static_assert(kA5G3DScanoutPages <= 32, "bounded panel mapping");
++        static_assert((kA5G3DScanoutPixelPhys & 63) == 0,
++            "render target alignment");
++        /* Only the 16 rows touched by this job are mapped. The loader's
++         * fixed DECON handoff scans out the physical XRGB8888 buffer.
++         */
++        for (unsigned i = 0; i < kA5G3DScanoutPages; ++i)
++            l3[16 + i] = (kA5G3DScanoutPagePhys + i * 0x1000) | 0x2c1;
++    }
++    uint64_t *output = nullptr;
++    uint32_t *pixels = nullptr;
++    if (fragment) {
++        /* Mesa 26.2.4 Panfrost v4.xml: 48-byte FRAGMENT_JOB, 320-byte
++         * single-target FRAMEBUFFER, and the T720 no-hierarchy polygon
++         * list. Every Mali address points into the private mapped pages.
++         */
++        static_assert(kA5G3DFragmentFBOffset % 64 == 0, "SFBD alignment");
++        static_assert(kA5G3DPolygonListOffset % 4096 == 0, "polygon list alignment");
++        static_assert(kA5G3DFragmentOutputOffset + 1024 < 0x4000,
++            "fragment fixture fits private map");
++        const uint64_t fbVA = kA5G3DTestVA + kA5G3DFragmentFBOffset;
++        const uint64_t polygonVA = kA5G3DTestVA + kA5G3DPolygonListOffset;
++        const uint64_t pixelsVA = scanout ?
++            kA5G3DScanoutVA + kA5G3DScanoutPageOffset :
++            kA5G3DTestVA + kA5G3DFragmentOutputOffset;
++        uint32_t *header = reinterpret_cast<uint32_t *>(
++            bytes + kA5G3DDataOffset);
++        header[4] = 0x00010013; /* is64b | FRAGMENT(9)<<1 | index 1<<16 */
++        reinterpret_cast<uint64_t *>(header)[5] = fbVA; /* payload +40 */
++        uint32_t *fb = reinterpret_cast<uint32_t *>(
++            bytes + kA5G3DDataOffset + kA5G3DFragmentFBOffset);
++        fb[1] = 31;           /* LOCAL_STORAGE: no workgroup memory */
++        fb[8] = 0xb84da201;   /* RGBA8, identity swizzle, linear, clear/write */
++        fb[9] = 0x00141000;   /* tie-break 2 and default ZS D24S8 */
++        fb[11] = 0x000f000f; /* max pixel coordinates 15,15 */
++        reinterpret_cast<uint64_t *>(fb)[10] = pixelsVA; /* RT base +80 */
++        fb[22] = scanout ? kA5G3DScanoutStride : 64;
++        for (unsigned i = 0; i < 4; ++i)
++            fb[32 + i] = scanout ? kA5G3DScanoutGreen :
++                kA5G3DFragmentRed; /* clear value +128 */
++        fb[48] = 516;         /* T720 polygon list: 512-byte header + 4 */
++        fb[49] = 4095;        /* user hierarchy, no hierarchical tiling */
++        reinterpret_cast<uint64_t *>(fb)[25] = polygonVA;
++        reinterpret_cast<uint64_t *>(fb)[26] = polygonVA + 512;
++        reinterpret_cast<uint64_t *>(fb)[27] = polygonVA;
++        reinterpret_cast<uint64_t *>(fb)[28] = polygonVA;
++        uint32_t *polygon = reinterpret_cast<uint32_t *>(
++            bytes + kA5G3DDataOffset + kA5G3DPolygonListOffset);
++        polygon[128] = 0xa0000000; /* Mesa T720 empty-list body magic */
++        if (scanout) {
++            IOLog("A5XELTE G3D: scanout target phys=%llx x=%u y=%u stride=%u pages=%u\n",
++                kA5G3DScanoutPixelPhys, kA5G3DScanoutX, kA5G3DScanoutY,
++                kA5G3DScanoutStride, kA5G3DScanoutPages);
++        } else {
++            pixels = reinterpret_cast<uint32_t *>(
++                bytes + kA5G3DDataOffset + kA5G3DFragmentOutputOffset);
++            for (unsigned i = 0; i < kA5G3DFragmentPixels; ++i)
++                pixels[i] = 0x5a5a5a5a;
++        }
++    } else {
++        A5G3DWriteValueJob *job = reinterpret_cast<A5G3DWriteValueJob *>(
++            bytes + kA5G3DDataOffset);
++        job->typeAndSize = 1 | (2 << 1);
++        job->index = 1;
++        job->outputVA = kA5G3DTestVA + kA5G3DOutputOffset;
++        job->valueType = 3;
++        output = reinterpret_cast<uint64_t *>(
++            bytes + kA5G3DDataOffset + kA5G3DOutputOffset);
++        *output = 0xa5a5a5a55a5a5a5aULL;
++    }
++    if (texture) {
++        /* Mesa 26.2.4 v4 descriptor page. The sparse table excludes the
++         * framebuffer (already constructed above) and red source texels.
++         * It addresses only the four private GPU-visible pages.
++         */
++        static const struct { uint16_t offset; uint32_t word; } fixture[] = {
++#include "A5XELTEGPUTextureFixture.inc"
++        };
++        for (const auto &entry : fixture)
++            *reinterpret_cast<uint32_t *>(bytes + kA5G3DDataOffset +
++                entry.offset) = entry.word;
++        uint32_t *src = reinterpret_cast<uint32_t *>(
++            bytes + kA5G3DDataOffset + 0xa00);
++        for (unsigned i = 0; i < kA5G3DFragmentPixels; ++i)
++            src[i] = kA5G3DFragmentRed;
++        uint32_t *fb = reinterpret_cast<uint32_t *>(
++            bytes + kA5G3DDataOffset + kA5G3DFragmentFBOffset);
++        fb[48] = 4096; /* one full polygon-list page for populated tiler */
++        fb[49] = 0;    /* 16x16 no-hierarchy tiling, not USER-empty */
++        for (unsigned i = 0; i < 4; ++i)
++            fb[32 + i] = 0xff000000; /* distinguish shader draw from clear */
++        reinterpret_cast<uint64_t *>(fb)[27] = kA5G3DTestVA + 0x3000;
++        reinterpret_cast<uint64_t *>(fb)[28] = kA5G3DTestVA + 0x4000;
++        uint32_t *fragmentHeader = reinterpret_cast<uint32_t *>(
++            bytes + kA5G3DDataOffset);
++        fragmentHeader[4] = 0x00020013; /* job index 2 */
++        IOLog("A5XELTE G3D: private T720 texture fixture ready; tiler first\n");
++    }
++    if (storage->performOperation(kIOMemoryIncoherentIOStore, 0,
++        kA5G3DDataOffset) != kIOReturnSuccess) {
++        service->setProperty("A5G3DJobResult", "page-table-cache-store-failed");
++        return false;
++    }
++    __sync_synchronize();
++
++    /* Program the otherwise unused AS0 with only the private 16-KiB test
++     * region, then submit exactly one private job. Poll with a
++     * finite deadline. The allocation stays owned by the service on timeout.
++     */
++    a5g3d_write32(gpu, 0x2004, 0x00010001);
++    a5g3d_write32(gpu, 0x1004,
++        (1u << slot) | (1u << (slot + 16)));
++    const uint64_t transtab = physical | 0x7;
++    a5g3d_write32(gpu, 0x2400, static_cast<uint32_t>(transtab));
++    a5g3d_write32(gpu, 0x2404, static_cast<uint32_t>(transtab >> 32));
++    a5g3d_write32(gpu, 0x2408, 0x888d88);
++    a5g3d_write32(gpu, 0x240c, 0);
++    a5g3d_write32(gpu, 0x2418, 1); /* AS_COMMAND_UPDATE */
++    for (unsigned i = 0; i < 10000 && (a5g3d_read32(gpu, 0x2428) & 1); ++i)
++        IODelay(10);
++    if (a5g3d_read32(gpu, 0x2428) & 1) {
++        service->setProperty("A5G3DJobResult", "mmu-update-timeout");
++        return false;
++    }
++    bool complete = false;
++    if (texture) {
++        complete = a5g3d_submit_fenced(service, gpu, storage, bytes,
++            1, shader, false, false, 0, 0x300, true);
++        if (complete) {
++            /* The tiler owns this page until its fence. Invalidate CPU
++             * cache before storing descriptors for the next submission.
++             */
++            complete = storage->performOperation(kIOMemoryIncoherentIOFlush,
++                kA5G3DDataOffset + kA5G3DPolygonListOffset, 4096) ==
++                kIOReturnSuccess;
++            if (complete)
++                complete = a5g3d_submit_fenced(service, gpu, storage, bytes,
++                    0, shader, true, false, kA5G3DFragmentRed);
++        }
++    } else {
++        complete = a5g3d_submit_fenced(service, gpu, storage, bytes,
++            slot, shader, fragment, scanout,
++            scanout ? kA5G3DScanoutGreen : kA5G3DFragmentRed);
++    }
++    if (twoFences && complete) {
++        /* The first fence is complete and JS0 is idle. Reuse this pinned
++         * fixture for one distinctly colored job; keep the queue depth one.
++         */
++        uint32_t *header = reinterpret_cast<uint32_t *>(
++            bytes + kA5G3DDataOffset);
++        for (unsigned i = 0; i < 4; ++i)
++            header[i] = 0;
++        uint32_t *fb = reinterpret_cast<uint32_t *>(
++            bytes + kA5G3DDataOffset + kA5G3DFragmentFBOffset);
++        for (unsigned i = 0; i < 4; ++i)
++            fb[32 + i] = kA5G3DScanoutGreen;
++        for (unsigned i = 0; i < kA5G3DFragmentPixels; ++i)
++            pixels[i] = 0x5a5a5a5a;
++        complete = a5g3d_submit_fenced(service, gpu, storage, bytes,
++            slot, shader, true, false, kA5G3DScanoutGreen);
++    }
++    service->setProperty("A5G3DJobResult", complete ?
++        (texture ? "private-texture-sampled" :
++        (twoFences ? "two-fence-private-clears" :
++        (scanout ? "scanout-job-complete" :
++        (fragment ? "red-fragment-cleared" : "zero-written")))) :
++        "failed-or-timeout");
++    return complete;
++}
++
++static void
++a5g3d_probe_existing_power(IOService *service, int mode,
++    IOBufferMemoryDescriptor *&storage)
++{
++    const bool runJob = mode >= 3;
++    vm_offset_t pmu = ml_io_map_unmappable(0x10464000, 0x1000, VM_WIMG_IO);
++    if (!pmu) {
++        service->setProperty("A5G3DProbeResult", "pmu-map-failed");
++        return;
++    }
++    uint32_t power = a5g3d_read32(pmu, 0x64);
++    service->setProperty("A5G3DPMUStatus", static_cast<uint64_t>(power), 32);
++    if ((power & 0xf) != 0xf) {
++        service->setProperty("A5G3DProbeResult", "power-off");
++        IOLog("A5XELTE G3D: PMU off (%08x); GPU aperture untouched\n", power);
++        ml_io_unmap(pmu, 0x1000);
++        return;
++    }
++
++    vm_offset_t cmu = ml_io_map_unmappable(0x11460000, 0x1000, VM_WIMG_IO);
++    if (!cmu) {
++        service->setProperty("A5G3DProbeResult", "cmu-map-failed");
++        ml_io_unmap(pmu, 0x1000);
++        return;
++    }
++    uint32_t gate0 = a5g3d_read32(cmu, 0x800);
++    uint32_t gate1 = a5g3d_read32(cmu, 0x900);
++    service->setProperty("A5G3DGate0", static_cast<uint64_t>(gate0), 32);
++    service->setProperty("A5G3DGate1", static_cast<uint64_t>(gate1), 32);
++    /* The native Linux clk enable path sets bits 0, 1 and 4 in both banks. */
++    if ((gate0 & 0x13) != 0x13 || (gate1 & 0x13) != 0x13 ||
++        (a5g3d_read32(pmu, 0x64) & 0xf) != 0xf) {
++        service->setProperty("A5G3DProbeResult", "clock-gated");
++        IOLog("A5XELTE G3D: clock gate off (%08x/%08x); GPU aperture untouched\n",
++            gate0, gate1);
++        ml_io_unmap(cmu, 0x1000);
++        ml_io_unmap(pmu, 0x1000);
++        return;
++    }
++
++    const vm_size_t gpuSize = runJob ? 0x3000 : 0x1000;
++    vm_offset_t gpu = ml_io_map_unmappable(0x11400000, gpuSize, VM_WIMG_IO);
++    if (!gpu) {
++        service->setProperty("A5G3DProbeResult", "gpu-map-failed");
++        ml_io_unmap(cmu, 0x1000);
++        ml_io_unmap(pmu, 0x1000);
++        return;
++    }
++    /* GPU_ID at +0x0, decoded by Panfrost as product bits 31:16. */
++    uint32_t id = a5g3d_read32(gpu, 0);
++    uint32_t product = id >> 16;
++    service->setProperty("A5G3DGPUId", static_cast<uint64_t>(id), 32);
++    service->setProperty("A5G3DProduct", static_cast<uint64_t>(product), 32);
++    service->setProperty("A5G3DProbeResult", product == 0x720 ? "mali-t720" : "unexpected-id");
++    IOLog("A5XELTE G3D: passive GPU_ID=%08x product=%04x (expected 0720); %s\n",
++        id, product, runJob ? "offscreen test requested" : "no GPU jobs");
++    if (runJob && product == 0x720)
++        a5g3d_try_private_job(service, gpu, cmu, storage,
++            mode >= 4, mode == 5, mode == 6, mode == 7);
++    ml_io_unmap(gpu, gpuSize);
++    ml_io_unmap(cmu, 0x1000);
++    ml_io_unmap(pmu, 0x1000);
++}
++
++class A5XELTEGPU : public IOService {
++    OSDeclareDefaultStructors(A5XELTEGPU);
++
++    /* Keep GPU-visible pages alive until reboot, including on a job timeout. */
++    IOBufferMemoryDescriptor *fTestMemory = nullptr;
++
++public:
++    bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
++};
++
++OSDefineMetaClassAndStructors(A5XELTEGPU, IOService);
++
++bool
++A5XELTEGPU::start(IOService *provider)
++{
++    int enabled = 0;
++    if (!PE_parse_boot_argn("a5gpu", &enabled, sizeof(enabled)) ||
++        (enabled != 1 && enabled != 2 && enabled != 3 && enabled != 4 &&
++         enabled != 5 && enabled != 6 && enabled != 7)) {
++        return false; /* a5gpu=0, the safe default */
++    }
++    if (!IOService::start(provider)) {
++        return false;
++    }
++
++    /* These are physical addresses from the working Exynos7580 Linux DT.
++     * The matching ADT node uses arm-io-relative addresses. This service
++     * only publishes numbers; it does not map these ranges.
++     */
++    setProperty("A5G3DMMIOBase", 0x11400000ULL, 64);
++    setProperty("A5G3DMMIOSize", 0x5000ULL, 64);
++    setProperty("A5G3DCMUBase", 0x11460000ULL, 64);
++    setProperty("A5G3DCMUSize", 0x1000ULL, 64);
++    setProperty("A5G3DPMUBase", 0x10460000ULL, 64);
++    setProperty("A5G3DPMUSize", 0x5000ULL, 64);
++    setProperty("A5G3DJobSPI", 282ULL, 32);
++    setProperty("A5G3DMMUSPI", 283ULL, 32);
++    setProperty("A5G3DGpuSPI", 281ULL, 32);
++    setProperty("A5G3DDriverStage", enabled == 7 ? "private-texture-selftest" :
++        (enabled == 6 ? "private-fence-selftest" :
++        (enabled == 5 ? "scanout-fragment-clear" :
++        (enabled == 4 ? "offscreen-fragment-clear" :
++        (enabled == 3 ? "offscreen-write-value" :
++        (enabled == 2 ? "passive-id-probe" : "resources-only"))))));
++    registerService();
++    IOLog("A5XELTE G3D: resource service registered; GPU power unchanged; CPU display active\n");
++    if (enabled >= 2) {
++        a5g3d_probe_existing_power(this, enabled, fTestMemory);
++    }
++    return true;
++}
++#endif /* ARM64_BOARD_CONFIG_A5XELTE */
+diff --git a/iokit/Kernel/arm/A5XELTEGPUTextureFixture.inc b/iokit/Kernel/arm/A5XELTEGPUTextureFixture.inc
+new file mode 100644
+index 0000000..541d083
+--- /dev/null
++++ b/iokit/Kernel/arm/A5XELTEGPUTextureFixture.inc
+@@ -0,0 +1,70 @@
++/* Generated by gen-t720-texture-fixture.c against Mesa 26.2.4.
++ * Nonzero descriptor words; source texels are initialized separately. */
++    { 0x310, 0x0001100f },
++    { 0x320, 0x00000003 },
++    { 0x324, 0x28000000 },
++    { 0x328, 0x1803800a },
++    { 0x334, 0x00000003 },
++    { 0x340, 0x00000007 },
++    { 0x350, 0x02000880 },
++    { 0x360, 0x02000740 },
++    { 0x368, 0x02000780 },
++    { 0x378, 0x02000600 },
++    { 0x390, 0x02000820 },
++    { 0x398, 0x02000800 },
++    { 0x3a0, 0x02000900 },
++    { 0x3b0, 0x02000100 },
++    { 0x3b8, 0x3f800000 },
++    { 0x500, 0xc87a9835 },
++    { 0x504, 0x01403939 },
++    { 0x508, 0x00000030 },
++    { 0x510, 0x210b1293 },
++    { 0x514, 0x00e43c60 },
++    { 0x520, 0x08220019 },
++    { 0x524, 0x841f0018 },
++    { 0x528, 0x4000027b },
++    { 0x52c, 0x0240ffae },
++    { 0x530, 0xc0a00000 },
++    { 0x534, 0x0000004f },
++    { 0x538, 0x0000ffff },
++    { 0x540, 0x08220019 },
++    { 0x544, 0x841f0018 },
++    { 0x548, 0x4000027b },
++    { 0x54c, 0x0240ffae },
++    { 0x550, 0xc0a00000 },
++    { 0x554, 0xfffffc4f },
++    { 0x558, 0x0000ffff },
++    { 0x600, 0x02000505 },
++    { 0x608, 0x00010001 },
++    { 0x60c, 0x00010000 },
++    { 0x610, 0x00020400 },
++    { 0x620, 0x0700ffff },
++    { 0x624, 0x02f00000 },
++    { 0x638, 0xf0122122 },
++    { 0x700, 0x000f000f },
++    { 0x708, 0x328bb688 },
++    { 0x710, 0x00000688 },
++    { 0x720, 0x02000a00 },
++    { 0x728, 0x00000040 },
++    { 0x72c, 0x00000400 },
++    { 0x740, 0x02000700 },
++    { 0x780, 0x00000003 },
++    { 0x788, 0x00000999 },
++    { 0x800, 0x2dea2200 },
++    { 0x820, 0x02000881 },
++    { 0x828, 0x00000010 },
++    { 0x82c, 0x00000040 },
++    { 0x88c, 0x3f800000 },
++    { 0x890, 0x41800000 },
++    { 0x89c, 0x3f800000 },
++    { 0x8a4, 0x41800000 },
++    { 0x8ac, 0x3f800000 },
++    { 0x8b0, 0x41800000 },
++    { 0x8b4, 0x41800000 },
++    { 0x8bc, 0x3f800000 },
++    { 0x900, 0xff800000 },
++    { 0x904, 0xff800000 },
++    { 0x908, 0x7f800000 },
++    { 0x90c, 0x7f800000 },
++    { 0x914, 0x3f800000 },
++    { 0x91c, 0x000f000f },
+diff --git a/iokit/KernelConfigTables.cpp b/iokit/KernelConfigTables.cpp
+index 13f9588..90370af 100644
+--- a/iokit/KernelConfigTables.cpp
++++ b/iokit/KernelConfigTables.cpp
+@@ -94,6 +94,14 @@ const char * gIOKernelConfigTables =
+     "     'IOProviderClass' = IOResources;"
+     "     'IOMatchCategory' = SweetBattery;"
+     "   },"
++#endif
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++    "   {"
++    "     'IOClass'         = A5XELTEGPU;"
++    "     'IOProviderClass' = IOPlatformDevice;"
++    "     'IONameMatch'     = 'samsung,exynos7580-mali';"
++    "     'IOProbeScore'    = 10000:32;"
++    "   },"
+ #endif
+     "   {"
+     "     'IOClass'         = IOPanicPlatform;"
+diff --git a/iokit/conf/files.arm64 b/iokit/conf/files.arm64
+index acc9ae0..4a5f5f4 100644
+--- a/iokit/conf/files.arm64
++++ b/iokit/conf/files.arm64
+@@ -15,6 +15,7 @@ iokit/Kernel/arm/SweetKeyStore.cpp                               optional iokitc
+ iokit/Kernel/arm/SweetWatchdog.cpp                               optional iokitcpp
+ iokit/Kernel/arm/SweetSurface.cpp                                optional iokitcpp
+ iokit/Kernel/arm/SweetFramebuffer.cpp                            optional iokitcpp
++iokit/Kernel/arm/A5XELTEGPU.cpp                                 optional iokitcpp
+ iokit/Kernel/arm/SweetBattery.cpp                                optional iokitcpp
+ iokit/Kernel/arm/hid/SweetHID.cpp                                optional iokitcpp
+ iokit/Kernel/arm/hid/IOHIDEvent.cpp                              optional iokitcpp
