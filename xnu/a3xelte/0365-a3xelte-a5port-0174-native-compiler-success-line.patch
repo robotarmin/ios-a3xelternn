@@ -1,6 +1,6 @@
-a3xelte: port of A5 donor 0174 (donor 0174) onto the A3 series
+a3xelte: A5 donor port - port 0174
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/A5XELTEGPUResources.h b/iokit/Kernel/arm/A5XELTEGPUResources.h
 index 6115372..f5415a2 100644
@@ -192,39 +192,39 @@ index 60488ad..4d63ac4 100644
      A5GPUClientHeader header;
      uint32_t maxResources;
 diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
-index fc49c49..8c24eaf 100644
+index fc49c49..f9fddb0 100644
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
-@@ -106,6 +106,10 @@ class AppleCLCD : public IOMobileFramebuffer {
- 	OSDeclareDefaultStructors(AppleCLCD);
+@@ -110,6 +110,10 @@ class AppleCLCD : public IOMobileFramebuffer {
+ 	uint64_t            fVsyncCount;
  
- 	IOWorkLoop         *fWorkLoop;
+ 	static void vsyncFired(OSObject *owner, IOTimerEventSource *sender);
 +#if defined(ARM64_BOARD_CONFIG_A5XELTE)
 +	static IOReturn compilerSuccessAction(OSObject *, void *, void *, void *, void *);
 +	IOReturn drawCompilerSuccessLine(); /* framebuffer lock/workloop held */
 +#endif
- 	IOTimerEventSource *fVsync;
- 	uint64_t            fVsyncCount;
  
-@@ -127,6 +131,7 @@ public:
- 	bool          fDirty;
- 	uint64_t      fPendingAt;     /* SwapEnd time for latest pending record */
- 	uint32_t      fFlushTicks;    /* vsync ticks between panel copies */
-+	bool          fCompilerComplete; /* signed compiler published both verified pairs */
- #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ public:
+ 	uint64_t      fPhys;
+@@ -131,6 +135,7 @@ public:
  	bool          fPerfLog;       /* A5-only copy timing; never on the donor */
  	bool          fGPUCopy;       /* opt-in exact full-frame Mali copy */
-@@ -154,9 +159,79 @@ public:
- 	uint32_t      fFadeStep;      /* fade-out steps done while off */
- 
- 	bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
+ 	bool          fGPUUncertain;  /* live panel DMA might still be in flight */
++	bool          fCompilerComplete; /* signed compiler published both verified pairs */
+ 	uint64_t      fPerfFrames;
+ 	uint64_t      fPerfBytes;
+ 	uint64_t      fPerfNS;
+@@ -158,10 +163,80 @@ public:
+ 	void removeClient(IOMobileFramebufferUserClient *client);
+ 	void swap(const uint8_t *rec);
+ 	uint64_t present(const uint8_t *rec);
 +#if defined(ARM64_BOARD_CONFIG_A5XELTE)
 +	IOReturn compilerSuccess();
 +#endif
- 	void addClient(IOMobileFramebufferUserClient *client);
- 	void removeClient(IOMobileFramebufferUserClient *client);
- 	void swap(const uint8_t *rec);
-+
+ };
+ 
+ OSDefineMetaClassAndStructors(AppleCLCD, IOMobileFramebuffer);
+ 
 +#if defined(ARM64_BOARD_CONFIG_A5XELTE)
 +/* One boot-lifetime reference, published only after framebuffer setup. */
 +static AppleCLCD *gA5CompilerFramebuffer = nullptr;
@@ -291,32 +291,33 @@ index fc49c49..8c24eaf 100644
 +	    kIOReturnNotReady;
 +}
 +#endif
- 	uint64_t present(const uint8_t *rec);
- };
++
+ class IOMobileFramebufferUserClient : public IOUserClient {
+ 	OSDeclareDefaultStructors(IOMobileFramebufferUserClient);
  
-@@ -258,6 +333,7 @@ AppleCLCD::start(IOService *provider)
- 	fPixels = fSurface != NULL ? fSurface->kernelAddress() : 0;
- 	fWorkLoop = IOWorkLoop::workLoop();
- 	if (fLock == NULL || fClients == NULL || fPixels == 0 || fWorkLoop == NULL) {
+@@ -290,6 +365,7 @@ AppleCLCD::start(IOService *provider)
+ 	int gpuCopy = (int)a5xelte_fast_opt("a5fb_gpu");
+ 	fGPUCopy = gpuCopy == 1;
+ 	fGPUUncertain = false;
 +	fCompilerComplete = false;
- 		IOLog("SWEET FB: setup failed\n");
- 		OSSafeReleaseNULL(fSurface);    /* stays published: also held by the table */
- 		OSSafeReleaseNULL(fWorkLoop);
-@@ -283,6 +359,10 @@ AppleCLCD::start(IOService *provider)
- 	fPerfFrames = fPerfBytes = fPerfNS = fPerfMaxNS = 0;
- 	fPerfSwaps = fPerfDropped = fPerfAgeNS = fPerfMaxAgeNS = 0;
- 	fPerfGPUFrames = fPerfGPUBytes = fPerfCPUFrames = fPerfCPUBytes = 0;
+ #endif
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 	if (hz == 0) {
+@@ -315,6 +391,10 @@ AppleCLCD::start(IOService *provider)
+ 	    hz, 60 / fFlushTicks, fPerfLog ? "on" : "off");
+ 	IOLog("A5XELTE FB: full-frame GPU copy %s\n",
+ 	    fGPUCopy ? "opt-in" : "off");
 +	retain();
 +	if (!__sync_bool_compare_and_swap(&gA5CompilerFramebuffer,
 +	    static_cast<AppleCLCD *>(nullptr), this))
 +		release();
- 	fPerfGPUIneligible = fPerfGPURect = fPerfGPUSource = fPerfGPUFallback = 0;
- 	fPerfWindowStart = mach_absolute_time();
- 	sweet_surface_perf_snapshot(&fPerfSurfaceStart);
-@@ -373,6 +453,13 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
- 		IOMobileFramebufferUserClient *client =
- 		    (IOMobileFramebufferUserClient *)fb->fClients->getObject(i);
- 		client->notify(SWEET_FB_NOTIFY_VSYNC, values, 6);
+ #endif
+ 	return true;
+ }
+@@ -457,6 +537,13 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+ 		IOFreeData(rec, SWEET_FB_SWAP_REC_SIZE);
+ 	}
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
 +	/* Keep only the completion stripe over later swaps. The compiler-only
 +	 * selector is the sole transition setting this flag; boot/start/error and
 +	 * timeout paths never enable it. The rest of the current frame is intact. */
@@ -324,6 +325,6 @@ index fc49c49..8c24eaf 100644
 +	if (fb->fCompilerComplete)
 +		(void)fb->drawCompilerSuccessLine();
 +	IOLockUnlock(fb->fLock);
- 	}
- 	if (fb->fPowerOff) {
- 		/* A fragment timeout may still be writing DECON's live buffer. */
+ 	/* Aggregate after 300 callbacks. SwapEnd and IOSurface rates distinguish
+ 	 * upstream software composition from a slow final panel copy. */
+ 	if (fb->fPerfLog && (count % 300) == 0) {

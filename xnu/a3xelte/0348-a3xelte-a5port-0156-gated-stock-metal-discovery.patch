@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0156 (donor 0156) onto the A3 series
+a3xelte: A5 donor port - port 0156
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
-index 9dcb9e4..7f1afbe 100644
+index 9dcb9e4..453c28e 100644
 --- a/iokit/Kernel/arm/A5XELTEGPU.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
 @@ -28,6 +28,14 @@
@@ -87,9 +87,9 @@ index 9dcb9e4..7f1afbe 100644
       */
      int resourceClient = 0;
      if (enabled == 8 &&
-@@ -881,6 +937,14 @@ a5g3d_reset_private_texture(IOBufferMemoryDescriptor *backing)
-         source[i] = kA5G3DFragmentRed;
-         output[i] = 0x5a5a5a5a;
+@@ -827,6 +883,14 @@ A5XELTEGPU::start(IOService *provider)
+     if (enabled >= 2) {
+         a5g3d_probe_existing_power(this, enabled, fTestMemory, fRuntimeGPU);
      }
 +#if A5_MALI_FULL_METAL_PROVIDER_READY
 +    int stockMetal = 0;
@@ -101,4 +101,4 @@ index 9dcb9e4..7f1afbe 100644
 +#endif
      return true;
  }
- 
+ #endif /* ARM64_BOARD_CONFIG_A5XELTE */

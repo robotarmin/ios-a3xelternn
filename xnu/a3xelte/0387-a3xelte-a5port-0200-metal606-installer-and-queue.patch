@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0200 (donor 0200) onto the A3 series
+a3xelte: A5 donor port - port 0200
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
-index f65b914..fc77291 100644
+index a0bfc4e..e1436e9 100644
 --- a/bsd/kern/a5xelte_metal_bundle_installer.inc
 +++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
 @@ -267,6 +267,7 @@ a5metal_install_path_allowed(const char *path)
@@ -11,9 +11,9 @@ index f65b914..fc77291 100644
  	    !strcmp(path, "/usr/libexec/a5shader/generic604.json") ||
  	    !strcmp(path, "/usr/libexec/a5shader/generic605.json") ||
 +	    !strcmp(path, "/usr/libexec/a5shader/generic606.json") ||
+ 	    !strcmp(path, "/System/Library/LaunchDaemons/com.orhunnx.a5shader-compile.plist"));
+ }
  
- /* Preflight every stream before creating directories or changing any file.
-  * Keep raw output, compiled-in payload and per-file bounds independent. */
 diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
 index 5a9b361..bf64ece 100644
 --- a/iokit/Kernel/arm/A5XELTENativeQueue.inc

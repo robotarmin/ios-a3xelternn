@@ -1,6 +1,6 @@
-a3xelte: port of A5 donor 0175 (donor 0175) onto the A3 series
+a3xelte: A5 donor port - port 0175
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/A5XELTEDownsampleSelftest.inc b/iokit/Kernel/arm/A5XELTEDownsampleSelftest.inc
 index 7fe7f42..b853e43 100644
@@ -16,7 +16,7 @@ index 7fe7f42..b853e43 100644
      if (!service || !gpu || !storage || storage != gA5G3DQueueBacking ||
          service != gA5G3DQueueOwner || gpu != gA5G3DQueueGPU ||
 diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
-index b348a0f..5936895 100644
+index ffd0f20..41d7c0d 100644
 --- a/iokit/Kernel/arm/A5XELTEGPU.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
 @@ -64,7 +64,7 @@ a5g3d_write32(vm_offset_t base, vm_offset_t offset, uint32_t value)
@@ -37,23 +37,23 @@ index b348a0f..5936895 100644
      if (!storage || !storage->getBytesNoCopy()) {
          service->setProperty("A5G3DJobResult", "allocation-failed");
          return false;
-@@ -792,6 +792,7 @@ a5g3d_probe_existing_power(IOService *service, int mode,
-     }
+@@ -749,6 +749,7 @@ a5g3d_try_private_job(IOService *service, vm_offset_t gpu, vm_offset_t cmu,
+ }
  
-     const vm_size_t gpuSize = runJob ? 0x3000 : 0x1000;
+ #include "A5XELTEDownsampleSelftest.inc"
 +#include "A5XELTEShaderSuite.inc"
-     vm_offset_t gpu = ml_io_map_unmappable(0x11400000, gpuSize, VM_WIMG_IO);
-     if (!gpu) {
-         service->setProperty("A5G3DProbeResult", "gpu-map-failed");
-@@ -856,6 +857,8 @@ a5g3d_register_stock_metal_proxy(IOService *privateGPU)
- {
-     A5XELTEGPUAccelerator *proxy = OSTypeAlloc(A5XELTEGPUAccelerator);
-     if (!proxy)
+ 
+ static void
+ a5g3d_probe_existing_power(IOService *service, int mode,
+@@ -813,6 +814,8 @@ a5g3d_probe_existing_power(IOService *service, int mode,
+             mode >= 4, mode == 5, mode == 6, mode == 7 || mode == 8);
+     if (mode == 8 && completed)
+         a5g3d_downsample4_selftest(service, gpu, storage);
 +    if (mode == 8 && completed && gA5G3DQueueState == 0)
 +        a5g3d_shader_suite(service, gpu, storage);
-         return false;
-     if (!proxy->init()) {
-         proxy->release();
+     if (mode == 8 && completed && gA5G3DQueueState == 0 &&
+         gA5G3DQueueOwner == service) {
+         /* Keep the GPU register mapping and pinned AS0 backing for
 diff --git a/iokit/Kernel/arm/A5XELTEShaderSuite.inc b/iokit/Kernel/arm/A5XELTEShaderSuite.inc
 new file mode 100644
 index 0000000..15d878c

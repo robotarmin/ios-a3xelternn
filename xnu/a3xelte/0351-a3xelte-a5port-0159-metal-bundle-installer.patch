@@ -1,6 +1,6 @@
-a3xelte: port of A5 donor 0159 (donor 0159) onto the A3 series
+a3xelte: A5 donor port - port 0159
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/.gitignore b/.gitignore
 index a2e03ca..74a5a8b 100644
@@ -230,7 +230,7 @@ index 0000000..0d6f05a
 +}
 +#endif /* ARM64_BOARD_CONFIG_A5XELTE */
 diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
-index 75f09a4..81e36c8 100644
+index 75f09a4..0f1a64c 100644
 --- a/bsd/kern/bsd_init.c
 +++ b/bsd/kern/bsd_init.c
 @@ -206,6 +206,8 @@ void * get_user_regs(thread_t);         /* XXX kludge for <machine/thread.h> */
@@ -242,17 +242,17 @@ index 75f09a4..81e36c8 100644
  void loopattach(void);                  /* XXX */
  
  void ipc_task_enable(task_t task);
-@@ -1007,6 +1009,10 @@ bsd_init(void)
+@@ -1006,6 +1008,10 @@ bsd_init(void)
+ 		devfs_kernel_mount(mounthere);
  	}
  #endif /* DEVFS */
- 
 +#if defined(ARM64_BOARD_CONFIG_A5XELTE)
 +	a5metal_install_start();
 +#endif
 +
+ 
  #if CONFIG_BASESYSTEMROOT
  #if CONFIG_IMAGEBOOT
- 	if (bsdmgroot_bootable()) {
 diff --git a/bsd/vfs/vfs_subr.c b/bsd/vfs/vfs_subr.c
 index b975a24..8e26332 100644
 --- a/bsd/vfs/vfs_subr.c

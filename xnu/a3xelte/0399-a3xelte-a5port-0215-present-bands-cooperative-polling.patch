@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0215 (donor 0215 (ported)) onto the A3 series
+a3xelte: A5 donor port - port 0215
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
-index 5936895..44f30a5 100644
+index 41d7c0d..09e273e 100644
 --- a/iokit/Kernel/arm/A5XELTEGPU.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
 @@ -22,6 +22,7 @@
@@ -31,7 +31,7 @@ index 5936895..44f30a5 100644
      if (!((jobIRQ & slotMask) || mmuIRQ || (gpuIRQ & 0x81))) {
          a5g3d_queue_capture_fault(gpu, slot, fence, "poll-timeout",
 diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
-index d70214f..e99c3d2 100644
+index bc03575..6deb247 100644
 --- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 @@ -10,6 +10,7 @@
@@ -59,7 +59,7 @@ index d70214f..e99c3d2 100644
      if (completion) {
          completion->jobIRQ = jobIRQ;
 diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
-index 6512704..d6e453a 100644
+index 6512704..7231ef9 100644
 --- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
 @@ -11,7 +11,9 @@
@@ -92,14 +92,14 @@ index 6512704..d6e453a 100644
  {
      if (!backing || backing->getLength() < 0x10000 ||
          !backing->getBytesNoCopy())
-@@ -86,6 +92,7 @@ prepare_full_frame_fixture(IOBufferMemoryDescriptor *backing)
+@@ -81,6 +87,7 @@ prepare_full_frame_fixture(IOBufferMemoryDescriptor *backing)
+     fragment[4] = 0x00020013;
+     /* FRAGMENT_JOB payload (Mesa v4.xml): bound min x/y at +32, max at +36,
+      * in 16-pixel tiles (pan_fragment.c: (size - 1) >> 4), framebuffer at +40.
++    if(!a5present_scissor(word_at(bytes,0x900),fragment,1080,1920,band))return false;
+      * The private fixture leaves both zero, i.e. tile 0,0 only: boot 15 ran
+      * full-frame jobs that wrote just the top-left 16x16 of the panel. */
      fragment[8] = 0;
-     fragment[9] = ((kA5G3DFrameHeight - 1) >> 4) << 16 |
-         ((kA5G3DFrameWidth - 1) >> 4);    /* 79 << 16 | 44 */
-+    if(!a5present_scissor(word_at(bytes,0x900),fragment,kA5G3DFrameWidth,kA5G3DFrameHeight,band))return false;
-     bzero(word_at(bytes, kPolygon), 4096);
-     word_at(bytes, kPolygon)[128] = 0xa0000000;
-     bzero(word_at(bytes, 0x300), 16);
 @@ -95,8 +102,9 @@ prepare_full_frame_fixture(IOBufferMemoryDescriptor *backing)
  }
  
@@ -127,7 +127,7 @@ index 6512704..d6e453a 100644
 +            shadowReady=gPanelShadow && pixels && source->memory->performOperation(
 +                kIOMemoryIncoherentIOFlush,0,kA5G3DFrameSourceBytes)==kIOReturnSuccess;
 +            if(shadowReady)shadowReady=a5present_band(pixels,source->allocSize,source->bytesPerRow,
-+                gPanelShadow,kA5G3DFramePanelBytes,kA5G3DFrameWidth,kA5G3DFrameHeight,gPanelShadowValid,&band);
++                gPanelShadow,kA5G3DFramePanelBytes,1080,1920,gPanelShadowValid,&band);
 +            if(!shadowReady){gPanelShadowValid=false;band={0,kA5G3DFrameHeight};}
 +            if(shadowReady && band.first==band.end){
 +                ++gUnchangedFrames;result=kA5G3DFramePresentUnchanged;
@@ -147,12 +147,12 @@ index 6512704..d6e453a 100644
                      source->id, tilerDone.fence, fragmentDone.fence,
                      gPresentedFrames);
              result = kA5G3DFramePresentCompleted;
-+            const uint64_t transferred=(uint64_t)kA5G3DFrameWidth*(band.end-band.first)*4;
++            const uint64_t transferred=(uint64_t)1080*(band.end-band.first)*4;
 +            if(copiedBytes)*copiedBytes=transferred;
 +            if(shadowReady){
-+                a5present_remember(pixels,source->bytesPerRow,gPanelShadow,kA5G3DFrameWidth,band);
++                a5present_remember(pixels,source->bytesPerRow,gPanelShadow,1080,band);
 +                gPanelShadowValid=true;
-+                if(band.first || band.end!=kA5G3DFrameHeight)++gBandFrames;
++                if(band.first || band.end!=1920)++gBandFrames;
 +                gBandBytes+=transferred;
 +                if(++gComparedFrames<=8 || !(gComparedFrames&63))IOLog(
 +                    "A5XELTE G3D present: compared=%llu partial=%llu unchanged=%llu bytes=%llu rows=%u..%u\n",
@@ -170,18 +170,6 @@ index 6512704..d6e453a 100644
      a5g3d_frame_map_end(&lease);
      return result;
  }
-diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.h b/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
-index e05d0c2..9fe612e 100644
---- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
-+++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
-@@ -11,6 +11,7 @@ enum A5G3DFramePresentStatus {
-     kA5G3DFramePresentCompleted,
-     kA5G3DFramePresentCPUFallback,
-     kA5G3DFramePresentDMAUncertain,
-+    kA5G3DFramePresentUnchanged,
- };
- 
- /* Only accepts a complete, one-layer 720x1280 BGRA producer surface (A3; A5: 1080x1920). */
 diff --git a/iokit/Kernel/arm/A5XELTEGPUPoll.h b/iokit/Kernel/arm/A5XELTEGPUPoll.h
 new file mode 100644
 index 0000000..dbb603a
@@ -257,10 +245,10 @@ index 0000000..2696915
 +}
 +#endif
 diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
-index 9d39621..e0bd55c 100644
+index 7735a9b..a5c1558 100644
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
-@@ -523,6 +523,9 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+@@ -516,6 +516,9 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
  		}
  		IOLockUnlock(fb->fLock);
  		if (step <= 6) {

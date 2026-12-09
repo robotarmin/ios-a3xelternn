@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0203 (donor 0203) onto the A3 series
+a3xelte: A5 donor port - port 0203
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
-index fc77291..1cdbb9e 100644
+index e1436e9..396c190 100644
 --- a/bsd/kern/a5xelte_metal_bundle_installer.inc
 +++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
 @@ -245,11 +245,65 @@ a5metal_install_app_parent(const char *path, unsigned int before)
@@ -73,7 +73,7 @@ index fc77291..1cdbb9e 100644
  	    !strcmp(path, "/System/Library/Extensions/A5MaliMetal.bundle/A5MaliMetal") ||
  	    !strcmp(path, "/System/Library/Extensions/A5MaliMetal.bundle/Info.plist") ||
  	    !strcmp(path, "/System/Library/Extensions/A5MaliMetal.bundle/_CodeSignature/CodeResources") ||
-@@ -301,6 +355,41 @@ a5metal_install_preflight(unsigned char *buffer)
+@@ -303,6 +357,41 @@ a5metal_install_preflight(unsigned char *buffer)
  			}
  		}
  	}
@@ -115,7 +115,7 @@ index fc77291..1cdbb9e 100644
  #endif
  	for (unsigned int i = 0;
  	    i < sizeof(a5metal_install_files) / sizeof(a5metal_install_files[0]); i++) {
-@@ -329,6 +418,19 @@ a5metal_install_preflight(unsigned char *buffer)
+@@ -333,6 +422,19 @@ a5metal_install_preflight(unsigned char *buffer)
  			}
  #else
  			return EINVAL;
@@ -135,7 +135,7 @@ index fc77291..1cdbb9e 100644
  #endif
  		}
  		raw_total += file->size;
-@@ -374,6 +476,16 @@ a5metal_install_mkdir(const char *path, vfs_context_t ctx, mount_t rootmount)
+@@ -378,6 +480,16 @@ a5metal_install_mkdir(const char *path, vfs_context_t ctx, mount_t rootmount)
  	if (nd.ni_vp != NULLVP) {
  		vp = nd.ni_vp;
  		error = vnode_isdir(vp) && vnode_mount(vp) == rootmount ? 0 : ENOTDIR;
@@ -152,7 +152,7 @@ index fc77291..1cdbb9e 100644
  	} else if (nd.ni_dvp == NULLVP || vnode_mount(nd.ni_dvp) != rootmount) {
  		error = EXDEV;
  	} else {
-@@ -444,6 +556,18 @@ a5metal_install_file(const struct a5metal_install_file *file,
+@@ -448,6 +560,18 @@ a5metal_install_file(const struct a5metal_install_file *file,
  		error = EMLINK;
  		goto out;
  	}
@@ -171,7 +171,7 @@ index fc77291..1cdbb9e 100644
  	same = va.va_data_size == file->size;
  	for (offset = 0;; offset += count) {
  		error = a5metal_install_stream_next(&stream, buffer, &data, &count);
-@@ -542,6 +666,17 @@ a5metal_install_existing(const char *path, bool directory, vfs_context_t ctx,
+@@ -546,6 +670,17 @@ a5metal_install_existing(const char *path, bool directory, vfs_context_t ctx,
  			error = EMLINK;
  		}
  	}
@@ -189,7 +189,7 @@ index fc77291..1cdbb9e 100644
  	nameidone(&nd);
  	if (nd.ni_dvp != NULLVP) {
  		vnode_put(nd.ni_dvp);
-@@ -579,6 +714,18 @@ a5metal_install_destination_preflight(vfs_context_t ctx, mount_t rootmount)
+@@ -583,6 +718,18 @@ a5metal_install_destination_preflight(vfs_context_t ctx, mount_t rootmount)
  			}
  		}
  	}
@@ -208,7 +208,7 @@ index fc77291..1cdbb9e 100644
  #endif
  	for (unsigned int i = 0; i < sizeof(a5metal_install_files) /
  	    sizeof(a5metal_install_files[0]); i++) {
-@@ -606,7 +753,7 @@ a5metal_install_destination_preflight(vfs_context_t ctx, mount_t rootmount)
+@@ -610,7 +757,7 @@ a5metal_install_destination_preflight(vfs_context_t ctx, mount_t rootmount)
  	return 0;
  }
  
@@ -217,7 +217,7 @@ index fc77291..1cdbb9e 100644
  static int
  a5metal_install_directory_metadata(const struct a5metal_install_directory *dir,
      vfs_context_t ctx, mount_t rootmount)
-@@ -691,6 +838,13 @@ a5metal_install_payload(void)
+@@ -695,6 +842,13 @@ a5metal_install_payload(void)
  			}
  		}
  	}
@@ -231,7 +231,7 @@ index fc77291..1cdbb9e 100644
  #endif
  	for (index = 0; index < sizeof(a5metal_install_files) / sizeof(a5metal_install_files[0]); index++) {
  		if (!a5metal_install_apps_enabled && a5metal_install_app_path(a5metal_install_files[index].path, false)) {
-@@ -718,6 +872,15 @@ a5metal_install_payload(void)
+@@ -722,6 +876,15 @@ a5metal_install_payload(void)
  		printf("A5XELTE Apps install: display bundles installed directories=%lu error=0\n",
  		    sizeof(a5metal_install_directories) / sizeof(a5metal_install_directories[0]));
  	}

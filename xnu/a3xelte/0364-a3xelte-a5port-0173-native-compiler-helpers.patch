@@ -1,28 +1,38 @@
-a3xelte: port of A5 donor 0173 (donor 0173) onto the A3 series
+a3xelte: A5 donor port - port 0173
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/dev/mem.c b/bsd/dev/mem.c
-index 2c52e49..adbcf73 100644
+index 2c52e49..8595740 100644
 --- a/bsd/dev/mem.c
 +++ b/bsd/dev/mem.c
-@@ -394,3 +394,8 @@ iskmemdev(dev_t dev)
- {
- 	return major(dev) == 3 && minor(dev) < 2;
- }
+@@ -173,6 +173,7 @@ static int sweet_null_parsed;
+ /* Separate budgets keep a failing daemon from hiding the one-shot probe. */
+ static volatile UInt32 a5_null_chunks;
+ static volatile UInt32 a5_probe_null_chunks;
 +static volatile UInt32 a5_compiler_null_chunks;
-+			}
+ #endif
+ 
+ static bool
+@@ -202,6 +203,10 @@ sweet_null_tee(char *name, size_t len)
+ 				chunks = &a5_probe_null_chunks;
+ 				limit = 64;
+ 			}
 +			if (!strcmp(name, "a5shader-compile")) {
 +				chunks = &a5_compiler_null_chunks;
 +				limit = 128;
++			}
+ 			do {
+ 				old = *chunks;
+ 				if (old >= limit) {
 diff --git a/bsd/kern/sweet_amfi.c b/bsd/kern/sweet_amfi.c
-index 7e4c2f5..0cc8f34 100644
+index 7e4c2f5..4c8aed3 100644
 --- a/bsd/kern/sweet_amfi.c
 +++ b/bsd/kern/sweet_amfi.c
-@@ -470,3 +470,26 @@ sweet_amfi_policy_register(void)
- #endif
- }
- #endif /* SWEET || A5XELTE */
+@@ -308,6 +308,29 @@ sweet_amfi_vnode_check_signature(struct vnode *vp, __unused struct label *label,
+ 			printf("A5XELTE Metal: signed local probe platform authorization\n");
+ 		}
+ 	}
 +	int compiler = 0;
 +	if (identity && PE_parse_boot_argn("a5compiler", &compiler, sizeof(compiler)) && compiler == 1 &&
 +	    sweet_entitlements_bool(cs_blob->csb_entitlements, "platform-application") &&
@@ -46,3 +56,6 @@ index 7e4c2f5..0cc8f34 100644
 +		}
 +	}
 +
+ #endif
+ 	return 0;
+ }

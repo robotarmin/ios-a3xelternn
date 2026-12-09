@@ -1,6 +1,6 @@
-a3xelte: port of A5 donor 0163 (donor 0163) onto the A3 series
+a3xelte: A5 donor port - port 0163
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/.gitignore b/.gitignore
 index 74a5a8b..89c83c0 100644
@@ -230,7 +230,7 @@ index 0000000..d1943f6
 +#endif
 +}
 diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
-index 31ac635..aa42338 100644
+index 8b2d6d5..f5da812 100644
 --- a/iokit/Kernel/arm/A5XELTEGPU.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
 @@ -291,7 +291,9 @@ a5g3d_queue_submit(IOService *service, vm_offset_t gpu,

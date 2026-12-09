@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0217 (donor 0217) onto the A3 series
+a3xelte: A5 donor port - port 0217
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
-index e99c3d2..ea0db83 100644
+index 6deb247..e2fe7fa 100644
 --- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 @@ -834,8 +834,10 @@ a5g3d_as1_submit(A5G3DAS1Context *ctx,
@@ -19,7 +19,7 @@ index e99c3d2..ea0db83 100644
          status == kAS1SubmitTimeout) {
          ctx->poisoned = true;
 diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
-index d6e453a..31f2dd6 100644
+index 7231ef9..9f2394e 100644
 --- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
 @@ -23,6 +23,7 @@ static uint64_t gPresentedFrames;
@@ -45,10 +45,10 @@ index d6e453a..31f2dd6 100644
 @@ -214,7 +216,7 @@ a5g3d_frame_present(SweetSurface *source,uint64_t *copiedBytes)
              if(copiedBytes)*copiedBytes=transferred;
              if(shadowReady){
-                 a5present_remember(pixels,source->bytesPerRow,gPanelShadow,kA5G3DFrameWidth,band);
+                 a5present_remember(pixels,source->bytesPerRow,gPanelShadow,1080,band);
 -                gPanelShadowValid=true;
 +                gPanelEpoch=panelEpoch;gPanelShadowValid=true;
-                 if(band.first || band.end!=kA5G3DFrameHeight)++gBandFrames;
+                 if(band.first || band.end!=1920)++gBandFrames;
                  gBandBytes+=transferred;
                  if(++gComparedFrames<=8 || !(gComparedFrames&63))IOLog(
 diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
@@ -68,7 +68,7 @@ index 43ffb0a..913896a 100644
          ctx->poisoned=true;a5g3d_queue_poison(owner,token);
          IOLog("A5XELTE G3D native: uncertain job; AS1 resources pinned until reboot\n");
 diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
-index e0bd55c..7078fe4 100644
+index a5c1558..352e1ee 100644
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
 @@ -805,7 +805,7 @@ AppleCLCD::present(const uint8_t *rec, bool *complete)

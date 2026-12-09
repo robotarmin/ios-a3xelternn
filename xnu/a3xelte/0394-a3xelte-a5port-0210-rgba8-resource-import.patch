@@ -1,6 +1,6 @@
-a3xelte: port of A5 donor 0210 (donor 0210) onto the A3 series
+a3xelte: A5 donor port - port 0210
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/A5XELTEGPUResources.h b/iokit/Kernel/arm/A5XELTEGPUResources.h
 index 845afdb..a5b4481 100644

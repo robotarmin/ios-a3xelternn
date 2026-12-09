@@ -1,4 +1,6 @@
-a3xelte: port of A5 donor 0214 (consistent iOS identity) onto the A3 series
+a3xelte: A5 donor port - port 0214
+
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/kern/kern_mib.c b/bsd/kern/kern_mib.c
 index ac1eba0..a489852 100644

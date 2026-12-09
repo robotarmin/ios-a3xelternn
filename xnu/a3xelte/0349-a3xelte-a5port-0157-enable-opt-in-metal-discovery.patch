@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0157 (donor 0157) onto the A3 series
+a3xelte: A5 donor port - port 0157
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
-index 7f1afbe..31ac635 100644
+index 453c28e..8b2d6d5 100644
 --- a/iokit/Kernel/arm/A5XELTEGPU.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
 @@ -28,12 +28,12 @@
@@ -37,9 +37,9 @@ index 7f1afbe..31ac635 100644
   * No Apple IOGPU or AGX behavior is inherited or implied here.
   */
  class IOAcceleratorES : public IOService {
-@@ -937,7 +937,7 @@ a5g3d_reset_private_texture(IOBufferMemoryDescriptor *backing)
-         source[i] = kA5G3DFragmentRed;
-         output[i] = 0x5a5a5a5a;
+@@ -883,7 +883,7 @@ A5XELTEGPU::start(IOService *provider)
+     if (enabled >= 2) {
+         a5g3d_probe_existing_power(this, enabled, fTestMemory, fRuntimeGPU);
      }
 -#if A5_MALI_FULL_METAL_PROVIDER_READY
 +#if A5_MALI_STOCK_METAL_DISCOVERY

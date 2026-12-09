@@ -1,0 +1,18 @@
+a3xelte: A5 donor port - keep a5g3d_reset_private_texture inside the A5XELTEGPUQueue.h guard (as in the A5 tree)
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUQueue.h b/iokit/Kernel/arm/A5XELTEGPUQueue.h
+index cd46e07..ebb4692 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUQueue.h
++++ b/iokit/Kernel/arm/A5XELTEGPUQueue.h
+@@ -61,9 +61,10 @@ A5G3DQueueStatus a5g3d_queue_submit(IOService *owner, vm_offset_t gpuMMIO,
+     IOBufferMemoryDescriptor *backing, uint8_t *cpuBytes,
+     const A5G3DQueueRequest &request, A5G3DQueueCompletion *completion);
+ 
+-#endif
+ /* Rebuild the known-good private T720 fixture before reusing its GPU-writable
+  * job headers and polygon/vertex scratch. Runtime callers hold a reservation.
+  */
+ bool a5g3d_reset_private_texture(IOBufferMemoryDescriptor *backing);
+ 
++#endif
++

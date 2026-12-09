@@ -1,0 +1,288 @@
+a3xelte: A5 donor port - port 0195 0196 0205 merged + 0164 flush ranges
+
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
+
+diff --git a/bsd/dev/mem.c b/bsd/dev/mem.c
+index 688e763..5bd542d 100644
+--- a/bsd/dev/mem.c
++++ b/bsd/dev/mem.c
+@@ -196,6 +196,11 @@ a5_backboardd_tee(UInt32 pid)
+ }
+ static volatile UInt32 a5_probe_null_chunks;
+ static volatile UInt32 a5_compiler_null_chunks;
++static volatile UInt32 a5_springboard_null_chunks;
++static volatile UInt32 a5_poster_null_chunks;
++static volatile UInt32 a5_assets_null_chunks;
++static volatile UInt32 a5_user_null_chunks, a5_deleted_null_chunks, a5_misagent_null_chunks;
++static int a5_ui_diag;
+ #endif
+ 
+ static bool
+@@ -209,6 +214,12 @@ sweet_null_tee(char *name, size_t len)
+ 			strlcpy(sweet_null_names, "backboardd,SpringBoard", sizeof(sweet_null_names));
+ #endif
+ 		}
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++		PE_parse_boot_argn("a5uidiag", &a5_ui_diag, sizeof(a5_ui_diag));
++		if (a5_ui_diag) strlcpy(sweet_null_names,
++		    "backboardd,SpringBoard,PosterBoard,assetsd,usermanagerd,deleted,misagent,a5mali-metal-probe,a5shader-compile",
++		    sizeof(sweet_null_names));
++#endif
+ 		sweet_null_parsed = 1;
+ 	}
+ 	proc_selfname(name, (int)len);
+@@ -224,6 +235,24 @@ sweet_null_tee(char *name, size_t len)
+ 			/* Preserve the first real frame and callback/wait evidence past
+ 			 * routine startup output; keep the producer budget bounded. */
+ 			if (!strcmp(name, "backboardd")) return a5_backboardd_tee((UInt32)proc_selfpid());
++			if (a5_ui_diag && !strcmp(name, "SpringBoard")) {
++				chunks = &a5_springboard_null_chunks; limit = 1024;
++			}
++			if (a5_ui_diag && !strcmp(name, "PosterBoard")) {
++				chunks = &a5_poster_null_chunks; limit = 512;
++			}
++			if (a5_ui_diag && !strcmp(name, "assetsd")) {
++				chunks = &a5_assets_null_chunks; limit = 512;
++			}
++			if (a5_ui_diag && !strcmp(name, "usermanagerd")) {
++				chunks = &a5_user_null_chunks; limit = 256;
++			}
++			if (a5_ui_diag && !strcmp(name, "deleted")) {
++				chunks = &a5_deleted_null_chunks; limit = 256;
++			}
++			if (a5_ui_diag && !strcmp(name, "misagent")) {
++				chunks = &a5_misagent_null_chunks; limit = 256;
++			}
+ 			if (!strcmp(name, "a5mali-metal-probe")) {
+ 				chunks = &a5_probe_null_chunks;
+ 				limit = 64;
+diff --git a/bsd/dev/sweet_sample.c b/bsd/dev/sweet_sample.c
+index 366ce2d..f61dc53 100644
+--- a/bsd/dev/sweet_sample.c
++++ b/bsd/dev/sweet_sample.c
+@@ -14,6 +14,10 @@
+  * First sample 90 s after start, then every 120 s, 40 samples at most.
+  * A5XELTE (SM-A310F, patch 0314): off unless boot-arg sweetsample= is given;
+  * started from a3xelte_wdt_start; first sample after 90 s, then every 60 s, 20 at most.
++ * Donor A5 (0195): A5XELTE requires a5uidiag=1: first sample after 90 s, then every 60 s,
++ * 32 samples at most, four UI processes (32 threads) and three XPC services
++ * (16 threads each).
++ * User register/stack snapshots are best-effort, not stop-the-world samples.
+  */
+ #include <sys/param.h>
+ #include <sys/systm.h>
+@@ -25,6 +29,9 @@
+ 
+ extern task_t proc_task(proc_t);
+ extern int hz;
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++extern void thread_terminate_self(void);
++#endif
+ extern void sweet_sample_start(void);
+ 
+ static char sweet_sample_names[128];
+@@ -82,6 +89,9 @@ sweet_sample_thread(__unused void *arg, __unused wait_result_t wr)
+ 	    sweet_sample_names, interval, samples);
+ #endif
+ 	if (sweet_sample_names[0] == '-') {
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++		thread_terminate_self();
++#endif
+ 		return;
+ 	}
+ 	(void)tsleep(&chan, PZERO, "sweetsmp", 90 * hz);
+@@ -90,12 +100,22 @@ sweet_sample_thread(__unused void *arg, __unused wait_result_t wr)
+ 		proc_iterate(PROC_ALLPROCLIST, sweet_sample_proc, NULL, NULL, NULL);
+ 		(void)tsleep(&chan, PZERO, "sweetsmp", interval * hz);
+ 	}
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	printf("A5XELTE UI diag: sampler complete rounds=32\n");
++	thread_terminate_self();
++#endif
+ }
+ 
+ void
+ sweet_sample_start(void)
+ {
+ 	thread_t thread;
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	int enabled = 0;
++	PE_parse_boot_argn("a5uidiag", &enabled, sizeof(enabled));
++	if (!enabled) return;
++	printf("A5XELTE UI diag: sampler enabled; delay=90 interval=60 rounds=32 threads=32 server_threads=16 split_stack=1 best_effort=1\n");
++#endif
+ 	if (kernel_thread_start(sweet_sample_thread, NULL, &thread) == KERN_SUCCESS) {
+ 		thread_deallocate(thread);
+ 	}
+diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
+index 31f2dd6..c150651 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
+@@ -189,8 +189,10 @@ a5g3d_frame_present(SweetSurface *source,uint64_t *copiedBytes,uint64_t panelEpo
+             a5g3d_queue_release(lease.owner, tilerToken);
+             break;
+         }
++        /* Reconcile every GPU-written private page, including heap/scratch,
++         * before queue_submit cleans the whole backing for fragment work. */
+         if (lease.backing->performOperation(kIOMemoryIncoherentIOFlush,
+-            kData + kPolygon, 4096) != kIOReturnSuccess)
++            kData, 0x4000) != kIOReturnSuccess)
+             break;
+         if (!a5g3d_frame_map_reacquire(&lease))
+             break;
+diff --git a/iokit/Kernel/arm/A5XELTEGPUResources.cpp b/iokit/Kernel/arm/A5XELTEGPUResources.cpp
+index a7448d7..3212b57 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUResources.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUResources.cpp
+@@ -238,9 +238,9 @@ a5g3d_resource_probe_swap(uint32_t surfaceID)
+             a5g3d_queue_release(owner, token); /* Invalid/Busy may keep token */
+         if (ok)
+             ok = backing->performOperation(kIOMemoryIncoherentIOFlush,
+-                0x4000 + 0x1000, 4096) == kIOReturnSuccess;
++                0x4000, 0x4000) == kIOReturnSuccess;
+         if (!ok && tilerStatus == kA5G3DQueueCompleted)
+-            IOLog("A5XELTE G3D: live IOSurface %u polygon flush failed\n",
++            IOLog("A5XELTE G3D: live IOSurface %u private-data invalidate failed\n",
+                 source.id);
+         if (ok)
+             ok = a5g3d_queue_acquire(owner, &token, &backing, &gpu);
+diff --git a/iokit/Kernel/arm/A5XELTEGPUTransfer.cpp b/iokit/Kernel/arm/A5XELTEGPUTransfer.cpp
+index 76d14d8..2849b30 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUTransfer.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUTransfer.cpp
+@@ -140,7 +140,7 @@ a5g3d_transfer_sample_bgra16(const A5G3DImportedSurface *source,
+         if (result)
+             result->tilerFence = tilerDone.fence;
+         if (backing->performOperation(kIOMemoryIncoherentIOFlush,
+-            kA5G3DDataOffset + kA5G3DPolygonOffset, 4096) !=
++            kA5G3DDataOffset, 0x4000) !=
+             kIOReturnSuccess) {
+             status = kA5G3DTransferIOError;
+             break;
+diff --git a/osfmk/kern/exception.c b/osfmk/kern/exception.c
+index 76d70b9..f31881a 100644
+--- a/osfmk/kern/exception.c
++++ b/osfmk/kern/exception.c
+@@ -910,7 +910,7 @@ sweet_crash_strings(const char *name)
+ {
+ 	static char names[128];
+ 	#if defined(ARM64_BOARD_CONFIG_A5XELTE)
+-	static int a5_scans;
++	static int a5_scans, a5_poster_scans, a5_assets_scans;
+ 	#endif
+ 	char *buf;
+ 	vm_map_t map = current_map();
+@@ -919,6 +919,13 @@ sweet_crash_strings(const char *name)
+ 	int lines = 0;
+ 	char last[96] = "";
+ 
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	int ui_diag = 0;
++	PE_parse_boot_argn("a5uidiag", &ui_diag, sizeof(ui_diag));
++	if (ui_diag) {
++		strlcpy(names, "backboardd,SpringBoard,PosterBoard,assetsd", sizeof(names));
++	} else
++#endif
+ 	if (!PE_parse_boot_argn("sweetscan", names, sizeof(names))) {
+ 		strlcpy(names, "backboardd,SpringBoard", sizeof(names));
+ 	}
+@@ -940,7 +947,10 @@ sweet_crash_strings(const char *name)
+ 	}
+ 	#if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 	/* Keep repeated service crashes from flooding a single-core boot. */
+-	if (a5_scans++ >= 4) {
++	int *scans = &a5_scans, limit = 4;
++	if (ui_diag && !strcmp(name, "PosterBoard")) { scans = &a5_poster_scans; limit = 2; }
++	if (ui_diag && !strcmp(name, "assetsd")) { scans = &a5_assets_scans; limit = 2; }
++	if ((*scans)++ >= limit) {
+ 		return;
+ 	}
+ 	#endif
+@@ -1008,6 +1018,79 @@ void sweet_sample_task(const char *name, int pid, task_t task);
+ void
+ sweet_sample_task(const char *name, int pid, task_t task)
+ {
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	vm_map_t map = get_task_map(task);
++	if (map == VM_MAP_NULL) return;
++	uint64_t slide = 0, mh;
++	thread_t refs[32], thread;
++	unsigned count = 0, total = 0;
++	unsigned limit = (!strcmp(name, "usermanagerd") || !strcmp(name, "deleted") ||
++	    !strcmp(name, "misagent")) ? 16 : 32;
++	vm_shared_region_t sr = vm_shared_region_get(task);
++	if (sr != NULL) {
++		slide = sr->sr_slide;
++		vm_shared_region_deallocate(sr);
++	}
++	/* Retain bounded thread references under the task lock. Never read user
++	 * memory or print while holding this lock: stack reads may fault/sleep. */
++	vm_map_reference(map);
++	task_lock(task);
++	mh = task->mach_header_vm_address;
++	queue_iterate(&task->threads, thread, thread_t, task_threads) {
++		total++;
++		if (count < limit) { thread_reference(thread); refs[count++] = thread; }
++	}
++	task_unlock(task);
++	printf("SMP %s[%d] slide 0x%llx mh 0x%llx threads=%u captured=%u approximate=1\n",
++	    name, pid, slide, mh, total, count);
++	for (unsigned tn = 0; tn < count; tn++) {
++		thread = refs[tn];
++		uint64_t pc = 0, lr = 0, sp = 0, fp = 0, tid, event;
++		int state, result, priority;
++		bool valid = false;
++		/* A live CPU may subsequently change its saved user registers. These
++		 * are explicitly best-effort samples; do not stop/suspend UI threads. */
++		spl_t spl = splsched();
++		thread_lock(thread);
++		tid = thread->thread_id; event = thread->wait_event;
++		state = thread->state; result = thread->wait_result;
++		priority = thread->sched_pri;
++		arm_saved_state_t *ss = find_user_regs(thread);
++		if (ss != NULL && is_saved_state64(ss)) {
++			pc = get_saved_state_pc(ss); lr = get_saved_state_lr(ss);
++			sp = get_saved_state_sp(ss); fp = get_saved_state_fp(ss);
++			valid = true;
++		}
++		thread_unlock(thread);
++		splx(spl);
++		/* Keep every console call below 224 bytes. The actual 0201 log
++		 * clipped long records at 255 bytes, losing their tail/newline. */
++		printf("SMP %s t%u tid=%llu state=0x%x wait=0x%llx result=%d pri=%d regs=%u pc 0x%llx lr 0x%llx sp 0x%llx\n",
++		    name, tn, tid, state, event, result, priority, valid, pc, lr, sp);
++		uint64_t frames[12];
++		unsigned depth = 0;
++		/* Bound reads to an ascending, aligned 8 MiB window above user SP. */
++		for (int i = 0; valid && i < 12 && sp && fp >= sp &&
++		    fp - sp <= (8ull << 20) && !(fp & 15); i++) {
++			uint64_t frame[2];
++			if (vm_map_read_user(map, fp, frame, sizeof(frame)) != KERN_SUCCESS) break;
++			frames[depth++] = frame[1];
++			if (frame[0] <= fp) break;
++			fp = frame[0];
++		}
++		for (unsigned first = 0; first < depth; first += 6) {
++			char line[192];
++			int n = snprintf(line, sizeof(line), "SBT %s tid=%llu first=%u depth=%u bt",
++			    name, tid, first, depth);
++			for (unsigned i = first; i < depth && i < first + 6; i++) {
++				n += snprintf(line + n, sizeof(line) - n, " 0x%llx", frames[i]);
++			}
++			printf("%s\n", line);
++		}
++		thread_deallocate(thread);
++	}
++	vm_map_deallocate(map);
++#else
+ 	vm_map_t map = get_task_map(task);
+ 	uint64_t slide = 0;
+ 	int tn = 0;
+@@ -1047,6 +1130,7 @@ sweet_sample_task(const char *name, int pid, task_t task)
+ 		printf("%s\n", line);
+ 	}
+ 	task_unlock(task);
++#endif
+ }
+ 
+ #endif /* ARM64_BOARD_CONFIG_SWEET || ARM64_BOARD_CONFIG_A5XELTE */

@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0206 (donor 0206) onto the A3 series
+a3xelte: A5 donor port - port 0206
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/dev/mem.c b/bsd/dev/mem.c
-index a6abcd4..309cd51 100644
+index 14c8e90..71a5306 100644
 --- a/bsd/dev/mem.c
 +++ b/bsd/dev/mem.c
 @@ -172,6 +172,28 @@ static int sweet_null_parsed;
@@ -33,9 +33,9 @@ index a6abcd4..309cd51 100644
 +	return false;
 +}
  static volatile UInt32 a5_probe_null_chunks;
+ static volatile UInt32 a5_compiler_null_chunks;
  #endif
- 
-@@ -200,7 +222,7 @@ sweet_null_tee(char *name, size_t len)
+@@ -201,7 +223,7 @@ sweet_null_tee(char *name, size_t len)
  			UInt32 limit = 256, old;
  			/* Preserve the first real frame and callback/wait evidence past
  			 * routine startup output; keep the producer budget bounded. */

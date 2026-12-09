@@ -1,6 +1,6 @@
-a3xelte: port of A5 donor 0202 (donor 0202) onto the A3 series
+a3xelte: A5 donor port - port 0202
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/kern/a5xelte_sandbox_extensions.inc b/bsd/kern/a5xelte_sandbox_extensions.inc
 new file mode 100644
@@ -279,10 +279,10 @@ index 0000000..0ef31ca
 +}
 +#endif /* A5XELTE */
 diff --git a/bsd/kern/sweet_amfi.c b/bsd/kern/sweet_amfi.c
-index 56f6c68..c493aef 100644
+index 1e460c1..e0a500d 100644
 --- a/bsd/kern/sweet_amfi.c
 +++ b/bsd/kern/sweet_amfi.c
-@@ -322,6 +322,8 @@ sweet_amfi_vnode_check_signature(struct vnode *vp, __unused struct label *label,
+@@ -346,6 +346,8 @@ sweet_amfi_vnode_check_signature(struct vnode *vp, __unused struct label *label,
   * data (container paths, extension tokens) fail with ENOENT. The first
   * use of each operation number is logged.
   */
@@ -291,7 +291,7 @@ index 56f6c68..c493aef 100644
  static uint64_t sweet_sandbox_seen;
  
  static int
-@@ -335,8 +337,25 @@ sweet_sandbox_syscall(struct proc *p, int call, __unused user_addr_t arg)
+@@ -359,8 +361,25 @@ sweet_sandbox_syscall(struct proc *p, int call, __unused user_addr_t arg)
  	}
  	switch (call) {
  	case 4:         /* container path (audit token / pid) */
@@ -317,7 +317,7 @@ index 56f6c68..c493aef 100644
  	case 0x43:      /* container expected */
  		return ENOENT;
  	default:
-@@ -388,6 +407,9 @@ sweet_sandbox_priv_grant(kauth_cred_t cred __unused, int priv)
+@@ -412,6 +431,9 @@ sweet_sandbox_priv_grant(kauth_cred_t cred __unused, int priv)
  static const struct mac_policy_ops sweet_sandbox_mac_ops = {
  	.mpo_policy_syscall = sweet_sandbox_syscall,
  	.mpo_priv_grant = sweet_sandbox_priv_grant,

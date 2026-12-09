@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0193 (donor 0193) onto the A3 series
+a3xelte: A5 donor port - port 0193
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
-index 92b4aa5..9d39621 100644
+index 0284804..7735a9b 100644
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
 @@ -97,6 +97,41 @@ enum {
@@ -58,15 +58,15 @@ index 92b4aa5..9d39621 100644
  	bool          fConsolePaused;
  	uint8_t       fPending[SWEET_FB_SWAP_REC_SIZE];     /* latest swap, not yet shown */
  	bool          fDirty;
-@@ -235,7 +273,7 @@ AppleCLCD::compilerSuccess()
- 	    kIOReturnNotReady;
- }
- #endif
+@@ -165,7 +203,7 @@ public:
+ 	void addClient(IOMobileFramebufferUserClient *client);
+ 	void removeClient(IOMobileFramebufferUserClient *client);
+ 	void swap(const uint8_t *rec);
 -	uint64_t present(const uint8_t *rec);
 +	uint64_t present(const uint8_t *rec, bool *complete = nullptr);
- };
- 
- OSDefineMetaClassAndStructors(AppleCLCD, IOMobileFramebuffer);
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 	IOReturn compilerSuccess();
+ #endif
 @@ -249,6 +287,9 @@ public:
  	mach_port_t         fPort;
  	io_user_reference_t fFunc[SWEET_FB_NOTIFY_TYPES];
@@ -77,7 +77,7 @@ index 92b4aa5..9d39621 100644
  
  	bool initWithTask(task_t owningTask, void *securityID, UInt32 type) APPLE_KEXT_OVERRIDE;
  	bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
-@@ -359,6 +400,8 @@ AppleCLCD::start(IOService *provider)
+@@ -358,6 +399,8 @@ AppleCLCD::start(IOService *provider)
  	int perf = 1;
  	PE_parse_boot_argn("a5fb_perf", &perf, sizeof(perf));
  	fPerfLog = perf != 0;
@@ -86,7 +86,7 @@ index 92b4aa5..9d39621 100644
  	fPerfFrames = fPerfBytes = fPerfNS = fPerfMaxNS = 0;
  	fPerfSwaps = fPerfDropped = fPerfAgeNS = fPerfMaxAgeNS = 0;
  	fPerfGPUFrames = fPerfGPUBytes = fPerfCPUFrames = fPerfCPUBytes = 0;
-@@ -520,9 +563,21 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+@@ -513,9 +556,21 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
  	if (rec != NULL) {
  #if defined(ARM64_BOARD_CONFIG_A5XELTE)
  		uint64_t before = fb->fPerfLog ? mach_absolute_time() : 0;

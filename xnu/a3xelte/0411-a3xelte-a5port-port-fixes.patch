@@ -1,0 +1,81 @@
+a3xelte: A5 donor port - port fixes
+
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
+index 9f2394e..31f2dd6 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
+@@ -88,12 +88,12 @@ prepare_full_frame_fixture(IOBufferMemoryDescriptor *backing,A5PresentBand band)
+     fragment[4] = 0x00020013;
+     /* FRAGMENT_JOB payload (Mesa v4.xml): bound min x/y at +32, max at +36,
+      * in 16-pixel tiles (pan_fragment.c: (size - 1) >> 4), framebuffer at +40.
+-    if(!a5present_scissor(word_at(bytes,0x900),fragment,1080,1920,band))return false;
+      * The private fixture leaves both zero, i.e. tile 0,0 only: boot 15 ran
+      * full-frame jobs that wrote just the top-left 16x16 of the panel. */
+     fragment[8] = 0;
+     fragment[9] = ((kA5G3DFrameHeight - 1) >> 4) << 16 |
+         ((kA5G3DFrameWidth - 1) >> 4);    /* 79 << 16 | 44 */
++    if(!a5present_scissor(word_at(bytes,0x900),fragment,kA5G3DFrameWidth,kA5G3DFrameHeight,band))return false;
+     bzero(word_at(bytes, kPolygon), 4096);
+     word_at(bytes, kPolygon)[128] = 0xa0000000;
+     bzero(word_at(bytes, 0x300), 16);
+@@ -154,7 +154,7 @@ a5g3d_frame_present(SweetSurface *source,uint64_t *copiedBytes,uint64_t panelEpo
+             shadowReady=gPanelShadow && pixels && source->memory->performOperation(
+                 kIOMemoryIncoherentIOFlush,0,kA5G3DFrameSourceBytes)==kIOReturnSuccess;
+             if(shadowReady)shadowReady=a5present_band(pixels,source->allocSize,source->bytesPerRow,
+-                gPanelShadow,kA5G3DFramePanelBytes,1080,1920,gPanelShadowValid,&band);
++                gPanelShadow,kA5G3DFramePanelBytes,kA5G3DFrameWidth,kA5G3DFrameHeight,gPanelShadowValid,&band);
+             if(!shadowReady){gPanelShadowValid=false;band={0,kA5G3DFrameHeight};}
+             if(shadowReady && band.first==band.end){
+                 ++gUnchangedFrames;result=kA5G3DFramePresentUnchanged;
+@@ -212,12 +212,12 @@ a5g3d_frame_present(SweetSurface *source,uint64_t *copiedBytes,uint64_t panelEpo
+                     source->id, tilerDone.fence, fragmentDone.fence,
+                     gPresentedFrames);
+             result = kA5G3DFramePresentCompleted;
+-            const uint64_t transferred=(uint64_t)1080*(band.end-band.first)*4;
++            const uint64_t transferred=(uint64_t)kA5G3DFrameWidth*(band.end-band.first)*4;
+             if(copiedBytes)*copiedBytes=transferred;
+             if(shadowReady){
+-                a5present_remember(pixels,source->bytesPerRow,gPanelShadow,1080,band);
++                a5present_remember(pixels,source->bytesPerRow,gPanelShadow,kA5G3DFrameWidth,band);
+                 gPanelEpoch=panelEpoch;gPanelShadowValid=true;
+-                if(band.first || band.end!=1920)++gBandFrames;
++                if(band.first || band.end!=kA5G3DFrameHeight)++gBandFrames;
+                 gBandBytes+=transferred;
+                 if(++gComparedFrames<=8 || !(gComparedFrames&63))IOLog(
+                     "A5XELTE G3D present: compared=%llu partial=%llu unchanged=%llu bytes=%llu rows=%u..%u\n",
+diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.h b/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
+index e05d0c2..7a10ec4 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
++++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
+@@ -11,9 +11,12 @@ enum A5G3DFramePresentStatus {
+     kA5G3DFramePresentCompleted,
+     kA5G3DFramePresentCPUFallback,
+     kA5G3DFramePresentDMAUncertain,
++    kA5G3DFramePresentUnchanged,
+ };
+ 
+ /* Only accepts a complete, one-layer 720x1280 BGRA producer surface (A3; A5: 1080x1920). */
+-A5G3DFramePresentStatus a5g3d_frame_present(SweetSurface *source);
++A5G3DFramePresentStatus a5g3d_frame_present(SweetSurface *source,uint64_t *copiedBytes,uint64_t panelEpoch);
++/* Called on the framebuffer workloop after any CPU/blank/fade path. */
++void a5g3d_frame_present_invalidate();
+ #endif
+ #endif
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index 352e1ee..44c25a3 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -228,8 +228,9 @@ AppleCLCD::drawCompilerSuccessLine()
+ 	const uint32_t lines = 8;
+ 	const uint64_t offset = static_cast<uint64_t>(fHeight - lines) * fRowBytes;
+ 	const uint64_t length = static_cast<uint64_t>(lines) * fRowBytes;
+-	if (fPhys != 0x67000000ULL || fWidth != 1080 || fHeight != 1920 ||
+-	    fRowBytes != 4320 || !fPixels || !fSurface || !fSurface->memory ||
++	/* a3xelte: any panel geometry the ADT gave (A5: 0x67000000, 1080x1920, 4320) */
++	if (!fPhys || fWidth < 16 || fHeight <= lines ||
++	    fRowBytes < fWidth * 4 || !fPixels || !fSurface || !fSurface->memory ||
+ 	    fPowerOff || fGPUUncertain || offset > fSurface->memory->getLength() ||
+ 	    length > fSurface->memory->getLength() - offset)
+ 		return kIOReturnNotReady;

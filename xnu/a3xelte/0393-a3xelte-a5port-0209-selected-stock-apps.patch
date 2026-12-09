@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0209 (donor 0209) onto the A3 series
+a3xelte: A5 donor port - port 0209
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
-index 1cdbb9e..020fe8d 100644
+index 396c190..428b8ee 100644
 --- a/bsd/kern/a5xelte_metal_bundle_installer.inc
 +++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
 @@ -187,7 +187,7 @@ a5metal_install_stream_next(struct a5metal_install_stream *stream,

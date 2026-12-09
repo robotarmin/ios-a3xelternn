@@ -1,12 +1,12 @@
-a3xelte: port of A5 donor 0225 (donor 0225) onto the A3 series
+a3xelte: A5 donor port - port 0225
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
-index 52dea86..05aacda 100644
+index d87698e..c35caaa 100644
 --- a/bsd/kern/a5xelte_metal_bundle_installer.inc
 +++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
-@@ -362,7 +362,7 @@ a5metal_install_preflight(unsigned char *buffer)
+@@ -364,7 +364,7 @@ a5metal_install_preflight(unsigned char *buffer)
  #if defined(A5METAL_COMPILED_DIRECTORIES_PRESENT)
  	unsigned int compiled_dirs = sizeof(a5metal_install_compiled_directories) /
  	    sizeof(a5metal_install_compiled_directories[0]);
@@ -15,7 +15,7 @@ index 52dea86..05aacda 100644
  	    !a5metal_install_compiled_directories[0].path ||
  	    strcmp(a5metal_install_compiled_directories[0].path, A5METAL_COMPILED_ROOT)) {
  		return EINVAL;
-@@ -426,7 +426,7 @@ a5metal_install_preflight(unsigned char *buffer)
+@@ -430,7 +430,7 @@ a5metal_install_preflight(unsigned char *buffer)
  		if (a5metal_install_compiled_path(file->path, false)) {
  #if defined(A5METAL_COMPILED_DIRECTORIES_PRESENT)
  			const char *name = strrchr(file->path, '/') + 1;
@@ -25,7 +25,7 @@ index 52dea86..05aacda 100644
  			if (!a5metal_install_compiled_parent(file->path) || file->mode != 0444 ||
  			    file->uid || file->gid || !file->size || file->size > limit) {
 diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
-index e60cc93..27ed290 100644
+index 89bd00e..23c452d 100644
 --- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 @@ -267,6 +267,7 @@ enum A5G3DAS1Update {

@@ -1,12 +1,12 @@
-a3xelte: port of A5 donor 0191 (donor 0191) onto the A3 series
+a3xelte: A5 donor port - port 0191
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/dev/mem.c b/bsd/dev/mem.c
-index adbcf73..a6abcd4 100644
+index 8595740..14c8e90 100644
 --- a/bsd/dev/mem.c
 +++ b/bsd/dev/mem.c
-@@ -198,6 +198,9 @@ sweet_null_tee(char *name, size_t len)
+@@ -199,6 +199,9 @@ sweet_null_tee(char *name, size_t len)
  			/* Saturate so an unbounded producer cannot wrap and resume logging. */
  			volatile UInt32 *chunks = &a5_null_chunks;
  			UInt32 limit = 256, old;
@@ -107,7 +107,7 @@ index 7bc0ec4..7967b9d 100644
      if (started || status==kAS1SubmitFault || status==kAS1SubmitTimeout) {
          ctx->poisoned=true;a5g3d_queue_poison(owner,token);
 diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
-index 8c24eaf..508f52d 100644
+index f9fddb0..a3aef29 100644
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
 @@ -36,6 +36,9 @@

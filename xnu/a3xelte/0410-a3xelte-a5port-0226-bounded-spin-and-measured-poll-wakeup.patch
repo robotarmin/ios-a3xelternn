@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0226 (donor 0226) onto the A3 series
+a3xelte: A5 donor port - port 0226
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
-index fd6e9e8..c1525be 100644
+index 6e5070f..3b1802a 100644
 --- a/iokit/Kernel/arm/A5XELTEGPU.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
 @@ -446,14 +446,18 @@ a5g3d_queue_submit(IOService *service, vm_offset_t gpu,
@@ -49,7 +49,7 @@ index fd6e9e8..c1525be 100644
          service->setProperty("A5G3DFenceResult", "fault-or-incomplete-pinned");
          gA5G3DQueueState = 2;
 diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
-index 27ed290..d4bacf3 100644
+index 23c452d..f851eb3 100644
 --- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 @@ -638,14 +638,17 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,

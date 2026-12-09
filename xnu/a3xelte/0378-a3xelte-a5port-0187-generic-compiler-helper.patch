@@ -1,13 +1,16 @@
-a3xelte: port of A5 donor 0187 (donor 0187) onto the A3 series
+a3xelte: A5 donor port - port 0187
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/kern/sweet_amfi.c b/bsd/kern/sweet_amfi.c
-index 0cc8f34..56f6c68 100644
+index 4c8aed3..1e460c1 100644
 --- a/bsd/kern/sweet_amfi.c
 +++ b/bsd/kern/sweet_amfi.c
-@@ -493,3 +493,4 @@ sweet_amfi_policy_register(void)
- 		}
- 	}
- 
+@@ -316,6 +316,7 @@ sweet_amfi_vnode_check_signature(struct vnode *vp, __unused struct label *label,
+ 			{ "com.orhunnx.a5shader.a5shader-compile", "/usr/libexec/a5shader-compile" },
+ 			{ "com.orhunnx.a5shader.metal2vulkan", "/usr/libexec/a5shader/metal2vulkan" },
+ 			{ "com.orhunnx.a5shader.midgard-compile", "/usr/libexec/a5shader/midgard-compile" },
 +			{ "com.orhunnx.a5shader.midgard-generic602", "/usr/libexec/a5shader/midgard-generic602" },
+ 			{ "com.orhunnx.a5shader.spirv-val", "/usr/libexec/a5shader/spirv-val" },
+ 		};
+ 		char path[128];

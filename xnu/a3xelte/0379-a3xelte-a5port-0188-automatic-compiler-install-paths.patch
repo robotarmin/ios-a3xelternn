@@ -1,16 +1,29 @@
-a3xelte: port of A5 donor 0188 (donor 0188) onto the A3 series
+a3xelte: A5 donor port - port 0188
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
-index 41f3398..958c907 100644
+index 41f3398..f6ce3d4 100644
 --- a/bsd/kern/a5xelte_metal_bundle_installer.inc
 +++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
-@@ -748,3 +748,7 @@ a5metal_install_start(void)
- #endif
- }
- #endif /* ARM64_BOARD_CONFIG_A5XELTE */
+@@ -259,9 +259,11 @@ a5metal_install_path_allowed(const char *path)
+ 	    !strcmp(path, "/usr/libexec/a5shader-compile") ||
+ 	    !strcmp(path, "/usr/libexec/a5shader/metal2vulkan") ||
+ 	    !strcmp(path, "/usr/libexec/a5shader/midgard-compile") ||
 +	    !strcmp(path, "/usr/libexec/a5shader/midgard-generic602") ||
+ 	    !strcmp(path, "/usr/libexec/a5shader/spirv-val") ||
+ 	    !strcmp(path, "/usr/libexec/a5shader/profile.json") ||
+ 	    !strcmp(path, "/usr/libexec/a5shader/pairs.json") ||
 +	    !strcmp(path, "/usr/libexec/a5shader/generic602.json") ||
+ 	    !strcmp(path, "/System/Library/LaunchDaemons/com.orhunnx.a5shader-compile.plist"));
+ }
+ 
+@@ -306,6 +308,8 @@ a5metal_install_preflight(unsigned char *buffer)
+ 		}
+ 		unsigned int packed = file->compressed_size ? file->compressed_size : file->size;
+ 		if (!a5metal_install_path_allowed(file->path) || !file->data) {
 +			printf("A5XELTE Metal install: rejected payload path=%s data=%u\n",
 +			    file->path ? file->path : "<null>", file->data != NULL);
+ 			return EINVAL;
+ 		}
+ 		if ((file->mode & ~07777) || file->size > A5METAL_INSTALL_FILE_MAX ||

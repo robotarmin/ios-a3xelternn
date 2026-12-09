@@ -1,9 +1,9 @@
-a3xelte: port of A5 donor 0220 (donor 0220) onto the A3 series
+a3xelte: A5 donor port - port 0220
 
-Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+Donor patch regenerated with context from the reconstructed A5 tree (donor apply method), applied after 0338 (git apply, GNU patch -F3 with every fuzzed hunk reviewed, three-way merge for mem.c/exception.c/sweet_sample.c); A3 geometry 720x1280 where the A5 hardcoded 1080x1920.
 
 diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
-index 44f30a5..0b12f1e 100644
+index 09e273e..21e7af4 100644
 --- a/iokit/Kernel/arm/A5XELTEGPU.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
 @@ -22,6 +22,7 @@
@@ -51,7 +51,7 @@ index 44f30a5..0b12f1e 100644
  a5g3d_queue_release(IOService *owner, uint64_t token)
  {
 diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
-index ea0db83..828902a 100644
+index e2fe7fa..1b3f201 100644
 --- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 +++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
 @@ -270,7 +270,7 @@ a5g3d_as1_update(A5G3DAS1Context *ctx, bool disable)
