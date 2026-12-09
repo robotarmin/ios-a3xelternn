@@ -1,0 +1,223 @@
+a3xelte: CPU cluster 0 clock - measure at boot, a3cpu=MHz raises it
+
+Nothing in this kernel set the A53 clock, so it ran at S-Boot's rate. At touch
+init (IOKitBSDInit, before launchd) log CPU_PLL/mux/dividers and a timed
+dependent-add loop. a3cpu=800..1500 raises it like the A3's Linux cpufreq going
+up: BUCK2 (cpu-cluster.0, B2CTRL2 0x1d) to the DT no-ASV voltage, DIV_CPU_0/1
+from apll_freq[], mout_cpu to the bus PLL while CPU_PLL relocks with table_cpu
+PMS, then back. Voltage is only raised; the rate only when below the request.
+
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index 6b42919..32a52eb 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -355,6 +355,201 @@ out:
+ 	return ok;
+ }
+ 
++/*
++ * CPU cluster 0 clock (patch 0319). Nothing else in this kernel sets it, so the four A53
++ * cores run at whatever S-Boot left. a3cpu=MHz (800..1500 in 100 MHz steps; 0 or absent =
++ * measure only) raises it the way the A3's Linux cpufreq does (exynos-smp-cpufreq.c
++ * exynos_cpufreq_scale, going up): BUCK2 "cpu-cluster.0" (DTS:705-713, B2CTRL2 0x1d,
++ * 400 mV + 6.25 mV/step, s2mpu03.c:411) to the DT voltage for that rate (exynos7580.dtsi
++ * operating-points, the no-ASV upper values), then CLK_DIV_CPU_0/1 from apll_freq[]
++ * (exynos-smp-cpufreq.c:98-111), then mout_cpu to mout_bus_pll_cpu_user while CPU_PLL is
++ * relocked with table_cpu PMS (clk-exynos7580.c:205-225; samsung_pll255xx_set_rate), then back.
++ * The voltage is only ever raised, the rate only when it is below the request.
++ */
++#define A3C_CMU_CPU_PA	0x10900000u
++#define A3C_PLL_LOCK	0x000u
++#define A3C_PLL_CON0	0x100u
++#define A3C_MUX_SEL2	0x208u
++#define A3C_MUX_STAT2	0x408u
++#define A3C_DIV0	0x600u
++#define A3C_DIV1	0x604u
++#define A3C_DIV_STAT0	0x700u
++#define A3C_DIV_STAT1	0x704u
++static const struct { unsigned mhz, uv, div0, div1, m, p, s; } a3c_opp[] = {
++	{1500, 1287500, 0x03727700u, 0x77u, 230, 4, 0},
++	{1400, 1237500, 0x03727700u, 0x77u, 216, 4, 0},
++	{1300, 1187500, 0x03727700u, 0x76u, 200, 4, 0},
++	{1200, 1150000, 0x03727700u, 0x76u, 368, 4, 1},
++	{1100, 1112500, 0x03727700u, 0x75u, 340, 4, 1},
++	{1000, 1075000, 0x03727700u, 0x75u, 308, 4, 1},
++	{ 900, 1037500, 0x03727700u, 0x74u, 276, 4, 1},
++	{ 800, 1000000, 0x03727700u, 0x74u, 248, 4, 1},
++};
++
++static unsigned
++a3c_pll_mhz(uint32_t con)
++{
++	unsigned m = (con >> 12) & 0x3ffu, p = (con >> 4) & 0x3fu, s = con & 7u;
++	return p ? (26u * m / p) >> s : 0;
++}
++
++/* Cycles per microsecond from a dependent-add loop (A53: one add per cycle), interrupts off. */
++static unsigned
++a3c_measure_mhz(void)
++{
++	boolean_t istate = ml_set_interrupts_enabled(FALSE);
++	uint64_t n = 4000000, t0 = mach_absolute_time(), ns;
++	__asm__ volatile (
++		"1:\n"
++		"add x9, x9, #1\n add x9, x9, #1\n add x9, x9, #1\n add x9, x9, #1\n"
++		"add x9, x9, #1\n add x9, x9, #1\n add x9, x9, #1\n add x9, x9, #1\n"
++		"subs %0, %0, #1\n b.ne 1b\n"
++		: "+r" (n) : : "x9", "cc");
++	absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
++	ml_set_interrupts_enabled(istate);
++	return ns ? (unsigned)(4000000ull * 9ull * 1000ull / ns) : 0;    /* 8 adds + subs/b.ne ~ 9 cycles */
++}
++
++static bool
++a3c_wait_zero(vm_offset_t cmu, uint32_t off, uint32_t mask)
++{
++	for (unsigned i = 0; i < 10000; i++) {
++		if (!(a3t_rd(cmu, off) & mask)) {
++			return true;
++		}
++		delay(1);
++	}
++	return false;
++}
++
++static bool
++a3c_mux(vm_offset_t cmu, unsigned sel)
++{
++	a3t_wr(cmu, A3C_MUX_SEL2, (a3t_rd(cmu, A3C_MUX_SEL2) & ~1u) | sel);
++	for (unsigned i = 0; i < 10000; i++) {
++		if ((a3t_rd(cmu, A3C_MUX_STAT2) & 7u) != 4u) {    /* 4 = changing (PLL_STAT_CHANGE) */
++			return true;
++		}
++		delay(1);
++	}
++	return false;
++}
++
++/* BUCK2 selector: read, raise to want if lower. Returns the selector now set (0xff on failure). */
++static uint8_t
++a3p_buck2_raise(uint8_t want)
++{
++	uint8_t id = 0xff, sel = 0xff, chk = 0xff;
++	lck_mtx_lock(&a3p_lock);
++	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
++	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
++	a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	if (!gpm0 || !mif || !a3p_hsi || !(a3t_rd(mif, 0x900) & (1u << 27))) {
++		printf("A3XELTE CPU: PMIC bus unavailable; BUCK2 unchanged\n");
++		lck_mtx_unlock(&a3p_lock);
++		return 0xff;
++	}
++	uint32_t con = a3t_rd(gpm0, 0), pud = a3t_rd(gpm0, 8);
++	a3t_wr(gpm0, 8, (pud & ~0xfu) | 0xfu);
++	a3t_wr(gpm0, 0, (con & ~0xffu) | 0x22u);
++	delay(100);
++	a3p_bus_init();
++	if (!a3p_read(A3P_REG_ID, &id) || id != A3P_ID || !a3p_read(0x1du, &sel)) {
++		printf("A3XELTE CPU: PMIC ID/BUCK2 read failed (id %#x)\n", id);
++		sel = 0xff;
++		goto out;
++	}
++	printf("A3XELTE CPU: BUCK2 selector %#x (%u uV)\n", sel, 400000u + (unsigned)sel * 6250u);
++	if (sel < want) {
++		if (!a3p_write(0x1du, want) || !a3p_read(0x1du, &chk) || chk != want) {
++			printf("A3XELTE CPU: BUCK2 write %#x failed (readback %#x)\n", want, chk);
++			sel = 0xff;
++			goto out;
++		}
++		delay(1000);    /* 12 mV/us ramp (DTS:710): < 50 us for these steps */
++		sel = chk;
++		printf("A3XELTE CPU: BUCK2 now %#x (%u uV)\n", sel, 400000u + (unsigned)sel * 6250u);
++	}
++out:
++	a3t_wr(gpm0, 0, con);
++	a3t_wr(gpm0, 8, pud);
++	lck_mtx_unlock(&a3p_lock);
++	return sel;
++}
++
++static void
++a3xelte_cpu_clock(void)
++{
++	int want = 0;
++	(void)PE_parse_boot_argn("a3cpu", &want, sizeof(want));
++	vm_offset_t cmu = ml_io_map(A3C_CMU_CPU_PA, 0x1000);
++	if (!cmu) {
++		printf("A3XELTE CPU: CMU_CPU mapping failed\n");
++		return;
++	}
++	uint32_t con = a3t_rd(cmu, A3C_PLL_CON0);
++	printf("A3XELTE CPU: S-Boot clock: PLL %u MHz (con %#x), mux %#x/%#x, div %#x/%#x, measured ~%u MHz\n",
++	    a3c_pll_mhz(con), con, a3t_rd(cmu, A3C_MUX_SEL2), a3t_rd(cmu, A3C_MUX_STAT2),
++	    a3t_rd(cmu, A3C_DIV0), a3t_rd(cmu, A3C_DIV1), a3c_measure_mhz());
++	if (want <= 0) {
++		return;
++	}
++	unsigned i;
++	for (i = 0; i < sizeof(a3c_opp) / sizeof(a3c_opp[0]) && a3c_opp[i].mhz != (unsigned)want; i++) {
++	}
++	if (i == sizeof(a3c_opp) / sizeof(a3c_opp[0])) {
++		printf("A3XELTE CPU: a3cpu=%d not in the table (800..1500 step 100)\n", want);
++		return;
++	}
++	if ((a3t_rd(cmu, A3C_MUX_SEL2) & 1u) || !(con & (1u << 31)) || a3c_pll_mhz(con) >= a3c_opp[i].mhz) {
++		printf("A3XELTE CPU: not changing (mux on bus PLL, PLL off, or already >= %u MHz)\n", a3c_opp[i].mhz);
++		return;
++	}
++	uint8_t want_sel = (uint8_t)((a3c_opp[i].uv - 400000u + 6249u) / 6250u);
++	uint8_t sel = a3p_buck2_raise(want_sel);
++	if (sel == 0xff || sel < want_sel) {
++		printf("A3XELTE CPU: voltage not confirmed; clock unchanged\n");
++		return;
++	}
++	boolean_t istate = ml_set_interrupts_enabled(FALSE);
++	bool ok = true;
++	a3t_wr(cmu, A3C_DIV0, a3c_opp[i].div0);
++	ok = ok && a3c_wait_zero(cmu, A3C_DIV_STAT0, 0xffffffffu);
++	a3t_wr(cmu, A3C_DIV1, a3c_opp[i].div1);
++	ok = ok && a3c_wait_zero(cmu, A3C_DIV_STAT1, 0xffffffffu);
++	ok = ok && a3c_mux(cmu, 1);            /* run from mout_bus_pll_cpu_user while relocking */
++	bool locked = false;
++	if (ok) {
++		uint32_t c = con & ~((0x3ffu << 12) | (0x3fu << 4) | 7u);
++		c |= (a3c_opp[i].m << 12) | (a3c_opp[i].p << 4) | a3c_opp[i].s;
++		a3t_wr(cmu, A3C_PLL_LOCK, a3c_opp[i].p * 200u);
++		a3t_wr(cmu, A3C_PLL_CON0, c & ~(1u << 31));
++		a3t_wr(cmu, A3C_PLL_CON0, c | (1u << 31));
++		for (unsigned t = 0; t < 10000 && !locked; t++) {
++			locked = (a3t_rd(cmu, A3C_PLL_CON0) >> 29) & 1u;
++			if (!locked) {
++				delay(1);
++			}
++		}
++		if (!locked) {
++			a3t_wr(cmu, A3C_PLL_CON0, con);    /* old PMS; stay on the bus PLL if it does not lock */
++			for (unsigned t = 0; t < 10000 && !locked; t++) {
++				locked = (a3t_rd(cmu, A3C_PLL_CON0) >> 29) & 1u;
++				delay(1);
++			}
++			ok = false;
++		}
++		if (locked) {
++			ok = a3c_mux(cmu, 0) && ok;
++		}
++	}
++	ml_set_interrupts_enabled(istate);
++	con = a3t_rd(cmu, A3C_PLL_CON0);
++	printf("A3XELTE CPU: %s: PLL %u MHz (con %#x), mux %#x/%#x, div %#x/%#x, measured ~%u MHz\n",
++	    ok ? "raised" : "FAILED", a3c_pll_mhz(con), con, a3t_rd(cmu, A3C_MUX_SEL2),
++	    a3t_rd(cmu, A3C_MUX_STAT2), a3t_rd(cmu, A3C_DIV0), a3t_rd(cmu, A3C_DIV1), a3c_measure_mhz());
++}
++
+ static bool a3p_touch_power_locked(int mode);
+ 
+ /* Returns true when LDO33 reads enabled at 3.3 V. mode: 1 = read only, 2 = may enable, 3 = also LDO28/29. */
+@@ -1080,6 +1275,7 @@ a3xelte_touch_init(void)
+ 		return;
+ 	}
+ 	a3t_started = true;
++	a3xelte_cpu_clock();
+ 	(void)PE_parse_boot_argn("a3touch", &enabled, sizeof(enabled));
+ 	(void)PE_parse_boot_argn("a3touchlog", &a3t_log_left, sizeof(a3t_log_left));
+ 	(void)PE_parse_boot_argn("a3touchcon", &a3t_con, sizeof(a3t_con));
