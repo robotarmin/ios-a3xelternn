@@ -141,3 +141,4 @@ xnu/a3xelte/0316-a3xelte-touch-gpc3-pins.patch
 xnu/a3xelte/0317-a3xelte-touch-checksum-reread.patch
 xnu/a3xelte/0318-a3xelte-gpu-stage1.patch
 xnu/a3xelte/0319-a3xelte-cpu-clock.patch
+xnu/a3xelte/0320-a3xelte-gpu-stage2-fullframe.patch
