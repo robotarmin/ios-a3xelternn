@@ -73,7 +73,10 @@ GPU full-frame presentation).
 itself"); focus on the GPU and speed. The helper, its workflow and the staged-apps tools were removed (in git
 history before the single-branch commit); USERDATA p23 is being restored to the stock root
 `out/a4/ios-root.img` (sha256 `53ab4359…`), so the next boot rebuilds LaunchServices itself (~20 min).
-Repo: `main` is the only branch (a3xelte fast-forwarded into it and deleted). Boot 14 swap counts: ~1.7 swaps/s idle, ~10/s while touching
+Repo: `main` is the only branch (a3xelte fast-forwarded into it and deleted).
+Boot 15 written 2026-12-09: USERDATA = stock root (all 57 chunks match), BOOT sha256 `910da9a1…`
+(kernel run 48300919633 = 0319 + 0320; cmdline as boot 14 plus `a5gpu=8 a5fb_gpu=1 a5fb_perf=1
+a3cpu=1500`, sampler SpringBoard,backboardd). First boot rebuilds LaunchServices (~20 min). Boot 14 swap counts: ~1.7 swaps/s idle, ~10/s while touching
 (CPU rendering). Nothing set the CPU clock (S-Boot's rate). Code written, not yet on hardware:
 - `0319` CPU clock: log CPU_PLL/mux/div + a timed add loop at touch init; `a3cpu=800..1500` raises
   BUCK2 (cpu-cluster.0, B2CTRL2 0x1d) to the DT no-ASV voltage (1.2875 V at 1.5 GHz), sets
