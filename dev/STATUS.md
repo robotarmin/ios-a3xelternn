@@ -101,6 +101,10 @@ BUCK4 1.0 V, G3D div 0x30 (400 MHz), avg copy ~3.0 ms, up to ~11 fps. eMMC left 
 ctype=0x10000 (8-bit), uhs=0x10000 (DDR), clksel=0x3040002. **PIO reads ~6.0 MB/s** (754 MiB in 130 s,
 avg 37-55 KiB per command), writes ~8-15 MB/s. TWRP's Linux reads the same card at ~238 MB/s (dd, HS400).
 Storage is the app-launch bottleneck: next is IDMAC DMA (64-bit descriptors, dw_mmc-exynos layout).
+`0324` eMMC IDMAC DMA = **code written** (commit 4f9c2f0, kernel CI run 48319870595 ok, kernel `a7cc13e7…`; boot 18 image `out/b18`, BOOT `8902f820…`, not yet written): opt-in `emmcdma=1`;
+read self-test (PIO vs DMA byte compare) and write self-test (SYSTEM log ring tail, restored by PIO) before
+use; any DMA error falls back to PIO for the rest of the boot. Boot 18 plan: boot 17 cmdline + `emmcdma=1`;
+look for `A3XELTE eMMC DMA: read self-test ok (... DMA .. us, PIO .. us)` and `write self-test ok`.
 TWRP a3x2 (Material 3 theme, `tools/a3xelte-twrp-m3.py`) written to RECOVERY (owner-approved 2026-12-09),
 readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, theme + includes load, startup restore/reload ran (`/tmp/recovery.log`).
 
