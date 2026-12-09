@@ -212,3 +212,19 @@ jobs:
           name: xnu-kernel
           path: out/
           if-no-files-found: warn
+
+      # Small download for flashing: only the kernel, xz-compressed (the full artifact
+      # above also carries KDK listings and the .link tree, ~64 MiB).
+      - name: Kernel only (xz)
+        if: always()
+        run: |
+          mkdir -p kout
+          xz -9e -T0 -c out/kernel.development.a5xelte > kout/kernel.development.a5xelte.xz
+          (cd out && shasum -a 256 kernel.development.a5xelte) > kout/SHA256SUMS
+          ls -la kout
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: kernel-xz
+          path: kout/
+          compression-level: 0
