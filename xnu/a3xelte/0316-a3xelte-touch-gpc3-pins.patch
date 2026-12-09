@@ -1,0 +1,271 @@
+a3xelte: touch on gpc3-0/1, the pads the chip is wired to (a3touchpins)
+
+Boots 11 and 12 (0313/0315): with LDO28/29/33 on, nothing answered at any address
+on gpc5-2/3, and the controller never moved those pads. The board GPIO file names
+gpc5-2/3 NFC_SDA/SCL_1P8 and gpc3-0/1 TSP_SDA/SCL_1P8
+(exynos7580-a3xelte_eur_open_gpio_02.dtsi:94-95,165-166). TWRP's Linux on this phone
+has gpc3-0/1 at function 2, pull-up 3 (debugfs pinctrl, 2026-12-09), and the A5
+fork reached its touch chip through 0x13850000 on gpc3-0/1. So the touch pins are now
+gpc3-0 (SDA) / gpc3-1 (SCL) on pinctrl@138C0000, function 2, pull-up 3; controller
+unchanged. a3touchpins=5 selects the old gpc5-2/3 for comparison. The bit-bang and
+a3touchdiag paths follow the selected pins; gpc3-2/3 (NFC) are not touched.
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -2,7 +2,12 @@
+  * SM-A310F touchscreen: Imagis IST3032C on I2C2, polled, read only.
+  *
+  * Hardware (docs/a3xelte-hardware.md; Samsung kernel tree, ref/kernel):
+- *  - Controller: s3c2440-i2c at 0x13850000 (exynos7580-q.dtsi:585-595), pins
++ *  - Pins (patch 0316): the touch chip is wired to gpc3-0 (TSP_SDA_1P8) and gpc3-1
++ *    (TSP_SCL_1P8) (a3xelte_eur_open_gpio_02.dtsi:94-95); function 2 there reaches the
++ *    controller at 0x13850000 (the A5 fork used the same pads; TWRP's Linux has gpc3-0/1 at
++ *    function 2, pull-up 3). gpc5-2/3 are NFC_SDA/SCL (gpio_02.dtsi:165-166): the DTS's
++ *    i2c7_bus for this controller is not where the chip is. a3touchpins=5 selects the old pins.
++ *  - Controller: s3c2440-i2c at 0x13850000 (exynos7580-q.dtsi:585-595), DTS pins
+  *    gpc5-3/gpc5-2 function 2, pull-up (pinctrl dtsi:665-670); gpc5 is bank
+  *    0xA0 of pinctrl@139C0000 (drivers/pinctrl/pinctrl-exynos.c, banks6).
+  *  - Chip: address 0x50, interrupt gpa1-1 falling edge (DTS:425-433,
+@@ -46,6 +51,12 @@
+ #define A3T_GPC5_CON    0xa0u
+ #define A3T_GPC5_DAT    0xa4u
+ #define A3T_GPC5_PUD    0xa8u
++#define A3T_GPC3_PA     0x138c0000u     /* gpc3 at +0x00 */
++/* active touch pin bank: CON +0, DAT +4, PUD +8; pins a3t_pin0 (SDA) and a3t_pin0 + 1 (SCL) */
++static vm_offset_t a3t_pbase;
++static uint32_t a3t_poff;
++static unsigned a3t_pin0, a3t_bank;
++#define A3T_PMASK       (3u << a3t_pin0)
+ 
+ /* S3C2440 I2C */
+ #define IICCON          0x00u
+@@ -472,14 +483,14 @@
+ static bool
+ bb_level(unsigned pin)
+ {
+-	return (a3t_rd(a3t_top, A3T_GPC5_DAT) >> pin) & 1u;
++	return (a3t_rd(a3t_pbase, a3t_poff + 0x4u) >> pin) & 1u;
+ }
+ 
+ static void
+ bb_pin(unsigned pin, bool low)
+ {
+-	uint32_t con = a3t_rd(a3t_top, A3T_GPC5_CON) & ~(0xfu << (4 * pin));
+-	a3t_wr(a3t_top, A3T_GPC5_CON, con | ((low ? 1u : 0u) << (4 * pin)));
++	uint32_t con = a3t_rd(a3t_pbase, a3t_poff + 0x0u) & ~(0xfu << (4 * pin));
++	a3t_wr(a3t_pbase, a3t_poff + 0x0u, con | ((low ? 1u : 0u) << (4 * pin)));
+ }
+ 
+ static void
+@@ -487,14 +498,14 @@
+ {
+ 	bb_pin(2, false);
+ 	bb_pin(3, false);
+-	a3t_wr(a3t_top, A3T_GPC5_DAT, a3t_rd(a3t_top, A3T_GPC5_DAT) & ~0xcu);
++	a3t_wr(a3t_pbase, a3t_poff + 0x4u, a3t_rd(a3t_pbase, a3t_poff + 0x4u) & ~A3T_PMASK);
+ }
+ 
+ static void
+ bb_i2c_mode(void)
+ {
+-	uint32_t con = a3t_rd(a3t_top, A3T_GPC5_CON);
+-	a3t_wr(a3t_top, A3T_GPC5_CON, (con & ~0xff00u) | 0x2200u);
++	uint32_t con = a3t_rd(a3t_pbase, a3t_poff + 0x0u);
++	a3t_wr(a3t_pbase, a3t_poff + 0x0u, (con & ~(0xffu << (4 * a3t_pin0))) | (0x22u << (4 * a3t_pin0)));
+ }
+ 
+ static unsigned bb_stretched;
+@@ -659,12 +670,13 @@
+ {
+ 	bb_gpio_mode();
+ 	delay(50);
+-	printf("A3XELTE TOUCH: gpio lines gpc5-2=%d gpc5-3=%d (released)\n", bb_level(2), bb_level(3));
+-	for (unsigned scl = 2; scl <= 3; scl++) {
+-		unsigned sda = 5 - scl;
++	printf("A3XELTE TOUCH: gpio lines gpc%u-%u=%d gpc%u-%u=%d (released)\n", a3t_bank, a3t_pin0,
++	    bb_level(a3t_pin0), a3t_bank, a3t_pin0 + 1, bb_level(a3t_pin0 + 1));
++	for (unsigned scl = a3t_pin0; scl <= a3t_pin0 + 1; scl++) {
++		unsigned sda = 2 * a3t_pin0 + 1 - scl;
+ 		bb_stretched = 0;
+ 		bb_clear(scl, sda);
+-		bool idle = bb_level(2) && bb_level(3);
++		bool idle = bb_level(a3t_pin0) && bb_level(a3t_pin0 + 1);
+ 		int ack = bb_start(scl, sda) ? bb_out(scl, sda, IST_ADDR << 1) : 3;
+ 		bb_stop(scl, sda);
+ 		uint32_t msg = 0;
+@@ -677,9 +689,9 @@
+ 				a3t_scl = a3t_sda = -1;
+ 			}
+ 		}
+-		printf("A3XELTE TOUCH: bitbang scl=gpc5-%u sda=gpc5-%u idle=%d addr-ack=%d "
++		printf("A3XELTE TOUCH: bitbang bank gpc%u scl=%u sda=%u idle=%d addr-ack=%d "
+ 		    "(0 ack 1 nack 2 scl-low 3 start) stretched=%u read=%d msg=%#x\n",
+-		    scl, sda, idle, ack, bb_stretched, rd, msg);
++		    a3t_bank, scl, sda, idle, ack, bb_stretched, rd, msg);
+ 		if (ack == 0 && use) {
+ 			return;
+ 		}
+@@ -777,25 +789,25 @@
+ static void
+ a3t_diag_pins(void)
+ {
+-	printf("A3XELTE TDIAG: gpc5 con=%#x dat=%#x pud=%#x drv=%#x conpdn=%#x pudpdn=%#x\n",
+-	    a3t_rd(a3t_top, A3T_GPC5_CON), a3t_rd(a3t_top, A3T_GPC5_DAT), a3t_rd(a3t_top, A3T_GPC5_PUD),
+-	    a3t_rd(a3t_top, 0xacu), a3t_rd(a3t_top, 0xb0u), a3t_rd(a3t_top, 0xb4u));
++	printf("A3XELTE TDIAG: pins gpc%u con=%#x dat=%#x pud=%#x drv=%#x conpdn=%#x pudpdn=%#x\n",
++	    a3t_bank, a3t_rd(a3t_pbase, a3t_poff + 0x0u), a3t_rd(a3t_pbase, a3t_poff + 0x4u), a3t_rd(a3t_pbase, a3t_poff + 0x8u),
++	    a3t_rd(a3t_pbase, a3t_poff + 0xcu), a3t_rd(a3t_pbase, a3t_poff + 0x10u), a3t_rd(a3t_pbase, a3t_poff + 0x14u));
+ 	bb_gpio_mode();
+ 	delay(50);
+-	for (unsigned pin = 2; pin <= 3; pin++) {
+-		unsigned other = 5 - pin;
++	for (unsigned pin = a3t_pin0; pin <= a3t_pin0 + 1; pin++) {
++		unsigned other = 2 * a3t_pin0 + 1 - pin;
+ 		int before = bb_level(pin), obefore = bb_level(other);
+ 		bb_pin(pin, true);
+ 		delay(20);
+ 		int low = bb_level(pin), olow = bb_level(other);
+-		uint32_t con = a3t_rd(a3t_top, A3T_GPC5_CON), dat = a3t_rd(a3t_top, A3T_GPC5_DAT);
++		uint32_t con = a3t_rd(a3t_pbase, a3t_poff + 0x0u), dat = a3t_rd(a3t_pbase, a3t_poff + 0x4u);
+ 		bb_pin(pin, false);
+ 		unsigned rise = 0;
+ 		while (!bb_level(pin) && rise < 1000) {
+ 			delay(1);
+ 			rise++;
+ 		}
+-		printf("A3XELTE TDIAG: drive gpc5-%u low: level %d -> %d (gpc5-%u %d -> %d), "
++		printf("A3XELTE TDIAG: drive pin %u low: level %d -> %d (pin %u %d -> %d), "
+ 		    "high again after %u us; con=%#x dat=%#x\n",
+ 		    pin, before, low, other, obefore, olow, rise, con, dat);
+ 	}
+@@ -807,8 +819,8 @@
+ 	unsigned saved = bb_us;
+ 	bb_us = us;
+ 	bb_gpio_mode();
+-	for (unsigned scl = 2; scl <= 3; scl++) {
+-		unsigned sda = 5 - scl, found = 0, errs = 0;
++	for (unsigned scl = a3t_pin0; scl <= a3t_pin0 + 1; scl++) {
++		unsigned sda = 2 * a3t_pin0 + 1 - scl, found = 0, errs = 0;
+ 		char list[128];
+ 		size_t len = 0;
+ 		list[0] = 0;
+@@ -825,7 +837,7 @@
+ 				errs++;
+ 			}
+ 		}
+-		printf("A3XELTE TDIAG: scan %u us scl=gpc5-%u sda=gpc5-%u: %u acks%s; %u scl-low/start errors\n",
++		printf("A3XELTE TDIAG: scan %u us scl=pin %u sda=pin %u: %u acks%s; %u scl-low/start errors\n",
+ 		    us, scl, sda, found, found ? list : "", errs);
+ 	}
+ 	bb_us = saved;
+@@ -838,10 +850,10 @@
+ 	bb_i2c_mode();
+ 	a3t_wr(a3t_i2c, IICSTAT, 0);
+ 	delay(100);
+-	printf("A3XELTE TDIAG: i2c con=%#x stat=%#x add=%#x ds=%#x lc=%#x r20=%#x r28=%#x; gpc5 con=%#x dat=%#x\n",
++	printf("A3XELTE TDIAG: i2c con=%#x stat=%#x add=%#x ds=%#x lc=%#x r20=%#x r28=%#x; pins con=%#x dat=%#x\n",
+ 	    a3t_rd(a3t_i2c, IICCON), a3t_rd(a3t_i2c, IICSTAT), a3t_rd(a3t_i2c, 0x08u), a3t_rd(a3t_i2c, IICDS),
+ 	    a3t_rd(a3t_i2c, IICLC), a3t_rd(a3t_i2c, 0x20u), a3t_rd(a3t_i2c, 0x28u),
+-	    a3t_rd(a3t_top, A3T_GPC5_CON), a3t_rd(a3t_top, A3T_GPC5_DAT));
++	    a3t_rd(a3t_pbase, a3t_poff + 0x0u), a3t_rd(a3t_pbase, a3t_poff + 0x4u));
+ 	for (int pass = 0; pass < 2; pass++) {
+ 		/* pass 0: our IICCON; pass 1: what Linux picks for 400 kHz from 66 MHz
+ 		 * (i2c-s3c2410.c clockrate: PCLK/16, scale 10 -> 375 kHz, ACK + IRQ enable) */
+@@ -851,14 +863,14 @@
+ 		a3t_wr(a3t_i2c, IICSTAT, tx);
+ 		a3t_wr(a3t_i2c, IICDS, IST_ADDR << 1);
+ 		delay(1);
+-		uint32_t last = a3t_rd(a3t_top, A3T_GPC5_DAT) & 0xcu, first = last;
++		uint32_t last = a3t_rd(a3t_pbase, a3t_poff + 0x4u) & A3T_PMASK, first = last;
+ 		unsigned e2 = 0, e3 = 0, n;
+ 		bool pend = false;
+ 		a3t_wr(a3t_i2c, IICSTAT, tx | STAT_START);
+ 		for (n = 0; n < 200000; n++) {
+-			uint32_t d = a3t_rd(a3t_top, A3T_GPC5_DAT) & 0xcu;
+-			e2 += ((d ^ last) >> 2) & 1u;
+-			e3 += ((d ^ last) >> 3) & 1u;
++			uint32_t d = a3t_rd(a3t_pbase, a3t_poff + 0x4u) & A3T_PMASK;
++			e2 += ((d ^ last) >> a3t_pin0) & 1u;
++			e3 += ((d ^ last) >> (a3t_pin0 + 1)) & 1u;
+ 			last = d;
+ 			if (a3t_rd(a3t_i2c, IICCON) & CON_PEND) {
+ 				pend = true;
+@@ -868,7 +880,7 @@
+ 		uint32_t st = a3t_rd(a3t_i2c, IICSTAT), cn = a3t_rd(a3t_i2c, IICCON);
+ 		a3t_stop(tx);
+ 		printf("A3XELTE TDIAG: controller pass %d con=%#x addr 0x50: %s after %u polls, stat=%#x con=%#x; "
+-		    "gpc5 dat %#x->%#x, level changes gpc5-2=%u gpc5-3=%u; after STOP stat=%#x\n",
++		    "pins dat %#x->%#x, level changes sda=%u scl=%u; after STOP stat=%#x\n",
+ 		    pass, con, pend ? (st & STAT_NACK ? "NACK" : "ACK") : "no pending", n, st, cn,
+ 		    first, last, e2, e3, a3t_rd(a3t_i2c, IICSTAT));
+ 		a3t_wr(a3t_i2c, IICSTAT, 0);
+@@ -888,13 +900,13 @@
+ 	if (pwr > 0 && a3p_touch_power(pwr)) {
+ 		a3t_sleep_ms(100);      /* Linux waits 60 ms after power-on (ist30xxc_sys.c:401-405) */
+ 	}
+-	uint32_t con = a3t_rd(a3t_top, A3T_GPC5_CON), pud = a3t_rd(a3t_top, A3T_GPC5_PUD);
+-	printf("A3XELTE TOUCH: gpc5 con=%#x pud=%#x dat=%#x, gpa1 con=%#x dat=%#x, "
+-	    "i2c con=%#x stat=%#x lc=%#x\n", con, pud, a3t_rd(a3t_top, A3T_GPC5_DAT),
++	uint32_t con = a3t_rd(a3t_pbase, a3t_poff + 0x0u), pud = a3t_rd(a3t_pbase, a3t_poff + 0x8u);
++	printf("A3XELTE TOUCH: gpc%u pins con=%#x pud=%#x dat=%#x, gpa1 con=%#x dat=%#x, "
++	    "i2c con=%#x stat=%#x lc=%#x\n", a3t_bank, con, pud, a3t_rd(a3t_pbase, a3t_poff + 0x4u),
+ 	    a3t_rd(a3t_alive, A3T_GPA1_CON), a3t_rd(a3t_alive, A3T_GPA1_DAT),
+ 	    a3t_rd(a3t_i2c, IICCON), a3t_rd(a3t_i2c, IICSTAT), a3t_rd(a3t_i2c, IICLC));
+-	/* gpc5-2/3 pull-up 3 (as Linux's i2c7_bus); other pins kept. */
+-	a3t_wr(a3t_top, A3T_GPC5_PUD, (pud & ~0xf0u) | 0xf0u);
++	/* touch pins pull-up 3 (as Linux has them live); other pins kept. */
++	a3t_wr(a3t_pbase, a3t_poff + 0x8u, (pud & ~(0xfu << (2 * a3t_pin0))) | (0xfu << (2 * a3t_pin0)));
+ 	printf("A3XELTE TOUCH: CMU EN_PCLK_PERIC=%#x (i2c2 gate bit 9)\n", a3t_rd(a3t_cmu, 0x904));
+ 	int bb_ok = 1, diag = 0;
+ 	(void)PE_parse_boot_argn("a3touchbb", &bb_ok, sizeof(bb_ok));
+@@ -919,19 +931,19 @@
+ 		if (err == 0) {
+ 			break;
+ 		}
+-		printf("A3XELTE TOUCH: probe read %d failed %d stat=%#x con=%#x gpc5 dat=%#x\n", tries, err,
+-		    a3t_rd(a3t_i2c, IICSTAT), a3t_rd(a3t_i2c, IICCON), a3t_rd(a3t_top, A3T_GPC5_DAT));
++		printf("A3XELTE TOUCH: probe read %d failed %d stat=%#x con=%#x pins dat=%#x\n", tries, err,
++		    a3t_rd(a3t_i2c, IICSTAT), a3t_rd(a3t_i2c, IICCON), a3t_rd(a3t_pbase, a3t_poff + 0x4u));
+ 		if (a3t_scl < 0) {
+ 			/* Controller off, lines to GPIO, bus clear, back to I2C. */
+ 			a3t_wr(a3t_i2c, IICSTAT, 0);
+ 			a3t_wr(a3t_i2c, IICCON, 0);
+ 			bb_gpio_mode();
+-			bb_clear(3, 2);
++			bb_clear(a3t_pin0 + 1, a3t_pin0);
+ 			bb_i2c_mode();
+ 			if (tries == 2 && bb_ok) {
+ 				a3t_bb_probe(true);     /* from here on reads bit-bang if the chip ACKs */
+ 				if (a3t_scl >= 0) {
+-					printf("A3XELTE TOUCH: using GPIO bit-bang (scl=gpc5-%d)\n", a3t_scl);
++					printf("A3XELTE TOUCH: using GPIO bit-bang (gpc%u, scl=%d)\n", a3t_bank, a3t_scl);
+ 				} else {
+ 					bb_i2c_mode();
+ 				}
+@@ -988,10 +1000,25 @@
+ 	a3t_alive = ml_io_map(A3T_ALIVE_PA, 0x1000);
+ 	a3t_top = ml_io_map(A3T_TOP_PA, 0x1000);
+ 	a3t_cmu = ml_io_map(0x139f0000u, 0x1000);    /* CMU_PERI, read only */
+-	if (!a3t_i2c || !a3t_alive || !a3t_top || !a3t_cmu) {
++	int pins = 3;
++	(void)PE_parse_boot_argn("a3touchpins", &pins, sizeof(pins));
++	if (pins == 5) {
++		a3t_pbase = a3t_top;            /* gpc5-2/3, the DTS's i2c7_bus (NFC lines on this board) */
++		a3t_poff = A3T_GPC5_CON;
++		a3t_pin0 = 2;
++		a3t_bank = 5;
++	} else {
++		a3t_pbase = ml_io_map(A3T_GPC3_PA, 0x1000);
++		a3t_poff = 0;
++		a3t_pin0 = 0;
++		a3t_bank = 3;
++	}
++	if (!a3t_i2c || !a3t_alive || !a3t_top || !a3t_cmu || !a3t_pbase) {
+ 		printf("A3XELTE TOUCH: mapping failed\n");
+ 		return;
+ 	}
++	printf("A3XELTE TOUCH: touch pins gpc%u-%u (SDA) / gpc%u-%u (SCL), controller %#x\n",
++	    a3t_bank, a3t_pin0, a3t_bank, a3t_pin0 + 1, A3T_I2C_PA);
+ 	if (kernel_thread_start(a3t_thread, NULL, &thread) == KERN_SUCCESS) {
+ 		thread_deallocate(thread);
+ 	} else {
