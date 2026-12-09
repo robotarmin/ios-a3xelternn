@@ -8,6 +8,14 @@ Current milestone: **M0 (Setup) complete** (2026-12-08). The project is now a fo
 (branch `a3xelte`, see `docs/a3xelte-port-plan.md`). A1 done on hardware, including hang → watchdog → TWRP. A2: XNU entry marker seen on hardware.
 Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our SM-A310F counts here.
 
+**Handoff (2026-12-09, boot 9 in progress).** USERDATA rewritten with root sha256 `6ec06103…`
+(bluetoothd/fairplayd jobs removed; verified all 57 chunks). BOOT p10 = `f8df4d95…`: kernel run
+48253918957 (patches through `0312` touch LDO33), cmdline as boot 8 plus `a5fb_keep_on=1 a3touchpwr=2
+a3touchlog=40`. The owner approved the one PMIC write `0312` may do (L33CTRL `0x4E` |= `0xC0`, only
+after ID `0x02` and vsel `0x3C`). Next: owner reports screen/touch/keys; in TWRP run
+`tools/a3xelte-capture-a1.sh a4-ldo33`, check the scrub (`grep -F "$(adb get-serialno)"`), look for
+`A3XELTE TOUCH: S2MPU03 ID=`, `LDO33 on`, `IST3032C answers`, `finger`, then update the A5 row.
+
 | Area | State | Evidence |
 |---|---|---|
 | Repo layout, .gitignore (no Apple/Samsung binaries) | code written | repo tree (not committed yet) |
