@@ -117,6 +117,9 @@ jobs:
           cat >> "$M/src/panfrost/meson.build" <<'MESON'
 
           # A5 local tool target (flags/libraries template for the A5 userland builders)
+          if not is_variable('idep_pan_packers')
+            subdir('genxml')
+          endif
           executable('a5_t720_copy_shader', files('a5_t720_copy_shader.c'),
             include_directories: [inc_include, inc_src, inc_panfrost],
             dependencies: [idep_vtn, idep_nir, idep_mesautil, idep_pan_packers],
