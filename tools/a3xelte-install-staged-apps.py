@@ -17,8 +17,9 @@ Evidence (iOS 16.7.16 20H392, STATUS.md "boot 13"):
       owners and metadata copied from the ones iOS created on this phone (MobileSafari's);
     - containermanagerd's containers.sqlite3 code_signing_info/code_signing_data row with the
       app's signed entitlements, same fields as the rows iOS wrote for the stock apps.
-LaunchServices learns the apps from installd's bundle-container scan when its database is
-rebuilt; the .sh wrapper removes the csstore so the next boot rebuilds it.
+LaunchServices: the existing database is kept. For every app in a bundle container this writes
+a registerApplicationDictionary: record to /private/var/root/Library/a3xelte/register-apps.plist;
+the one-shot boot job userland/a3xelte-register-apps replays them on the phone (no rebuild).
 """
 import datetime
 import os
@@ -124,6 +125,43 @@ def existing_ids(top):
     return ids
 
 
+def manifest(root):
+    """Registration records for every app in a bundle container (precomputed for the phone)."""
+    var = os.path.join(root, 'private/var')
+    bundles = os.path.join(var, 'containers/Bundle/Application')
+    datas = os.path.join(var, 'mobile/Containers/Data/Application')
+    have_data = existing_ids(datas)
+    apps = []
+    for bid, bu in sorted(existing_ids(bundles).items()):
+        bdir = os.path.join(bundles, bu)
+        name = next(n for n in os.listdir(bdir) if n.endswith('.app'))
+        info = plistlib.load(open(os.path.join(bdir, name, 'Info.plist'), 'rb'))
+        ents, _ = entitlements_and_cd_version(os.path.join(bdir, name, info['CFBundleExecutable']))
+        required = ents.get('com.apple.private.security.container-required')
+        contained = not ents.get('com.apple.private.security.no-container', False)
+        if isinstance(required, bool):
+            contained = required
+        dev = '/private/var/containers/Bundle/Application/' + bu
+        rec = {'ApplicationType': 'User', 'CFBundleIdentifier': bid, 'CodeInfoIdentifier': bid,
+               'Path': f'{dev}/{name}', 'BundleContainer': dev, 'IsContainerized': contained,
+               'IsDeletable': True, 'LSInstallType': LS_INSTALL_TYPE, 'Entitlements': ents,
+               'SignerIdentity': 'Apple iPhone OS Application Signing', 'BundleNameIsLocalized': True,
+               'CompatibilityState': 0}
+        if isinstance(ents.get('com.apple.developer.team-identifier'), str):
+            rec['TeamIdentifier'] = ents['com.apple.developer.team-identifier']
+        home = '/private/var/mobile'
+        if contained and bid in have_data:
+            home = '/private/var/mobile/Containers/Data/Application/' + have_data[bid]
+            rec['Container'] = home
+        rec['EnvironmentVariables'] = {'CFFIXED_USER_HOME': home, 'HOME': home,
+                                       'TMPDIR': home + '/tmp' if contained else '/private/var/tmp'}
+        apps.append(rec)
+    d = os.path.join(var, 'root/Library/a3xelte')
+    os.makedirs(d, exist_ok=True)
+    write(os.path.join(d, 'register-apps.plist'), plistlib.dumps({'Apps': apps}, fmt=plistlib.FMT_BINARY), 0, 0, 0o600)
+    print(f'register-apps.plist: {len(apps)} record(s)')
+
+
 def main(root):
     var = os.path.join(root, 'private/var')
     staged = os.path.join(var, 'staged_system_apps')
@@ -194,6 +232,7 @@ def main(root):
     db.commit()
     db.close()
     print(f'{done} app(s) installed')
+    manifest(root)
 
 
 if __name__ == '__main__':
