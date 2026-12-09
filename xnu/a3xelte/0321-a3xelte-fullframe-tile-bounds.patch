@@ -1,0 +1,27 @@
+a3xelte: full-frame Mali copy - set the fragment job's tile bounds
+
+Boot 15 (hwlogs/boot15-20261209-135719): full-frame jobs completed
+(fences 5/6 ... 11/12, no faults), yet the panel kept the old console
+text. The private 16x16 fixture zeroes the FRAGMENT_JOB payload's bound
+min/max words (+32/+36) and 0144 never set them, so the fragment job
+covered tile 0,0 only. Set max to ((h-1)>>4, (w-1)>>4) = (79, 44) as
+Panfrost's pan_fragment.c does.
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
+index 23b0ad6..6512704 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
+@@ -79,6 +79,13 @@ prepare_full_frame_fixture(IOBufferMemoryDescriptor *backing)
+     reinterpret_cast<uint64_t *>(fb)[28] = kPrivateVA + 0x4000;
+     uint32_t *fragment = word_at(bytes, 0);
+     fragment[4] = 0x00020013;
++    /* FRAGMENT_JOB payload (Mesa v4.xml): bound min x/y at +32, max at +36,
++     * in 16-pixel tiles (pan_fragment.c: (size - 1) >> 4), framebuffer at +40.
++     * The private fixture leaves both zero, i.e. tile 0,0 only: boot 15 ran
++     * full-frame jobs that wrote just the top-left 16x16 of the panel. */
++    fragment[8] = 0;
++    fragment[9] = ((kA5G3DFrameHeight - 1) >> 4) << 16 |
++        ((kA5G3DFrameWidth - 1) >> 4);    /* 79 << 16 | 44 */
+     bzero(word_at(bytes, kPolygon), 4096);
+     word_at(bytes, kPolygon)[128] = 0xa0000000;
+     bzero(word_at(bytes, 0x300), 16);

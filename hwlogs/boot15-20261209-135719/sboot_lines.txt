@@ -1,0 +1,80 @@
+3592:<3>[    5&077870]  [0:       recovery: 2102] 0x03d0 : 34 62 39 32 30 30 30 20 2d 20 30 78 66 66 66 66  | 4b92000 - 0xffff
+3593:<3>[    5.077886]  [0:       recovery: 2102] 0x03e0 : 66 66 66 39 64 35 33 39 32 30 30 30 20 28 38 4d  | fff9d5392000 (8M
+3594:<3>[    5.077902]  [0:       recovery: 2102] 0x03f0 : 29 0a 6b 6d 65 6d 5f 64 61 74 61 5f 72 61 6e 67  | ).kmem_data_rang
+3595:<3>[    5.077910]  [0:       recovery: 2102] ---------------------------------------------------
+3596:<3>[    5.077920]  [0:       recovery: 2102] EXT4-fs (mmcblk0p20): VFS: Can't find ext4 filesystem
+3612:<7>[   13.199725] I[0:      swapper/0:    0] 	 OTG core got reset (1)!!
+3784:<6>[   63.666149]  [0:   kworker/u8:1:   35] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+3794:<6>[   65.036305]  [0:       recovery: 2102] sec_bat_get_property: forced full-charged sequence progressing
+3795:<6>[   65.106061]  [0:       recovery: 2102] lcd panel: aor: e080
+3796:<6>[   65.106100]  [0:       recovery: 2102] lcd panel: elvss: 19114d0c
+3797:<6>[   65.106140]  [0:       recovery: 2102] lcd panel: brightness: 5, bl: 4, nit: 6, lx: -1
+3798:<6>[   66.607997]  [0:       recovery: 2102] lcd panel: aor: ea0
+3799:<6>[   66.608036]  [0:       recovery: 2102] lcd panel: elvss: 1910460c
+3800:<6>[   66.608083]  [0:       recovery: 2102] lcd panel: brightness: 0, bl: 0, nit: 2, lx: -1
+3801:<6>[   66.608233]  [0:       recovery: 2102] decon_blank ++ blank_mode : 4 
+3802:<6>[   66.608241]  [0:       recovery: 2102] decon-int POWERDOWN mode: 0type (0: DSI)
+3803:<6>[   66.608257]  [0:       recovery: 2102] decon_esd_disable_interrupt: pcd(135) is high, 0
+3804:<6>[   66.608336]  [0:       recovery: 2102] dsim_disable ++
+3805:<6>[   66.608375]  [0:       recovery: 2102] lcd panel: +dsim_panel_suspend
+3806:<6>[   66.608384]  [0:       recovery: 2102] lcd panel: s6e3aa2_exit
+3807:<6>[   66.772780]  [0:       recovery: 2102] lcd panel: -dsim_panel_suspend: 1
+3808:<6>[   66.773927]  [0:       recovery: 2102] dsim_disable --
+3809:<6>[   66.773943]  [0:       recovery: 2102] decon_blank -- blank_mode : 4, 0
+3810:<6>[   66.773987]  [0:       recovery: 2102] mdnie mdnie: fb_notifier_callback: 4
+11307:SWEET WDT: IOWatchdog registered (accepts check-ins, never fires)
+11368:A3XELTE WDT: reloading every 5 s, stopping after 3600 S
+11851:dc_reset: /tmp: Invalid argument
+11852:dc_reset: /var/run: Invalid argument
+11889:tzinit: Invalid current symlinks; resetting to system partition: No such file or directory
+12168:SWEET WDT: watchdogd sel 0 in  /0 out 1/0 -> ok
+16415:<6>[  996.539895]  [0:   kworker/u8:0:    6] s2mu003_4oggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+17274:<6>[ 1056.848647]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdd
+17857:<6>[ 1087.192048]  [0:   kworker/u8:1: 2502] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+20173:<6>[ 1207.560136]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+21179:<6>[ 1267.870088]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+21520:<6>[ 1298.226515]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+21801:<6>[ 1388.513748]  [0:   kworker/u80:    6] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU03_CHG_CTRL6 : 0x5d
+21876:<6>[ 1448.82281]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+21978:<6>[ 1479.180854]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+22078:<6>[ 1509.279102]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+22153:<6>[ 1569.596854]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdd
+22255:<6>[ 1599.949952]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+22355:<6>[ 1630.049045]  [0:   kworker/u8:02    6] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+22430:<6>[ 1690.365592]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+22532:<6>[ 1720.714941]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdd
+22632:<6>[ 1750.812358]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Disable, S2MU003_CHG_CTRL6 : 0x5d
+22707:<6>[ 1811.124337]  [0:   kworker/u8:0:    6] s2mu003_toggle_watchdog: CHG_WDT Enable, S2MU003_CHG_CTRL6 : 0xdc
+22769:<14>[ 1835.483459]  [0:           init:    1] init: Sending signal 9 to service ueventd' (pid 1447) process group...
+22771:<14>[ 1835.483631]  [0:           init:    1] init: Sending signal 9 to service 'recovery' (pid 2102) process group...
+22774:<14>[ 1835.483799]  [0:           init:    1] init: Sending signal 9 to service 'adbd' (pid 2104) process group...
+22830:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /SW_RST (0x20000000)
+22847:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+22876:pit_check_signature (PIT) valid.
+22984:s5p_check_reboot_mode: INFORM3 = 12345670 ... setting REBOOT_MODE to 0
+23006:s5p_check_upload: MAGIC(0x0), RST_STAT(0x20000000)
+23019:check_pm_status: normal reset, do not enter LPM mode.
+23068:pit_check_signature (BOOT) invalid.
+23070:Set invalid sign flag
+23093:         hw_rev: 0x00000002
+23099:         hw_rev: 0x00000002
+23100:     hw_rev_end: 0x00000007
+23104:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23142:ATAG_CMDLINE: dd 54410009 'console=ram loglevel=4 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=7 sec_reset.reset_reason=7 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=SM-A310F_OPEN_EUR_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23148:Starting kernel at 0x40205000...
+23153:1527MB / 0MB / Rev 2 / A310FXXS5CTJ2 / (PKG_ID 0x0) / LOT_ID XXXXX / SHIP /PINRST (0x10000)
+23170:sm5504_reset_microusb_ic t1:04 t2:00 t3:08
+23199:pit_check_signature (PIT) valid.
+23307:s5p_check_keypad: recovery mode
+23309:set_oneshot_recovery: recovery mode set! sys_bootm=0x80000
+23310:s5p_check_reboot_mode: INFORM3 = 0 ... skip
+23331:s5p_check_upload: MAGIC(0x0), RST_STAT(0x10000)
+23338:mach_board_main: recovery set!(0x80000)
+23397:pit_check_signature (RECOVERY) invalid.
+23399:Set invalid sign flag
+23422:         hw_rev: 0x00000002
+23428:         hw_rev: 0x00000002
+23429:     hw_rev_end: 0x00000007
+23433:dt_entry of hw_rev 2 is loaded at 0x48000000.(100352 Bytes)
+23473:ATAG_CMDLINE: e4 54410009 'console=ram loglevel=4 bootmode=2 sec_debug.level=0 sec_watchdog.sec_pet=5 androidboot.debug_level=0x4f4c ess_setup=0x46000000 sec_tima_log=0x200000@0x47402000 sec_avc_log=0x40000@0x47604000 s3cfb.bootloaderfb=0x67000000 sysscope=XXXXXXXXXX lcdtype=4194306 consoleblank=0 vmalloc=384m sec_debug.reset_reason=5 sec_reset.reset_reason=5 ehci_hcd.park=3 oops=panic pmic_info=19 cordon=XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX connie=SM-A310F_OPEN_EUR_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX androidboot.emmc_checksum=3 androidboot.boot_salescode= androidboot.odin_download=1 androidboot.bootloader=A310FXXS5CTJ2 androidboot.selinux=enforcing androidboot.security_mode=1526595584 androidboot.ucs_mode=0 androidboot.hw_rev=2 androidboot.hardware=samsungexynos7580 androidboot.warranty_bit=1 androidboot.hmac_mismatch=0 androidboot.sec_atd.tty=/dev/ttySAC1 androidboot.serialno=XXXXXXXXXXXXXXXX snd_soc_core.pmdown_time=1000'
+23479:Starting kernel at 0x40205000...

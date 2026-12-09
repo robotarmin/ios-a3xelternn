@@ -1,0 +1,1839 @@
+Darwin Kernel Version 22.6.0: Mon Aug 14 05:06:07 UTC 2023; runner:xnu-8796.141.3
+pmap_startup() init/release time: 25988 microsec
+pmap_startup() delayed init/release of 0 pages
+vm_page_bootstrap: 151824 free pages, 12016 wired pages, (up to 0 of which are delayed free)
+VM boostrap: 73 maps, 153 entries and 128 holes available
+Maximum number of VM swap files: 100
+zones                   : 0xfffffff03a000000 - 0xfffffff63a000000 (24G)
+bufferhdr               : 0xfffffff63a000000 - 0xfffffff63a1bf000 (1788K)
+gIOKitPageableFixed3    : 0xfffffff63a1bf000 - 0xfffffff6401bf000 (96M)
+kmem_ptr_range          : 0xfffffff6401bf000 - 0xfffffff70731f000 (3185M)
+io_submap               : 0xfffffff70731f000 - 0xfffffff707b1f000 (8M)
+bsd_pageable            : 0xfffffff707b1f000 - 0xfffffff709c61000 (33M)
+zone_meta               : 0xfffffff709c61000 - 0xfffffff70fe46000 (97M)
+gIOKitPageableFixed0    : 0xfffffff70fe46000 - 0xfffffff715e46000 (96M)
+ipc_kernel_copy_map     : 0xfffffff715e46000 - 0xfffffff716646000 (8M)
+gIOKitPageableFixed1    : 0xfffffff716646000 - 0xfffffff71c646000 (96M)
+ipc_kernel_map          : 0xfffffff71c646000 - 0xfffffff720646000 (64M)
+kmem_data_range         : 0xfffffff720646000 - 0xfffffff962eac000 (9G)
+compressor              : 0xfffffff962eac000 - 0xfffffffbe2fe4000 (10G)
+kmem_sprayqtn_range     : 0xfffffffbe2fe4000 - 0xfffffffbf5d66000 (301M)
+gIOKitPageableFixed2    : 0xfffffffbf5d66000 - 0xfffffffbfbd66000 (96M)
+mb                      : 0xfffffffbfbd66000 - 0xfffffffbffd66000 (64M)
+kmem_ptr_range_meta     : 0xfffffffbffd66000 - 0xfffffffbffdfc000 (600K)
+kmem_large_ranges[1]    : 0 - 0 (0B)
+kmem_large_ranges[2]    : 0 - 0 (0B)
+kmem_large_ranges[3]    : 0 - 0 (0B)
+kmem_large_ranges[4]    : 0xfffffffbe5594400 - 0xfffffffbf5d66000 (263M)
+kmem_large_ranges[5]    : 0xfffffff768b52c00 - 0xfffffff962eac000 (7G)
+"vm_compressor_mode" is 4
+zone_init: pgzalloc  0xfffffff03a000000:0xfffffff03a12d000 (1204K) [150 slots]
+zone_init: map VM    0xfffffff03a12d000:0xfffffff120766000 (3686M)
+zone_init: map RO    0xfffffff120766000:0xfffffff16d423000 (1228M)
+zone_init: map GEN0  0xfffffff16d423000:0xfffffff253a5c000 (3686M)
+zone_init: map GEN1  0xfffffff253a5c000:0xfffffff33a095000 (3686M)
+zone_init: map GEN2  0xfffffff33a095000:0xfffffff4206ce000 (3686M)
+zone_init: map GEN3  0xfffffff4206ce000:0xfffffff506d08000 (3686M)
+zone_init: map DATA  0xfffffff506d08000:0xfffffff63a000000 (4914M)
+zone_init: metadata  0xfffffff709c71000:0xfffffff70fc71000 (96M)
+zone_init: metabits  0xfffffff70fc71000:0xfffffff70fe36000 (1812K)
+zone_init: extra     0:0 (0B)
+VM bootstrap done: 61 maps, 112 entries and 117 holes left
+Firehose configured: 16 chunks, 8 io pages
+Long logs support configured: size: 16384
+OSLog stream configured: stream: 8192 bytes, cache: 2112 bytes
+OSLog stream verification: 0
+Log queues configured: slot count: 32, per-slot size: 32768, total size: 1048576
+standard timeslicing quantum is 10000 us
+standard background quantum is 2500 us
+mig_table_max_displ = 54 mach_kobj_count = 374
+debug_log_init: Error!! gPanicBase is still not initialized
+debug_log_init: Error!! gPanicBase is still not initialized
+kdp_core zlib memory 0x7000
+Serial requested, consistent debug disabled or debug boot arg not present, configuring debugging over serial
+iBoot version: a3xelte-entry
+iBoot Stage 2 version: a3xelte-entry
+"name" not a kext
+"AAPL,phandle" not a kext
+A5XELTE AMFI: built-in interface registered (XML entitlements)
+calling mpo_policy_init for vnguard
+Security policy loaded: Guarded vnode policy (vnguard)
+SWEET: trust caches unavailable (Image4/AMFI not installed)
+keepsyms boot arg specified; keeping linkedit segment for symbols.
+No POST boot-arg set.
+A5XELTE: starting device-tree platform expert
+A5XELTE: platform expert registered
+SWEET AKS: AppleKeyStore registered (no passcode, unlocked)
+SWEET WDT: IOWatchdog registered (accepts check-ins, never fires)
+SWEET SURF: IOCoreSurfaceRoot registered
+SWEET HID: buttons registered (test every 0 s)
+SWEET HID: touch registered
+SWEET BATTERY: static fallback, 100% 4200mV external=1 charging=0
+SWEET FB: AppleCLCD 720x1280 stride 2880 at 0x67000000, default surface 1, presented as 720x1280
+A5XELTE FB: requested 30 Hz, effective 30 Hz, copy timing on
+A5XELTE FB: full-frame GPU copy opt-in
+A5XELTE G3D: resource service registered; GPU power unchanged; CPU display active
+A5XELTE G3D: passive GPU_ID=07201000 product=0720 (expected 0720); offscreen test requested
+A5XELTE G3D: job gate slot=0 shader=00000000 l2=00000000 as=0000000f js=00000007 pending=00000000 status=00000000 as0=00000000 ttbr=00000000
+A5XELTE G3D: core gate mux=00000000 div=00000030 present shader=00000003 tiler=00000001 l2=00000001
+A5XELTE CPU: requested=4 selected=4 (limit=8)
+A5XELTE CPU: cpu=0 mpidr=0x0 came alive; SGI1 OK
+A5XELTE CPU: cpu=1 CPU_ON target=0x1 entry_pa=0x6941b000 context=1
+A5XELTE CPU: cpu=1 PSCI CPU_ON rc=0
+A5XELTE CPU: cpu=1 mpidr=0x1 came alive; SGI1 OK
+A3XELTE G3D: BUCK4 selector 0x3e (787500 uV), B4CTRL1 0x38
+A5XELTE CPU: cpu=2 CPU_ON target=0x2 entry_pa=0x6941b000 context=2
+A5XELTE CPU: cpu=2 PSCI CPU_ON rc=0
+A3XELTE G3D: BUCK4 at 900000 uV (readback 0x50); enable left alone
+A5XELTE G3D: clock final mux=00000001 div=00000032 status=00000002/00000000
+A5XELTE G3D: core power on=1a0 mask=00000001 ready=00000001
+A5XELTE CPU: cpu=2 mpidr=0x2 came alive; SGI1 OK
+A5XELTE CPU: cpu=3 CPU_ON target=0x3 entry_pa=0x6941b000 context=3
+A5XELTE CPU: cpu=3 PSCI CPU_ON rc=0
+A5XELTE G3D: core power on=180 mask=00000003 ready=00000003
+A5XELTE G3D: core power on=190 mask=00000001 ready=00000001
+A5XELTE CPU: cpu=3 mpidr=0x3 came alive; SGI1 OK
+A5XELTE CPU: 4/4 CPUs initialized, SGI1 verified
+A5XELTE G3D: private T720 texture fixture ready; tiler first
+A5XELTE G3D: fence=1 slot=1 irq=00000002 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+Copyright (c) 1982, 1986, 1989, 1991, 1993
+	The Regents of the University of California. All rights reserved.
+
+A5XELTE G3D: fence=2 slot=0 irq=00000001 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=256/256 complete=1
+MAC Framework successfully initialized
+A5XELTE G3D: private runtime queue ready; AS0/backing pinned\nusing 3087 buffer headers and 3087 cluster IO buffer headers
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5324
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5324
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5324
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5324
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5324
+ktriage_register_subsystem_strings: set subsystem 8 strings
+calling mpo_policy_init for A5XELTE AMFI
+Security policy loaded: A5XELTE built-in Mobile File Integrity (A5XELTE AMFI)
+A5XELTE AMFI: platform binary policy registered (0)
+calling mpo_policy_init for Sandbox
+Security policy loaded: A5XELTE permissive sandbox stand-in (Sandbox)
+A5XELTE Sandbox: permissive policy registered (0)
+SWEET HFS: hfs-627.100.6 registered
+mcache: 4 CPU(s), 64 bytes CPU cache line size
+mbinit: done [64 MB total pool size, (42/21) split]
+dlil_init: Waiting for all the create dlil kernel threads to get scheduled at least once.
+dlil_init: All the created dlil kernel threads have been scheduled at least once. Proceeding.
+ifnet_attach: All kernel threads created for interface lo0 have been scheduled at least once. Proceeding.
+ifnet_attach: Waiting for all kernel threads created for interface gif0 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface gif0 have been scheduled at least once. Proceeding.
+skip attaching fsw to lo0 using legacy TX modelifnet_attach: Waiting for all kernel threads created for interface stf0 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface stf0 have been scheduled at least once. Proceeding.
+SMP sampling SpringBoard,backboardd: first after 90 s, every 60 s, 20 samples
+A3XELTE WDT: reloading every 5 s, stopping after 3600 s
+A5XELTE KEYS: GPA2 con=0 dat=0xa3 pud=0x1d5f (read only)
+A3XELTE CPU: S-Boot clock: PLL 806 MHz (con 0xa00f8041), mux 0/0x1, div 0x3717700/0x24, measured ~906 MHz
+A3XELTE CPU: BUCK2 selector 0x7d (1181250 uV)
+A3XELTE CPU: BUCK2 now 0x8e (1287500 uV)
+A3XELTE CPU: raised: PLL 1495 MHz (con 0xa00e6040), mux 0/0x1, div 0x3727700/0x77, measured ~1681 MHz
+A3XELTE TOUCH: touch pins gpc3-0 (SDA) / gpc3-1 (SCL), controller 0x13850000
+A5XELTE eMMC: host ctrl=10 status=8906 clk=1 hcon=8e42541
+A5XELTE eMMC: GPT USERDATA first=1081344 sectors=29687808 writable
+A5XELTE eMMC: /dev/emmcroot0 ready, GPT USERDATA writable, multi-block up to 256 sectors
+A5XELTE LOG: SYSTEM GPT first=507904, 8193 sectors reserved
+BSD root: emmcroot0, major 1, minor 0
+A3XELTE eMMC: first multi-block CMD18 ok (lba=1098656, 8 sectors)
+hfs: Initializing the journal (joffset 0x74000 sz 0x800000)...
+hfs: mounted iOSRoot on device b(1, 0)
+A5XELTE: root volume is not authenticated (error 25); continuing unsealed
+No POST boot-arg set.
+load_init_program: attempting to load /usr/appleinternal/sbin/launchd.development
+VM Swap Subsystem is ON
+load_init_program: attempting to load /sbin/launchd
+exec launchd
+shared_region: 0xb44d02fc2e20e993 [1(launchd)] check_np(0x16f7e3bc0) vm_shared_region_start_address() failed
+A5XELTE Sandbox: launchd op 2
+Darwin Ignition Sequence Version 1.0.0: Tue Jul  2 20:41:23 PDT 2024; root:libignition-51~1974/libignition_core/RELEASE_ARM64
+libignition: 1: arguments           :
+libignition: 1:   ignition level    : 0x1
+libignition: 1:   force dylib root  : 0x0
+libignition: 1:   halt after stage  : n/a
+libignition: 1: ignition blob not available
+libignition: 1: configuration         :
+libignition: 1:   program             : launchd
+libignition: 1:   os environment      : n/a
+libignition: 1:   rd                  : emmcroot0
+libignition: 1:   arp0                : n/a
+libignition: 1:   rp                  : n/a
+libignition: 1:   pivot src           : n/a
+libignition: 1:   root ramdisk        : 0x0
+libignition: 1:   restore             : 0x0
+libignition: 1:   root device info    : 0x0
+libignition: 1:   can haz debugger    : 0x1
+libignition: 1:   rootfs mount flags  : 0x480d001
+libignition: 1:   ecid                : 0x0
+libignition: 1:   hardware target     : samsung,a3xelte
+libignition: 1:   initproc            : 0x1
+libignition: 1:   single user         : 0x0
+libignition: 1:   userspace reboot    : 0x0
+libignition: 1:   secure boot level   : 0x0
+libignition: 1:   os version          : n/a
+libignition: 1: parameters          :
+libignition: 1:   version           : 0x1
+libignition: 1:   argc              : 0x1
+libignition: 1:   log fd            : 0xffffffffffffffff
+libignition: 1:   platform          : 0x2
+libignition: 1: boot spec           :
+libignition: 1:   name              : local
+libignition: 1:   stage count       : 0x7
+libignition: 1:        hello: commence primary ignition
+libignition: 1:        hello: hello from launchd.1
+libignition: 1:      preboot: ignition level insufficient: actual = 1, required >= 2
+libignition: 1: cryptex1 sniff: ignition level insufficient: actual = 1, required >= 2
+libignition: 1:        graft: ignition level insufficient: actual = 1, required >= 3
+libignition: 1: select os cryptex path: ignition level insufficient: actual = 1, required >= 3
+libignition: 1:  dylib_cache: discovering shared library cache
+libignition: 1:  dylib_cache: finding shared cache on system volume: ignition level = 1, search root fd = 4, subpath = System/Library/Caches/com.apple.dyld/
+libignition: 1:  dylib_cache: opened shared cache directory: /System/Library/Caches/com.apple.dyld
+libignition: 1:      goodbye: ignition sequence complete
+shared_region: 0xb44d02fc2e20e993 [1(launchd)] check_np(0x16f7e3150) vm_shared_region_start_address() failed
+hfs: set hardlink bit on vol=iOSRoot cnid=320986 inoid=349631217
+hfs: set hardlink bit on vol=iOSRoot cnid=320986 inoid=349631217
+hfs: set hardlink bit on vol=iOSRoot cnid=320988 inoid=720702201
+hfs: set hardlink bit on vol=iOSRoot cnid=320988 inoid=720702201
+hfs: set hardlink bit on vol=iOSRoot cnid=320990 inoid=5303990
+hfs: set hardlink bit on vol=iOSRoot cnid=320990 inoid=5303990
+hfs: set hardlink bit on vol=iOSRoot cnid=320992 inoid=787836481
+hfs: set hardlink bit on vol=iOSRoot cnid=320992 inoid=787836481
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5321
+A5XELTE Sandbox: launchd op 4
+com.apple.xpc.launchd|1970-01-01 00:00:34.446881 <Notice>: hello
+com.apple.xpc.launchd|1970-01-01 00:00:34.460705 <Error>: Could not opt into 50 MB Jetsam high watermark: 22: Invalid argument
+com.apple.xpc.launchd|1970-01-01 00:00:34.461008 <Notice>: Darwin Bootstrapper Version 7.0.0: Thu Feb  1 20:33:09 PST 2024; root:libxpc_executables-2462.140.4.702.1~1/launchd/RELEASE_ARM64
+com.apple.xpc.launchd|1970-01-01 00:00:34.461252 <Notice>: boot-args = debug=0xc serial=3 cpus=4 keepsyms=1 -noprogress rd=emmcroot0 emmcroot=USERDATA emmcwrite=1 cs_enforcement_disable=1 unentitled_ios_sim_launch=1 ignition_level=1 wdt_test=no_user_checkin launchd_unsecure_cache=1 wdt=-1 a5log=1 a3wdt_max=3600 a5fb_keep_on=1 a5fb_noconsole=1 a3fbdump=60 a3touchpwr=3 a3touchlog=40 sweetsample=SpringBoard,backboardd a5gpu=8 a5fb_gpu=1 a5fb_perf=1 a3cpu=1500 a3ram=0x0000000046968000
+com.apple.xpc.launchd|1970-01-01 00:00:34.475470 (system) <Notice>: entering ondemand mode
+com.apple.xpc.launchd|1970-01-01 00:00:34.475881 (system) <Notice>: created
+skip attaching fsw to lo0 using legacy TX modelcom.apple.xpc.launchd|1970-01-01 00:00:34.477692 (fsck) <Notice>: Doing boot task
+exec fsck
+failed to get filesystem info
+fsck: not booting main or diagnostic OS. Skipping fsck on OS container
+com.apple.xpc.launchd|1970-01-01 00:00:36.111082 (mount-phase-1) <Notice>: Doing boot task
+exec mount
+failed to get filesystem info
+failed to get filesystem info
+mount: data volume missing, but not required in env: 0
+vnode_create_internal: alias vnode 0xfffffff506bbcde0 is in state of change (start)
+vnode_create_internal: alias vnode 0xfffffff506bbcde0 is in state of change (end)
+exec mount_hfs
+GetMasterBlock: Error 16 opening /dev/emmcroot0
+/dev/emmcroot0 on / (hfs, local, journaled, noatime)
+ERROR: BindFS bindfs_mount: lookup of /private/preboot/5CBE36011D7D831515CDF1122A93FFCAD48B05E9194388AD12E9752A1AE4A5A0B934008B37985301041D7E086FFF5205/usr/standalone/firmware failed error: 2
+com.apple.xpc.launchd|1970-01-01 00:00:36.495657 (data-protection) <Notice>: Doing boot task
+exec seputil
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5316
+init_data_protection: No SEP present on this device
+com.apple.xpc.launchd|1970-01-01 00:00:38.458059 (finish-obliteration) <Notice>: Doing boot task
+exec mobile_obliterator
+Obliterator: In INIT check
+Thu Jan  1 00:00:39 1970: checkOblitNVRAMkey: IORegistryEntryFromPath failed [gF: 0x0000000000000000]
+Obliterator: No obliteration needed, continue booting, returning 0
+com.apple.xpc.launchd|1970-01-01 00:00:39.357019 (detect-installed-roots) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:39.361547 <Notice>: No cookie from system volume
+com.apple.xpc.launchd|1970-01-01 00:00:39.361960 <Notice>: No cookie: /private/preboot/5CBE36011D7D831515CDF1122A93FFCAD48B05E9194388AD12E9752A1AE4A5A0B934008B37985301041D7E086FFF5205/.roots-installed
+com.apple.xpc.launchd|1970-01-01 00:00:39.362099 (commit-boot-mode) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:39.362204 <Notice>: boot-mode committed: (null)
+com.apple.xpc.launchd|1970-01-01 00:00:39.362308 (restore-datapartition) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:39.364041 (restore-datapartition) <Notice>: optional boot task not present
+com.apple.xpc.launchd|1970-01-01 00:00:39.364477 (mount-phase-2) <Notice>: Doing boot task
+exec mount
+failed to get filesystem info
+failed to get filesystem info
+mount: data volume missing, but not required in env: 0
+ERROR: BindFS bindfs_mount: lookup of /private/var/hardware/FactoryData/System/Library/Caches/com.apple.factorydata failed error: 2
+com.apple.xpc.launchd|1970-01-01 00:00:39.392239 (init-with-data-volume) <Notice>: Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:39.442917 (MSUEarlyBootTask) <Notice>: Doing boot task
+exec MSUEarlyBootTask
+MSUEarlyBootTask: MSUEarlyBootTask running
+main: Content from the ramdisk will be present at /private/var/MobileSoftwareUpdate//5cbe36011d7d831515cdf1122a93ffcad48b05e9194388ad12e9752a1ae4a5a0b934008b37985301041d7e086fff5205-MSUData if it exists
+MSUEarlyBootTask: I have nothing to do. Goodbye!!
+com.apple.xpc.launchd|1970-01-01 00:00:40.316802 (fips) <Notice>: Doing boot task
+exec cc_fips_test
+About to call the FIPS_POST function in the corecrypto.dylib
+Tracing: disabled
+A3XELTE eMMC: first multi-block CMD25 ok (lba=507905, 35 sectors)
+FIPSPOST_USER [1051735391] fipspost_post:152: [FIPSPOST][Module-ID] Apple corecrypto Module v13.0 [Apple ARM, User, Software, SL1]
+FIPSPOST_USER [1051760462] fipspost_post:160: PASSED: (0 ms) - fipspost_post_hmac
+FIPSPOST_USER [1051814778] fipspost_post:164: PASSED: (1 ms) - fipspost_post_integrity
+FIPSPOST_USER [1051826812] fipspost_post:168: PASSED: (0 ms) - fipspost_post_indicator
+FIPSPOST_USER [1051831974] fipspost_post:169: PASSED: (0 ms) - fipspost_post_aes_ecb
+FIPSPOST_USER [1051838183] fipspost_post:170: PASSED: (0 ms) - fipspost_post_aes_cbc
+FIPSPOST_USER [1052280969] fipspost_post:171: PASSED: (16 ms) - fipspost_post_rsa_sig
+FIPSPOST_USER [1053083073] fipspost_post:172: PASSED: (30 ms) - fipspost_post_ecdsa
+FIPSPOST_USER [1053120094] fipspost_post:173: PASSED: (1 ms) - fipspost_post_ecdh
+FIPSPOST_USER [1053128927] fipspost_post:174: PASSED: (0 ms) - fipspost_post_aes_ccm
+FIPSPOST_USER [1053135078] fipspost_post:175: PASSED: (0 ms) - fipspost_post_aes_cmac
+FIPSPOST_USER [1053143531] fipspost_post:176: PASSED: (0 ms) - fipspost_post_hkdf
+FIPSPOST_USER [1054240803] fipspost_post:177: PASSED: (42 ms) - fipspost_post_pbkdf
+FIPSPOST_USER [1054250028] fipspost_post:178: PASSED: (0 ms) - fipspost_post_drbg_hmac
+FIPSPOST_USER [1054257037] fipspost_post:180: PASSED: (0 ms) - fipspost_post_kdf_ctr
+FIPSPOST_USER [1054262428] fipspost_post:181: PASSED: (0 ms) - fipspost_post_aes_gcm
+FIPSPOST_USER [1054268030] fipspost_post:182: PASSED: (0 ms) - fipspost_post_aes_xts
+FIPSPOST_USER [1054276066] fipspost_post:183: PASSED: (0 ms) - fipspost_post_tdes_ecb
+FIPSPOST_USER [1054282264] fipspost_post:184: PASSED: (0 ms) - fipspost_post_drbg_ctr
+FIPSPOST_USER [1055842746] fipspost_post:186: PASSED: (59 ms) - fipspost_post_ffdh
+FIPSPOST_USER [1056733228] fipspost_post:187: PASSED: (33 ms) - fipspost_post_rsa_enc_dec
+FIPSPOST_USER [1056740010] fipspost_post:206: all tests PASSED (192 ms)
+Returned from calling the FIPS_POST function in the corecrypto.dylib: result = true
+com.apple.xpc.launchd|1970-01-01 00:00:40.645317 (keybag) <Notice>: Doing boot task
+exec keybagd
+****** IN MKB_INIT ****
+SWEET AKS: keybagd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: keybagd sel 14 arg0 0 in 0/0 out 1/0 -> 0x0
+SWEET AKS: keybagd sel 14 arg0 0 in 0/0 out 1/0 -> 0x0
+MKB_INIT: mount is with NO CPROTECT:0x1480d000 on  (/private/var/)
+MKB_INIT: mount point (/private/var/) does not support Data Protection
+MKB_INIT: System Keybag loaded
+MKB_INIT: Could not get options entry from the device tree
+Unable to set /private/var//tmp to class D!mount point (/private/var) does not support Data Protection****** DONE MKB_INIT ****
+com.apple.xpc.launchd|1970-01-01 00:00:41.336774 (usermanagerd) <Notice>: Doing boot task
+exec usermanagerd
+****** IN UMD_INIT ****
+****** STARTING EARLYBOOT SETUP ****
+UMD_INIT: STARTING EARLYBOOT SETUP
+UMD_INIT: LOADING USER SESSIONS
+UMD_INIT: LoadAllUserSessions: diskLoadUserSessions failed
+UMD_INIT: NO USER SESSIONS
+UMD_INIT: Creating New Primary Session with uid 501
+UMD_INIT: creating with shortname mobile
+UMD_INIT: Setting Default Language
+UMD_INIT: Session default uuid created
+UMD_INIT: Session  creation date set
+UMD_INIT: Set Primary true
+UMD_INIT: Libinfo Path set to /var/mobile
+UMD_INIT: Adding to session dictionary
+UMD_INIT: Savind sessions
+UMD_INIT: SAVING SESSION TODISK
+UMD_INIT: SESSION TABLE TO BLOB
+UMD_INIT: NOTHING TO SAVE IN LRU UID LIST
+UMD_INIT: diskSaveUserSessions Success
+UMD_INIT: Created Default User Session, saving..
+UMD_INIT: SAVING SESSION TODISK
+UMD_INIT: SESSION TABLE TO BLOB
+UMD_INIT: NOTHING TO SAVE IN LRU UID LIST
+UMD_INIT: diskSaveUserSessions Success
+UMD_INIT: failed to read nextsession dict
+UMD_INIT: Unable to Obtained foreground, curFG:502, nextID:-1
+UMD_INIT: Failed to get next session, booting with default id to be Loginwindow UID
+UMD_INIT: BootedUser is:501
+UMD_INIT: Regular mode Setup for user:501: Num Sessions:1, CurrentsessionID:-1
+UMD_INIT: FAILED to Set Foreground ID + multiuser in commpage successfully
+UMD_INIT: LOADING PERSONA..
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5319
+UMD_INIT: Failed to read contents of file /private/var/keybags/persona.kb: Error Domain=NSCocoaErrorDomain Code=260 "The file b persona.kbb  couldnb t be opened because there is no such file." UserInfo={NSFilePath=/private/var/keybags/persona.kb, NSUnderlyingError=0x143f046a0 {Error Domain=NSPOSIXErrorDomain Code=2 "No such file or directory"}}
+UMD_INIT: Failed to load persona manifest: Failed to read persona manifest file from disk
+UMD_INIT: Failed to load personas: Failed to load persona manifest
+UMD_INIT: Failed to load persona manifest: No such file or directory
+UMD_INIT: Creating system session personas...
+UMD_INIT: Creating System Persona
+UMD_INIT: Creating new persona with ID:99
+UMD_INIT: Setup Default Bundles for System
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:99
+UMD_INIT: Allocated kernel persona with ID: 99, Type: 4, UID: 4294967295
+UMD_INIT: PersonaID:99 registered with Kernel
+UMD_INIT: PRINTING ALL 1 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "F0C81853-0932-4DE3-8B47-0C854DAD9BBC";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created System Persona Successfully
+UMD_INIT: Created system session System persona
+UMD_INIT: Creating Default Persona
+UMD_INIT: Creating new persona with ID:199
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:199
+UMD_INIT: Allocated kernel persona with ID: 199, Type: 6, UID: 4294967295
+UMD_INIT: PersonaID:199 registered with Kernel
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "F0C81853-0932-4DE3-8B47-0C854DAD9BBC";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "AE184EF8-5680-4128-821A-E63E943B3DE4";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Default Persona Successfully
+UMD_INIT: Created system session Default persona
+UMD_INIT: PersonaID:99 is already loaded to kernel, skipping..
+UMD_INIT: PersonaID:199 is already loaded to kernel, skipping..
+UMD_INIT: No personas for user B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D found, creating new set of default personas
+UMD_INIT: Creating new persona with ID:1000
+UMD_INIT: Allocated kernel persona with ID: 1000, Type: 5, UID: 501
+UMD_INIT: Not an Enerprise Persona so skipping creating APFS volume
+UMD_INIT: PRINTING ALL 1 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "44CDB828-7B2A-457A-A64D-35B43E2FD5A5";
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "F0C81853-0932-4DE3-8B47-0C854DAD9BBC";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "AE184EF8-5680-4128-821A-E63E943B3DE4";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Personal Persona Successfully
+UMD_INIT: Creating System Persona
+UMD_INIT: Creating new persona with ID:100
+UMD_INIT: Setup Default Bundles for System
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:100
+UMD_INIT: Allocated kernel persona with ID: 100, Type: 4, UID: 501
+UMD_INIT: PersonaID:100 registered with Kernel
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "44CDB828-7B2A-457A-A64D-35B43E2FD5A5";
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 100;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "BB74A6D1-50CE-4D98-AA46-E0A7EDD496D6";
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "F0C81853-0932-4DE3-8B47-0C854DAD9BBC";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "AE184EF8-5680-4128-821A-E63E943B3DE4";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created System Persona Successfully
+UMD_INIT: Creating Default Persona
+UMD_INIT: Creating new persona with ID:200
+UMD_INIT: Allocating kernel persona for System/Default PersonaID:200
+UMD_INIT: Allocated kernel persona with ID: 200, Type: 6, UID: 501
+UMD_INIT: PersonaID:200 registered with Kernel
+UMD_INIT: PRINTING ALL 3 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "44CDB828-7B2A-457A-A64D-35B43E2FD5A5";
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 100;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "BB74A6D1-50CE-4D98-AA46-E0A7EDD496D6";
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: 2 PersonaSession is {
+    UserPersonaID = 200;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "7CF41D23-12D9-4D1C-9A55-DEEEA00B5B40";
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "F0C81853-0932-4DE3-8B47-0C854DAD9BBC";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "AE184EF8-5680-4128-821A-E63E943B3DE4";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Default Persona Successfully
+UMD_INIT: Creating Universal Persona
+UMD_INIT: Setup Default Bundles for Universal
+UMD_INIT: PRINTING ALL 4 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaID = 1000;
+    UserPersonaNickName = Personal;
+    UserPersonaType = 0;
+    UserPersonaUniqueString = "44CDB828-7B2A-457A-A64D-35B43E2FD5A5";
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 100;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "BB74A6D1-50CE-4D98-AA46-E0A7EDD496D6";
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: 2 PersonaSession is {
+    UserPersonaID = 200;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "7CF41D23-12D9-4D1C-9A55-DEEEA00B5B40";
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: 3 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.mobilecal"
+    );
+    UserPersonaNickName = Universal;
+    UserPersonaType = 4;
+    UserPersonaUserODUUID = "B11ED990-EA36-46DA-B5B7-BD8ACF1FA66D";
+}
+UMD_INIT: PRINTING ALL 2 Entries of PERSONASESSIONa
+UMD_INIT: 0 PersonaSession is {
+    UserPersonaBundleIDS =     (
+        "com.apple.mobilenotes",
+        "com.apple.Preferences",
+        "com.apple.siri",
+        "com.apple.mobilemail",
+        "com.apple.DocumentsApp",
+        "com.apple.CloudKit.ShareBear"
+    );
+    UserPersonaID = 99;
+    UserPersonaNickName = System;
+    UserPersonaType = 3;
+    UserPersonaUniqueString = "F0C81853-0932-4DE3-8B47-0C854DAD9BBC";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: 1 PersonaSession is {
+    UserPersonaID = 199;
+    UserPersonaNickName = Default;
+    UserPersonaType = 5;
+    UserPersonaUniqueString = "AE184EF8-5680-4128-821A-E63E943B3DE4";
+    UserPersonaUserODUUID = "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF";
+}
+UMD_INIT: Created Universal Persona Successfully
+UMD_INIT: PersonaID:1000 is already loaded to kernel, skipping..
+UMD_INIT: PersonaID:100 is already loaded to kernel, skipping..
+UMD_INIT: PersonaID:200 is already loaded to kernel, skipping..
+UMD_INIT: setup kernel personas
+UMD_INIT: Failed to notify_register_check com.apple.mobile.usermanagerd.personageneration_changed: 8
+UMD_INIT: Failed to notify generation changed: Failed to register for darwin notification token
+UMD_INIT: DONE EARLYBOOT SETUP
+****** DONE EARLYBOOT SETUP ****
+****** DONE UMD_INIT ****
+com.apple.xpc.launchd|1970-01-01 00:00:43.447339 (dirs_cleaner) <Notice>: Doing boot task
+exec dirs_cleaner
+dc_reset: /tmp: Invalid argument
+dc_reset: /var/run: Invalid argument
+exec xpcroleaccountd
+[System Event] [1132245019] [INFO] [Subsystem: launchd] [Event: fsck] Doing boot task
+[System Event] [1132254098] [INFO] [Subsystem: launchd] [Event: mount-phase-1] Doing boot task
+[System Event] [1132263584] [INFO] [Subsystem: launchd] [Event: data-protection] Doing boot task
+[System Event] [1132273088] [INFO] [Subsystem: launchd] [Event: finish-obliteration] Doing boot task
+[System Event] [1132282702] [INFO] [Subsystem: launchd] [Event: detect-installed-roots] Doing boot task
+[System Event] [1132298367] [INFO] [Subsystem: launchd] [Event: commit-boot-mode] Doing boot task
+[System Event] [1132310534] [INFO] [Subsystem: launchd] [Event: restore-datapartition] Doing boot task
+[System Event] [1132329615] [INFO] [Subsystem: launchd] [Event: restore-datapartition] optional boot task not present
+[System Event] [1132340048] [INFO] [Subsystem: launchd] [Event: mount-phase-2] Doing boot task
+[System Event] [1132349468] [INFO] [Subsystem: launchd] [Event: init-with-data-volume] Doing boot task
+[System Event] [1132359205] [INFO] [Subsystem: launchd] [Event: MSUEarlyBootTask] Doing boot task
+[System Event] [1132368810] [INFO] [Subsystem: launchd] [Event: fips] Doing boot task
+[System Event] [1132377184] [INFO] [Subsystem: launchd] [Event: keybag] Doing boot task
+[System Event] [1132385673] [INFO] [Subsystem: launchd] [Event: usermanagerd] Doing boot task
+[System Event] [1132395144] [INFO] [Subsystem: launchd] [Event: dirs_cleaner] Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:43.505687 <Notice>: launchd logging initialized. name: com.apple.xpc.launchd pid: 1
+com.apple.xpc.launchd|1970-01-01 00:00:43.505707 (xpcroleaccountd) <Notice>: Doing boot task
+[System Event] [1132421521] [INFO] [Subsystem: launchd] [Event: xpcroleaccountd] Doing boot task
+com.apple.xpc.launchd|1970-01-01 00:00:43.576301 (init_featureflags) <Notice>: Doing boot task
+[System Event] [1133006683] [INFO] [Subsystem: launchd] [Event: init_featureflags] Doing boot task
+exec init_featureflags
+com.apple.xpc.launchd|1970-01-01 00:00:44.291596 (auearlyboot) <Notice>: Doing boot task
+[System Event] [1151599527] [INFO] [Subsystem: launchd] [Event: auearlyboot] Doing boot task
+exec auearlyboot
+auearlyboot: -[FudEarlyBoot doFUDEarlyBoot:](): Starting Early Boot
+auearlyboot: -[AppleFirmwareUpdateController getEarlyBootListInternal:]: Pending critical earlyBoot entries (
+)
+auearlyboot: No Early Boot Accessories
+auearlyboot: -[FudEarlyBoot calculateTimeTakenForEarlyBootEntries] Time Taken to wait for critical earlyBoot entries: 0.000000 sec
+auearlyboot: -[FudEarlyBoot doFUDEarlyBoot:](): End Early Boot
+auearlyboot: Exitng Early Boot
+com.apple.xpc.launchd|1970-01-01 00:00:44.531223 (tzinit) <Notice>: Doing boot task
+[System Event] [1157830765] [INFO] [Subsystem: launchd] [Event: tzinit] Doing boot task
+exec tzinit
+tzinit: Bad zoneinfo link : No such file or directory
+tzinit: Invalid current symlinks; resetting to system partition: No such file or directory
+exec FinishRestoreFromBackup
+exec finish_demo_restore
+exec sysstatuscheck
+exec prng_seedctl
+com.apple.xpc.launchd|1969-12-31 16:00:44.575740 (finish-restore) <Notice>: Doing boot task
+[System Event] [1163250500] [INFO] [Subsystem: launchd] [Event: finish-restore] Doing boot task
+com.apple.xpc.launchd|1969-12-31 16:00:44.603188 (finish-demo-restore) <Notice>: Doing boot task
+[System Event] [1163272250] [INFO] [Subsystem: launchd] [Event: finish-demo-restore] Doing boot task
+com.apple.xpc.launchd|1969-12-31 16:00:44.669713 (sysstatuscheck) <Notice>: Doing boot task
+[System Event] [1163287771] [INFO] [Subsystem: launchd] [Event: sysstatuscheck] Doing boot task
+com.apple.xpc.launchd|1969-12-31 16:00:44.731711 (prng_seedctl) <Notice>: Doing boot task
+[System Event] [1163301395] [INFO] [Subsystem: launchd] [Event: prng_seedctl] Doing boot task
+kern.prng.user_reseed_count: (-1) (2) No such file or directory
+failed to load kernel prng seed: (-76) (2) No such file or directory
+failed to load virtual random: (-147) (-536870212)
+com.apple.xpc.launchd|1969-12-31 16:00:44.789731 (launchd_cache_loader) <Notice>: Doing boot task
+[System Event] [1164548347] [INFO] [Subsystem: launchd] [Event: launchd_cache_loader] Doing boot task
+exec launchd_cache_loader
+0 Found valid port: 2563 Valid: 1
+1 Found valid port: 0 Valid: 0
+2 Found valid port: 0 Valid: 0
+Using default cache paths
+Code: /System/Library/xpc/launchd.plist Sig: /System/Library/xpc/launchd.plist.sig
+Using unsecure cache: /System/Library/xpc/launchd.plist
+Trying to send bytes to launchd: 2563 16384
+Sending validated cache to launchd
+Cache sent to launchd successfully
+com.apple.xpc.launchd|1969-12-31 16:00:46.859358 <Notice>: launchd UUID: 5C15DB07-B3BC-3DF3-B62F-3E498B993B8E
+com.apple.xpc.launchd|1969-12-31 16:00:46.859465 (boot) <Notice>: Early boot complete. Continuing system boot.
+[System Event] [1218368857] [INFO] [Subsystem: launchd] [Event: boot] Early boot complete. Continuing system boot.
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec SpringBoard
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec UserEventAgent
+exec keybagd
+exec usermanagerd
+exec mediaserverd
+exec remoted
+exec configd
+exec logd
+exec amfid
+exec DumpPanic
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5310
+exec watchdogd
+exec remindd
+exec bluetoothuserd
+exec IOMFB_FDR_Loader
+exec softwareupdated
+exec mobiletimerd
+exec nfcd
+exec fairplayd.H2
+exec locationd
+exec notifyd
+exec sleepd
+A5XELTE container: com.apple.backboardd XML entitlements=80 system-container=1
+exec backboardd
+exec distnoted
+exec imagent
+exec thermalmonitord
+A3XELTE TOUCH: PMIC bus: EN_PCLK_MIF=0x1f79f0ff (hsi2c3 gate bit 27), gpm0 con=0x11 dat=0x3 pud=0
+A3XELTE TOUCH: S2MPU03 ID=0x2 L33CTRL=0x3c (enable bits 0, vsel 0x3c)
+A3XELTE TDIAG: L28CTRL=0x28 (1) L29CTRL=0x3c (1), read only
+A3XELTE TOUCH: LDO28 vtouch_2.8v on, ctrl 0x28 -> 0xe8
+A3XELTE TOUCH: LDO29 vtouch_3.3v on, ctrl 0x3c -> 0xfc
+A3XELTE TOUCH: writing L33CTRL 0x3c -> 0xfc
+A3XELTE TOUCH: LDO33 on at 3.3 V, readback 0xfc
+A3XELTE TOUCH: gpc3 pins con=0 pud=0x55 dat=0x3, gpa1 con=0 dat=0x2a, i2c con=0xa stat=0 lc=0
+A3XELTE TOUCH: CMU EN_PCLK_PERIC=0x53fbfff (i2c2 gate bit 9)
+A3XELTE TOUCH: gpio lines gpc3-0=1 gpc3-1=1 (released)
+A3XELTE TOUCH: bitbang bank gpc3 scl=0 sda=1 idle=1 addr-ack=1 (0 ack 1 nack 2 scl-low 3 start) stretched=0 read=-1 msg=0
+A3XELTE TOUCH: bitbang bank gpc3 scl=1 sda=0 idle=1 addr-ack=0 (0 ack 1 nack 2 scl-low 3 start) stretched=0 read=0 msg=0x8ead8ead
+A3XELTE TOUCH: IST3032C answers, message 0x8ead8ead, I2C controller; polling gpa1-1
+exec WirelessRadioManagerd
+exec healthd
+exec identityservicesd
+exec bluetoothd
+exec sharingd
+exec driverkitd
+A5XELTE container: com.apple.containermanagerd XML entitlements=17 system-container=0
+exec containermanagerd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5309
+exec lockdownd
+exec AppleCredentialManagerDaemon
+exec ptpd
+exec peakpowermanagerd
+exec rapportd
+exec safetyalertsd
+exec OTACrashCopier
+exec passd
+SWEET AKS: keybagd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+exec mediaremoted
+exec askpermissiond
+exec magicswitchd
+exec seld
+exec dasd
+exec wcd
+exec mtmergeprops
+exec runningboardd
+exec atc
+exec fseventsd
+exec assistantd
+exec navd
+exec tccd
+exec routined
+exec ManagedSettingsAgent
+exec amsaccountsd
+exec contextstored
+exec timed
+exec powerd
+exec accessoryupdaterd
+exec biomed
+exec nanoprefsyncd
+exec familynotificationd
+exec peopled
+exec misd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5302
+exec cloudpaird
+exec axassetsd
+SWEET FB: frame at vsync 3540, 0 swaps
+SWEET FB: |..  .... . ....                     |
+SWEET FB: |=-= :===.                           |
+SWEET FB: |.:  -. .:...... ..                  |
+SWEET FB: |..  .. ..                           |
+SWEET FB: |..  .. ...... .                     |
+SWEET FB: |=-= :=- =-: .-. .-:                 |
+SWEET FB: |.:  -.. .                           |
+SWEET FB: |-...:  :   ...  .. ...  :  .:.  - .:|
+SWEET FB: | : .:. .:..:.......... ...   : .   .|
+SWEET FB: |--- =:-=.--.:=.:-=-.---.+-. ==-.=--.|
+SWEET FB: |...... . ....   .  . ....   .....  .|
+SWEET FB: |..   . .:. .                        |
+SWEET FB: |..  ... ..                          |
+SWEET FB: |=*-..=- -..: : .--: .::  :.:--.     |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... ...  ..                     |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .      .                    |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .                           |
+SWEET FB: |..    .  ..  . .                    |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .   . .             .  .    |
+SWEET FB: |:- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. ...     ..     . .. ..   . .|
+SWEET FB: |..    .                             |
+SWEET FB: |                                    |
+SWEET FB: |                                    |
+exec aggregated
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5311
+exec xpcproxy
+exec logd_helper
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5302
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5296
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5303
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5295
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5296
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5297
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5302
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5298
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5295
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5296
+SMP --- sample 0
+SMP backboardd[57] slide 0x3680c000 mh 0x100cc8000
+SMP backboardd t0 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f1371c0 bt 0x1f8e2edb8 0x1f8e1d524 0x1c43a7714 0x1c436828c 0x1d31ced3c 0x1c43a4780 0x1c434564c 0x1d31ccccc 0x1c44df120 0x1c43a4780 0x1c434564c 0x1c44d63e4 0x100cd17c8 0x1dae30344 0x0
+SMP SpringBoard[27] slide 0x3680c000 mh 0x100d0c000
+SMP SpringBoard t0 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f0e75d0 bt 0x1f8e2edb8 0x1f8e1d524 0x1c43a7714 0x1c436828c 0x1d31ced3c 0x1c43a4780 0x1c434564c 0x1d31ccccc 0x1bd705e64 0x1c43a4780 0x1c434564c 0x1bd705e44 0x1bd661180 0x1b79ef84c 0x226a1100c 0x1c43a4SMP SpringBoard t1 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f17afc0 bt 0x2083a6720
+SMP SpringBoard t2 pc 0x0 lr 0x0 sp 0x0 bt
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5301
+SWEET FB: frame at vsync 7080, 0 swaps
+SWEET FB: | : .:. .:..:.......... ...   : .   .|
+SWEET FB: |--- =:-=.--.:=.:-=-.---.+-. ==-.=--.|
+SWEET FB: |...... . ....   .  . ....   .....  .|
+SWEET FB: |-- .... :  . . . .  ::. .. .:       |
+SWEET FB: |--.:.-. .                           |
+SWEET FB: |.:    .     . .    .  .        .. . |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .      .         .     .    |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .                           |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .                           |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. ..                          |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5307
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5302
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5293
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5296
+A5XELTE Sandbox: logd privilege 1002 denied
+exec xpcproxy
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5295
+exec xpcproxy
+SWEET WDT: watchdogd sel 0 in 0/0 out 1/0 -> ok
+exec cfprefsd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5297
+A5XELTE Sandbox: cfprefsd op 12
+exec xpcproxy
+exec xpcproxy
+exec lsd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5299
+A5XELTE Sandbox: distnoted op 28
+SWEET AKS: powerd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: powerd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec MobileGestaltHelper
+exec ACCHWComponentAuthService
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5302
+A5XELTE Sandbox: containermanager op 16
+A5XELTE Sandbox: containermanager op 15
+A5XELTE Sandbox: tccd op 22
+A5XELTE Sandbox: tccd op 1
+SWEET AKS: containermanagerd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: containermanagerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: cloudpaird sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: cloudpaird sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec com.apple.datamigrator
+exec pfd
+exec xpcproxy
+exec triald
+exec PowerUIAgent
+exec apfs_iosd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5303
+CRASH driverkitd[68] sig 9 code 0x0 sub 0x0 slide 0x3680c000 mh 0x100834000
+CRASH driverkitd pc 0x1f8e1dd98 lr 0x1b79b03a4 sp 0x16f5c91f0 fp 0x16f5c9260 far 0x100a60cf0
+CRASH driverkitd bt 0x1b79a512c 0x1b7996514 0x1008d26b4 0x10091d37c 0x10091e81c 0x10085c31c 0x1008ad00c 0x1008c497c 0x1008dacf8 0x1008d64a8
+CRASH driverkitd reason ns 1 code 0x7: (none)
+exec xpcproxy
+exec analyticsd
+exec ReportCrash
+exec xpcproxy
+exec xpcproxy
+SWEET HID: SweetHIDTouch open by IOHIDEventServiceUserClient -> 1
+exec xpcproxy
+SWEET AKS: powerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: powerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec chronod
+exec mobileassetd
+exec audioclocksyncd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5300
+SWEET AKS: powerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: powerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET HID: SweetHIDButtons open by IOHIDEventServiceUserClient -> 1
+SWEET AKS: nfcd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: nfcd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec awdd
+exec xpcproxy
+exec OTATaskingAgent
+SMP --- sample 1
+SMP backboardd[57] slide 0x3680c000 mh 0x100cc8000
+SMP backboardd t0 pc 0x1f8e1cfac lr 0x1c4344508 sp 0x16f137510 bt 0x1c4344b64 0x1c4db2284 0x1c4daa644 0x1f576a6e0 0x100cd135c 0x100cd208c 0x100cd1334 0x100cd19ac 0x1dae30344 0x0
+SMP backboardd t1 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f2d6b30 bt 0x2083a6720
+SMP backboardd t2 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f361eb0 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1c4daef70 0x2083a80ec 0x2083a672c
+SMP backboardd t3 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f1b96e0 bt 0x1f8e2edb8 0x1f8e1d524 0x1c435aec4 0x1c435b25c 0x2083fa0ec 0x1b7a18224 0x1b79b1cb0 0x1b79b148c 0x1b79b0ad4 0x1d96a55b0 0x1d2d62758 0x1d2d629bc 0x1e71098dc 0x22b6e94e8 0x22b6e9388 0x101f2f7SMP backboardd t4 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f24ab30 bt 0x2083a6720
+SMP SpringBoard[27] slide 0x3680c000 mh 0x100d0c000
+SMP SpringBoard t0 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f0f2b80 bt 0x1f8e2edb8 0x1f8e1d524 0x1c44d3ad4 0x1c44d6590 0x1c44d7374 0x1c4505040 0x1c450437c 0x1d8e83a4c 0x1d8e83db8 0x1c43a4780 0x1c434564c 0x1d8e83d8c 0x1d8ea8190 0x1fc0715c8 0x1dae30344 0x0
+SMP SpringBoard t1 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f206a70 bt 0x2083a6720
+SMP SpringBoard t2 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f31eb30 bt 0x2083a6720
+SMP SpringBoard t3 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f54eb30 bt 0x2083a6720
+SMP SpringBoard t4 pc 0x0 lr 0x0 sp 0x0 bt
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5300
+SWEET AKS: mediaserverd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: mediaserverd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET FB: backboardd sel 57 in 0/0 out 1/0 -> 0x0
+SWEET FB: MobileGestaltHelper sel 8 in 0/0 out 2/0 -> 0x0
+SWEET FB: MobileGestaltHelper sel 28 in 0/0 out 1/0 -> 0x0
+SWEET FB: backboardd sel 15 in 2/0 out 1/0 -> 0x0
+SWEET FB: backboardd sel 22 in 1/0 out 0/0 -> 0x0
+SWEET FB: backboardd sel 29 in 0/0 out 0/8 -> 0x0
+SWEET FB: backboardd sel 33 in 1/0 out 0/0 -> 0x0
+exec xpcproxy
+exec coreduetd
+SWEET FB: backboardd sel 79 in 2/0 out 0/1580 -> 0x0
+SWEET FB: backboardd sel 74 in 1/0 out 1/64 -> 0x0
+SWEET AKS: coreduetd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec dmd
+SWEET AKS: ReportCrash sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: ReportCrash sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: ReportCrash sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: bluetoothuserd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: bluetoothuserd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec iconservicesagent
+SWEET AKS: contextstored sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: contextstored sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5304
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec fairplayd.H2
+exec xpcproxy
+exec nehelper
+exec apsd
+exec xpcproxy
+SWEET AKS: passd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: passd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: passd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET FB: frame at vsync 10620, 0 swaps
+SWEET FB: |--.: -: ... .    .. ::. . ..-    .. |
+SWEET FB: |.:.-- . .... . .... .. .   ....     |
+SWEET FB: |-= ...: :  . .  ..  .. .   ...      |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .  ..                       |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .  .                        |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .                           |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .                           |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |-=-..-: .                           |
+SWEET FB: |.- .... .                           |
+SWEET FB: |                                    |
+SWEET FB: |--.:.-. .                           |
+SWEET FB: |..    .                             |
+SWEET FB: |..    .                             |
+SWEET FB: |-- .... .                           |
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: mobileassetd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: mobileassetd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec bluetoothd
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: wcd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: wcd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec nsurlsessiond
+exec securityd
+exec xpcproxy
+SWEET AKS: securityd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: securityd sel 14 arg0 0 in 0/0 out 1/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5306
+exec xpcproxy
+exec geod
+SWEET AKS: passd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: sleepd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: sleepd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: sleepd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: sleepd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+ifnet_attach: Waiting for all kernel threads created for interface utun0 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface utun0 have been scheduled at least once. Proceeding.
+_dlil_attach_flowswitch_nexus: not attaching flowswitch to utun0
+exec donotdisturbd
+A5XELTE Sandbox: rapportd privilege 12000 denied
+exec com.apple.MobileSoftwareUpdate.C
+exec profiled
+exec xpcproxy
+A5XELTE Sandbox: iconservicesagen op 5
+exec xpcproxy
+SWEET AKS: lsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: lsd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5299
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec mobileactivationd
+SWEET AKS: mediaserverd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: mediaserverd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec com.apple.datamigrator
+exec xpcproxy
+exec findmydeviced
+exec xpcproxy
+exec fairplayd.H2
+exec corespeechd
+exec xpcproxy
+exec bluetoothd
+exec CloudKeychainProxy
+exec liveactivitiesd
+exec xpcproxy
+exec CAReportingService
+exec accountsd
+exec xpcproxy
+exec xpcproxy
+exec symptomsd
+exec xpcproxy
+exec seserviced
+SWEET AKS: seserviced sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: seserviced sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: identityservicesd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: identityservicesd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: identityservicesd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: identityservicesd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: CloudKeychainProxy sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: CloudKeychainProxy sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 26 arg0 0 in 3/0 out 0/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5301
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: triald sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: triald sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: safetyalertsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: safetyalertsd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: safetyalertsd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: donotdisturbd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: donotdisturbd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+exec coreauthd
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec syncdefaultsd
+exec mDNSResponder
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5305
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: dmd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: dmd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: dmd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: corespeechd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: corespeechd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec fairplayd.H2
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec cloudd
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+exec bluetoothd
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: geod sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: geod sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5304
+SWEET AKS: UserEventAgent sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: UserEventAgent sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: UserEventAgent sel 103 arg0 0 in 0/0 out 1/0 -> 0x0
+SWEET AKS: tccd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: tccd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: contextstored sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: contextstored sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET FB: display on
+SWEET FB: backboardd sel 12 in 1/0 out 0/0 -> 0x0
+SWEET FB: backboardd sel 79 in 2/0 out 0/40 -> 0x0
+SWEET FB: backboardd sel 6 in 3/0 out 0/0 -> 0x0
+SWEET FB: backboardd sel 27 in 0/0 out 0/3084 -> 0x0
+SWEET FB: backboardd sel 17 in 0/3084 out 0/0 -> 0x0
+SWEET FB: backboardd sel 84 in 0/4 out 0/0 -> 0x0
+SWEET FB: backboardd sel 50 in 2/0 out 0/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET SURF: backboardd sel 13
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 27 arg0 0 in 2/0 out 0/0 -> 0x0
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET FB: backboardd sel 68 in 1/8 out 0/0 -> 0x0
+SWEET SURF: backboardd create id 2 720x1280 fmt 0x42475241 bpe 4 bpr 3072 planes 0 size 3932160 keys 11 -> 0x0
+SWEET SURF: backboardd sel 9
+SWEET SURF: backboardd sel 27
+SWEET SURF: backboardd sel 5
+SWEET SURF: backboardd trap 2
+exec cdpd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=1 lock=1 unlock=0 write_unlock=0 elapsed_ms=5302
+exec backupd
+SWEET SURF: backboardd trap 3
+SWEET FB: backboardd sel 4 in 0/0 out 1/0 -> 0x0
+SWEET FB: backboardd sel 68 in 1/8 out 0/0 -> 0x0
+SWEET FB: backboardd sel 5 in 0/1132 out 0/0 -> 0x0
+SWEET FB: backboardd sel 3 in 2/0 out 1/0 -> 0x0
+SWEET SURF: backboardd sel 34
+SWEET FB: backboardd sel 55 in 1/72 out 0/0 -> 0x0
+SWEET SURF: backboardd create id 3 720x1280 fmt 0x42475241 bpe 4 bpr 3072 planes 0 size 3932160 keys 11 -> 0x0
+A5XELTE G3D: fence=3 slot=1 irq=00000002 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+A5XELTE G3D: fence=4 slot=0 irq=00000001 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+A5XELTE G3D: live IOSurface 3 tile 352,632 fences=3/4 pixels=256/256 complete=1
+A5XELTE G3D: frame map 1 source=3 pages=960 panel=900
+A5XELTE G3D: fence=5 slot=1 irq=00000002 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+A5XELTE G3D: fence=6 slot=0 irq=00000001 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+A5XELTE G3D: full-frame source=3 fences=5/6 shown=1
+exec clipserviced
+exec CircleJoinRequested
+exec ProtectedCloudKeySyncing
+exec budd
+exec corecaptured
+SWEET AKS: UserEventAgent sel 102 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: dmd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: identityservicesd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: CloudKeychainProxy sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: mediaserverd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: containermanagerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: CloudKeychainProxy sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: contextstored sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: safetyalertsd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: keybagd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec adprivacyd
+exec fairplayd.H2
+SWEET AKS: CircleJoinRequested sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: CircleJoinRequested sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: profiled sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: SpringBoard sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: SpringBoard sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: SpringBoard sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: SpringBoard sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+A5XELTE FB: swaps=2 swap_hz=0.3 shown=1 fps=0.1 superseded=1 bytes=3686400 avg_copy_us=1323 max_copy_us=1323 avg_wait_us=10405 max_wait_us=10405 surf_create=1 lock=3 unlock=4 write_unlock=2 elapsed_ms=5302
+SWEET AKS: chronod sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: chronod sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: chronod sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec com.apple.datamigrator
+exec bluetoothd
+exec misagent
+exec remotepairingdeviced
+exec calaccessd
+exec mapspushd
+exec siriactionsd
+exec ScreenTimeAgent
+exec appleaccountd
+SWEET AKS: dmd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5305
+exec akd
+exec xpcproxy
+exec xpcproxy
+exec installcoordinationd
+exec webbookmarksd
+exec announced
+exec ind
+exec callservicesd
+exec fairplayd.H2
+exec xpcproxy
+exec bluetoothd
+exec xpcproxy
+exec homed
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: chronod sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: liveactivitiesd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: liveactivitiesd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+ifnet_attach: Waiting for all kernel threads created for interface utun1 to get scheduled at least once.
+ifnet_attach: All kernel threads created for interface utun1 have been scheduled at least once. Proceeding.
+A5XELTE Sandbox: identityservicesd privilege 12001 denied
+_dlil_attach_flowswitch_nexus: not attaching flowswitch to utun1
+Failed to open swap file 2
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5303
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec localizationswitcherd
+exec xpcproxy
+exec xpcproxy
+exec transparencyd
+exec itunescloudd
+exec fontservicesd
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: locationd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: locationd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: transparencyd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: transparencyd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec online-auth-agent
+SWEET AKS: imagent sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: imagent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: imagent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: imagent sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5300
+exec xpcproxy
+exec fairplayd.H2
+exec xpcproxy
+SMP --- sample 2
+exec xpcproxy
+SWEET AKS: cloudd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: cloudd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec bluetoothd
+SMP backboardd[57] slide 0x3680c000 mh 0x100cc8000
+SMP backboardd t0 pc 0x1b68cdaf4 lr 0x1b68cb508 sp 0x16f136c20 bt 0x1b68c6800 0x1b79d4b6c 0x1c631032c 0x1c630d184 0x1087ebcc8 0x1087eb2bc 0x1c43a4780 0x1c434564c 0x1087eb2a0 0x1087e97f4 0x1c43a4780 0x1c4351830 0x1087e9698 0x1c43a4780 0x1c434564c 0x1087e96SMP backboardd t1 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f361eb0 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1c4daef70 0x2083a80ec 0x2083a672c
+SMP backboardd t2 pc 0x1f8e1dad0 lr 0x1c4344908 sp 0x16f1be850 bt 0x1c4344ca0 0x100ce01f8 0x1c43a37a8 0x1c43a4780 0x1c434a298 0x1c434ada0 0x1c4354dc8 0x2083a6bd0 0x2083a6720
+SMP backboardd t3 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f5829b0 bt 0x1f8e2edb8 0x1f8e1d524 0x1bead8884 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t4 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f835d90 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1bed0dccc 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t5 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f2c9d90 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1bed0dccc 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t6 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f46dd90 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1bed0dccc 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t7 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f691d90 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1bed0dccc 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t8 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f71de40 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1c81c9fac 0x2083a80ec 0x2083a672c
+SMP backboardd t9 pc 0x1f8e1dad0 lr 0x20830dd08 sp 0x16faf1960 bt 0x1b68cb41c 0x1b68c6800 0x1b68cd3f4 0x1b840019c 0x1c43a4780 0x1c434564c 0x1b83fe654 0x1b83ee608 0x1c43a4780 0x1c434564c 0x1b83fdf7c 0x1b83ec1bc 0x1b7952834 0x1b795ea54 0x1b79542b8 0x1b794d9SMP SpringBoard[27] slide 0x3680c000 mh 0x100d0c000
+SMP SpringBoard t0 pc 0x1f8e1dad0 lr 0x20830dd08 sp 0x16f0f2990 bt 0x1b84957b8 0x1b83fcbc0 0x1b84c2238 0x1b83ebbb8 0x1b83ebb20 0x2273fcc64 0x1c455b0f4 0x2273fcbf4 0x2273fc6c4 0x2273fc64c 0x2273fc338 0x2273fbb38 0x1c43a4780 0x1c4351830 0x2273fbaf4 0x2273fbSMP SpringBoard t1 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f28d1c0 bt 0x1f8e2edb8 0x1f8e1d524 0x1c435aec4 0x1c435b25c 0x2083fa0ec 0x1b7a18224 0x1b79b1cb0 0x1b79b06e0 0x1b79b061c 0x1b84bcf4c 0x1b84058e8 0x1b84958e4 0x1b83fcbc0 0x1b84c2238 0x1b83e77bc 0x1b841cSMP SpringBoard t2 pc 0x1f8e1dad0 lr 0x1c4344908 sp 0x16f31e680 bt 0x1c43446f4 0x1c4351ad4 0x1c43516ec 0x1d31d0980 0x1c43a37a8 0x1c43a4780 0x1c434a298 0x1c434ada0 0x1c4354dc8 0x2083a6bd0 0x2083a6720
+SMP SpringBoard t3 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f3aab30 bt 0x2083a6720
+exec xpcproxy
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5299
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreduetd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: WirelessRadioManagerd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: WirelessRadioManagerd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: profiled sel 31 arg0 0 in 1/0 out 0/32768 -> 0xe00002c7
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: remotepairingdeviced sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: remotepairingdeviced sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: adprivacyd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: adprivacyd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec tailspind
+exec IMDPersistenceAgent
+exec maild
+exec betaenrollmentd
+exec wifianalyticsd
+exec fitcored
+exec xpcproxy
+exec xpcproxy
+exec UserFontManager
+SWEET AKS: IMDPersistenceAgent sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: IMDPersistenceAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: IMDPersistenceAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: IMDPersistenceAgent sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec searchpartyd
+exec carkitd
+exec dataaccessd
+exec CommCenterMobileHelper
+exec TVRemoteConnectionService
+exec fmflocatord
+A5XELTE G3D: fence=7 slot=1 irq=00000002 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+A5XELTE G3D: fence=8 slot=0 irq=00000001 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+A5XELTE G3D: fence=9 slot=1 irq=00000002 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+A5XELTE G3D: fence=10 slot=0 irq=00000001 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+A5XELTE G3D: fence=11 slot=1 irq=00000002 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+A5XELTE G3D: fence=12 slot=0 irq=00000001 mmu=00000000 gpu=00000700 js=00000000 state=00000000 pending=00000000 header=00000001 pixels=0/256 complete=1
+SWEET AKS: assistantd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+A5XELTE FB: swaps=3 swap_hz=0.5 shown=3 fps=0.5 superseded=0 bytes=11059200 avg_copy_us=837 max_copy_us=880 avg_wait_us=15326 max_wait_us=33578 surf_create=0 lock=6 unlock=6 write_unlock=3 elapsed_ms=5302
+exec xpcproxy
+exec fairplayd.H2
+SWEET FB: frame at vsync 14160, 5 swaps
+SWEET FB: |.-.: --: .. -.. :. .. .             |
+SWEET FB: |===::--.:=------ -: .: .-:. :...:..:|
+SWEET FB: |:- .::  .: ::-.. .. ..  :.  .   :   |
+SWEET FB: |..   .  :               .           |
+SWEET FB: |--.: -:  . . ... .. :  .-.. .  : .. |
+SWEET FB: |:-. ..-:.. ..... .. .  .    .. .    |
+SWEET FB: |:-    . ...... . .. .  . .  .. ..   |
+SWEET FB: |-- . :.. .  -.  :.  :.. ..  .::.-:..|
+SWEET FB: |. . .--::. .: . -. .-: ...   :    ..|
+SWEET FB: |--:-.-:- ...--=-....                |
+SWEET FB: |-= ..-:. :..=:..=. .. :             |
+SWEET FB: |-- . :.. .  -.  :. ..               |
+SWEET FB: |--.: --: .. -.. :.  - .             |
+SWEET FB: |==- =-:.   ...  ... ..  . ....  ....|
+SWEET FB: |-: .-  .-.-=-.. .::.:  .:. .:. ... :|
+SWEET FB: |....- .::.. :..: ...:-..:.  ......  |
+SWEET FB: |.   .. . .... . :. . .... . ..  ..  |
+SWEET FB: |.==:.. ...                          |
+SWEET FB: |-= .:---..  -.  :.. .               |
+SWEET FB: |-- .... :. ... . :. ..  ::..... : . |
+SWEET FB: |-..                                 |
+SWEET FB: |-+=..-: :-.::-.- -: ::.: .: -: :.: .|
+SWEET FB: |:= .... :..... . .. .   : ...   ..  |
+SWEET FB: | .  :                               |
+SWEET FB: |--.:.-. .. ... . .. ..  ::... ..- . |
+SWEET FB: |==.       ..........  .             |
+SWEET FB: |-= ..:. -::--:.:....:... ... .. :.. |
+SWEET FB: | .::                                |
+SWEET FB: |--.: --: .. -.. :.  ..  ... :-:.:-..|
+SWEET FB: |=:.-.---:. :-:..-- .-:.:.-:: :. -.:-|
+SWEET FB: |.  . ...      ..                    |
+SWEET FB: |                                    |
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: assistantd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: backupd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: backupd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: profiled sel 31 arg0 0 in 1/0 out 0/32768 -> 0xe00002c7
+exec followupd
+SWEET AKS: sharingd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: sharingd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: carkitd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: carkitd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5307
+SWEET AKS: akd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: akd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: geod sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: ScreenTimeAgent sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: ScreenTimeAgent sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: findmydeviced sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: findmydeviced sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: ind sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: ind sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: calaccessd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: calaccessd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec pipelined
+SWEET AKS: maild sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: maild sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+SWEET AKS: sharingd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec com.apple.datamigrator
+exec xpcproxy
+exec fairplayd.H2
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5301
+SWEET AKS: carkitd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: carkitd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: carkitd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: carkitd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec fmfd
+SWEET AKS: remindd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: remindd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: remindd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: remindd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec bluetoothd
+SWEET AKS: fmfd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: fmfd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5293
+exec xpcproxy
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+exec CMFSyncAgent
+exec nanoregistryd
+exec contactsd
+SWEET AKS: pipelined sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: pipelined sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+A5XELTE KEYS: key=3 down=1 gpio=0x83
+SWEET HID: key 0x40 down (1 clients)
+A5XELTE KEYS: key=3 down=0 gpio=0xa3
+SWEET HID: key 0x40 up (1 clients)
+A5XELTE Sandbox: rapportd privilege 1002 denied
+exec xpcproxy
+exec fairplayd.H2
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5273
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+SWEET AKS: lockdownd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: lockdownd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: dataaccessd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: dataaccessd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: maild sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: nanoregistryd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: nanoregistryd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec bluetoothd
+exec xpcproxy
+SWEET AKS: contactsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: contactsd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec fitnesscoachingd
+exec xpcproxy
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5298
+exec xpcproxy
+exec xpcproxy
+exec com.apple.datamigrator
+exec watchdogd
+exec xpcproxy
+exec cryptexd
+SWEET AKS: healthd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: healthd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: healthd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec fairplayd.H2
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5302
+exec networkserviceproxy
+exec xpcproxy
+SWEET AKS: networkserviceproxy sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: networkserviceproxy sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: ScreenTimeAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: securityd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: securityd sel 10 arg0 0 in 2/32 out 1/40 -> 0xe00002c7
+exec xpcproxy
+exec bluetoothd
+SWEET AKS: profiled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: searchpartyd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: searchpartyd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+SWEET AKS: UserEventAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec swcd
+exec searchd
+SWEET AKS: searchpartyd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5296
+SWEET AKS: searchpartyd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: akd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec adid
+exec xpcproxy
+exec com.apple.datamigrator
+SWEET AKS: navd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: navd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: navd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: ScreenTimeAgent sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec fairplayd.H2
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5296
+exec xpcproxy
+exec familycircled
+exec privacyaccountingd
+SWEET AKS: familycircled sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: familycircled sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec bluetoothd
+exec xpcproxy
+exec pkd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5296
+SWEET AKS: accountsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: accountsd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+exec xpcproxy
+exec coreidvd
+exec xpcproxy
+exec SCHelper
+exec xpcproxy
+SMP --- sample 3
+exec fairplayd.H2
+SMP backboardd[57] slide 0x3680c000 mh 0x100cc8000
+SMP backboardd t0 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f136880 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x100cd1e40 0x1dae30344 0x0
+SMP backboardd t1 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f361eb0 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1c4daef70 0x2083a80ec 0x2083a672c
+SMP backboardd t2 pc 0x1f8e1dad0 lr 0x1c4344908 sp 0x16f1be850 bt 0x1c4344ca0 0x100ce01f8 0x1c43a37a8 0x1c43a4780 0x1c434a298 0x1c434ada0 0x1c4354dc8 0x2083a6bd0 0x2083a6720
+SMP backboardd t3 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f5829b0 bt 0x1f8e2edb8 0x1f8e1d524 0x1bead8884 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t4 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f835d90 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1bed0dccc 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t5 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f2c9d90 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1bed0dccc 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t6 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f46dd90 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1bed0dccc 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t7 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f691d90 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1bed0dccc 0x1bed17418 0x2083a80ec 0x2083a672c
+SMP backboardd t8 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f71de40 bt 0x1f8e2edb8 0x1f8e1d524 0x1bd668148 0x1bd6692e0 0x1bd66dd20 0x1bd6acbec 0x1c81c9fac 0x2083a80ec 0x2083a672c
+SMP backboardd t9 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16faec900 bt 0x1f8e2edb8 0x1f8e1d524 0x1c435aec4 0x1c435b25c 0x2083fa0ec 0x1b7a18224 0x1b79b1cb0 0x1b79b06e0 0x1b79b061c 0x1b84bcf4c 0x1b84058e8 0x1b84958e4 0x1b83fcbc0 0x1b84c2238 0x1b8410fe8 0x1b83ec3SMP backboardd t10 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f8c2b40 bt 0x2083a6720
+SMP backboardd t11 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f94efc0 bt 0x2083a6720
+SMP backboardd t12 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f9dab40 bt 0x2083a6720
+SMP SpringBoard[27] slide 0x3680c000 mh 0x100d0c000
+SMP SpringBoard t0 pc 0x1f8e1dad0 lr 0x20830dd08 sp 0x16f0f2990 bt 0x1b84957b8 0x1b83fcbc0 0x1b84c2238 0x1b83ebbb8 0x1b83ebb20 0x2273fcc64 0x1c455b0f4 0x2273fcbf4 0x2273fc6c4 0x2273fc64c 0x2273fc338 0x2273fbb38 0x1c43a4780 0x1c4351830 0x2273fbaf4 0x2273fbSMP SpringBoard t1 pc 0x1f8e1d030 lr 0x1f8e2eb18 sp 0x16f28d1c0 bt 0x1f8e2edb8 0x1f8e1d524 0x1c435aec4 0x1c435b25c 0x2083fa0ec 0x1b7a18224 0x1b79b1cb0 0x1b79b06e0 0x1b79b061c 0x1b84bcf4c 0x1b84058e8 0x1b84958e4 0x1b83fcbc0 0x1b84c2238 0x1b83e77bc 0x1b841cSMP SpringBoard t2 pc 0x1f8e1dad0 lr 0x1c4344908 sp 0x16f31e680 bt 0x1c43446f4 0x1c4351ad4 0x1c43516ec 0x1d31d0980 0x1c43a37a8 0x1c43a4780 0x1c434a298 0x1c434ada0 0x1c4354dc8 0x2083a6bd0 0x2083a6720
+SMP SpringBoard t3 pc 0x1f8e1d4f0 lr 0x2083a6c1c sp 0x16f17aa10 bt 0x2083a6720
+SWEET AKS: coreidvd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: coreidvd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5293
+exec xpcproxy
+exec contactsdonationagent
+exec xpcproxy
+exec bluetoothd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5294
+SWEET AKS: backupd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec softwareupdateservicesd
+exec xpcproxy
+exec fairplayd.H2
+SWEET FB: frame at vsync 17700, 5 swaps
+SWEET FB: |.-.: --: .. -.. :. .. .             |
+SWEET FB: |===::--.:=------ -: .: .-:. :...:..:|
+SWEET FB: |:- .::  .: ::-.. .. ..  :.  .   :   |
+SWEET FB: |..   .  :               .           |
+SWEET FB: |--.: -:  . . ... .. :  .-.. .  : .. |
+SWEET FB: |:-. ..-:.. ..... .. .  .    .. .    |
+SWEET FB: |:-    . ...... . .. .  . .  .. ..   |
+SWEET FB: |-- . :.. .  -.  :.  :.. ..  .::.-:..|
+SWEET FB: |. . .--::. .: . -. .-: ...   :    ..|
+SWEET FB: |--:-.-:- ...--=-....                |
+SWEET FB: |-= ..-:. :..=:..=. .. :             |
+SWEET FB: |-- . :.. .  -.  :. ..               |
+SWEET FB: |--.: --: .. -.. :.  - .             |
+SWEET FB: |==- =-:.   ...  ... ..  . ....  ....|
+SWEET FB: |-: .-  .-.-=-.. .::.:  .:. .:. ... :|
+SWEET FB: |....- .::.. :..: ...:-..:.  ......  |
+SWEET FB: |.   .. . .... . :. . .... . ..  ..  |
+SWEET FB: |.==:.. ...                          |
+SWEET FB: |-= .:---..  -.  :.. .               |
+SWEET FB: |-- .... :. ... . :. ..  ::..... : . |
+SWEET FB: |-..                                 |
+SWEET FB: |-+=..-: :-.::-.- -: ::.: .: -: :.: .|
+SWEET FB: |:= .... :..... . .. .   : ...   ..  |
+SWEET FB: | .  :                               |
+SWEET FB: |--.:.-. .. ... . .. ..  ::... ..- . |
+SWEET FB: |==.       ..........  .             |
+SWEET FB: |-= ..:. -::--:.:....:... ... .. :.. |
+SWEET FB: | .::                                |
+SWEET FB: |--.: --: .. -.. :.  ..  ... :-:.:-..|
+SWEET FB: |=:.-.---:. :-:..-- .-:.:.-:: :. -.:-|
+SWEET FB: |.  . ...      ..                    |
+SWEET FB: |                                    |
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5306
+exec xpcproxy
+exec coresymbolicationd
+exec xpcproxy
+exec bluetoothd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5296
+exec xpcproxy
+exec ReportMemoryException
+exec xpcproxy
+exec xpcproxy
+exec fairplayd.H2
+exec rtcreportingd
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5298
+SWEET AKS: privacyaccountingd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: wifianalyticsd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: wifianalyticsd sel 35 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec bluetoothd
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+SWEET AKS: coreidvd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreidvd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec UARPUpdaterServiceLegacyAudio
+exec UARPUpdaterServiceAFU
+exec UARPUpdaterServiceHID
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: privacyaccountingd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec UARPUpdaterServiceUSBPD
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5305
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: biomed sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec fairplayd.H2
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreidvd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: coreidvd sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5297
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec bluetoothd
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: peopled sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+exec xpcproxy
+exec xpcproxy
+exec xpcproxy
+exec parsec-fbf
+exec siriknowledged
+exec siriinferenced
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: biomed sel 17 arg0 0 in 1/0 out 0/4096 -> 0x0
+SWEET AKS: callservicesd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: callservicesd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: homed sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: homed sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+SWEET AKS: searchd sel 0 arg0 0 in 0/0 out 0/0 -> 0x0
+SWEET AKS: searchd sel 7 arg0 0 in 1/0 out 1/0 -> 0x0
+A5XELTE FB: swaps=0 swap_hz=0.0 shown=0 fps=0.0 superseded=0 bytes=0 avg_copy_us=0 max_copy_us=0 avg_wait_us=0 max_wait_us=0 surf_create=0 lock=0 unlock=0 write_unlock=0 elapsed_ms=5302
