@@ -1,0 +1,1698 @@
+a3xelte: Wi-Fi stage 2 (firmware, scan, WPA2-PSK join, DHCP probe), power off/restart, eMMC diag cap
+
+- a3xelte_wifi.c: after the stage 1 ChipID, load bcmdhd_sta.bin + NVRAM from the boot payload
+  (/chosen/memory-map A3WiFiFW/A3WiFiNV, tools/mkpayload.py --blob), brcmfmac CM3 sequence,
+  SDPCM/BCDC polled over F2, scan logged; with A3WiFiCfg (ssid=/psk=) a host-side WPA2 4-way
+  handshake (BearSSL SHA-1/AES) and one DHCPDISCOVER whose OFFER is logged. No ifnet yet.
+- a3xelte_power.c: PE_halt_restart (PS_HOLD low for power off, SWRESET for restart), as
+  Samsung's sec_reboot.c; iOS shutdown used to spin until the watchdog.
+- a5xelte_emmc.c: DMA register snapshot only for the first two commands (0327 logged all).
+
+diff --git a/bsd/conf/files b/bsd/conf/files
+index f7f7ab6..0ccf432 100644
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -111,6 +111,7 @@ bsd/dev/a5xelte_keys.c			standard
+ bsd/dev/a3xelte_touch.c			standard
+ bsd/dev/a3xelte_wifi.c			standard
+ bsd/dev/a3xelte_usb.c			standard
++bsd/dev/a3xelte_power.c			standard
+ bsd/dev/sweet_sample.c			standard
+ bsd/dev/sweet_keys.c			standard
+ bsd/dev/sweet_touch.c			standard
+diff --git a/bsd/dev/a3xelte_power.c b/bsd/dev/a3xelte_power.c
+new file mode 100644
+index 0000000..cda2b0e
+--- /dev/null
++++ b/bsd/dev/a3xelte_power.c
+@@ -0,0 +1,86 @@
++/*
++ * a3xelte (SM-A310F) power off and restart (patch 0330).
++ *
++ * Nothing installed PE_halt_restart, so iOS "slide to power off" (and reboot) ended in
++ * halt_all_cpus() spinning with the screen on until the watchdog fired. This installs a
++ * handler that does what Samsung's kernel does (drivers/staging/samsung/sec_reboot.c,
++ * arch/arm64/mach-exynos/common.c, regs-pmu-exynos7580.h), PMU at 0x10460000:
++ *  - halt:    INFORM2 (0x808) = 0 (S-Boot: charging mode if a charger is attached),
++ *             then PS_HOLD_CONTROL (0x330c) bit 8 low: the PMIC removes power. With a USB
++ *             cable attached the PMIC powers straight back on (charger), and S-Boot then boots
++ *             the BOOT image again, as stock Android's power-off does with a cable.
++ *  - restart: INFORM2 = 0x12345678 (no charging mode), INFORM3 (0x80c) = 0x12345670
++ *             (REBOOT_MODE_NONE), SWRESET (0x400) = 1.
++ * Other types (panic restart, sleep) are left to the existing paths.
++ */
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <pexpert/pexpert.h>
++#include <machine/machine_routines.h>
++#include <IOKit/IOPlatformExpert.h>
++#include <kern/clock.h>
++
++extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
++void a3xelte_power_init(void);
++
++#define A3P_PMU_PA          0x10460000u
++#define A3P_SWRESET         0x0400u
++#define A3P_INFORM2         0x0808u
++#define A3P_INFORM3         0x080cu
++#define A3P_PS_HOLD_CONTROL 0x330cu
++
++static vm_offset_t a3p_pmu;
++
++static void
++a3p_wr(uint32_t off, uint32_t v)
++{
++	__asm__ volatile ("dsb sy" ::: "memory");
++	*(volatile uint32_t *)(a3p_pmu + off) = v;
++	__asm__ volatile ("dsb sy" ::: "memory");
++}
++
++static uint32_t
++a3p_rd(uint32_t off)
++{
++	return *(volatile uint32_t *)(a3p_pmu + off);
++}
++
++static int
++a3p_halt_restart(unsigned int type)
++{
++	if (type == kPEHaltCPU) {
++		printf("A3XELTE POWER: power off (PS_HOLD low; with a cable attached the phone restarts)\n");
++		delay(200000);   /* let the USB live log send the line */
++		a3p_wr(A3P_INFORM2, 0);
++		for (unsigned i = 0; i < 5; i++) {
++			a3p_wr(A3P_PS_HOLD_CONTROL, a3p_rd(A3P_PS_HOLD_CONTROL) & ~(1u << 8));
++			delay(1000000);
++		}
++		printf("A3XELTE POWER: still powered (charger or power key held); restarting\n");
++		type = kPERestartCPU;
++	}
++	if (type == kPERestartCPU) {
++		printf("A3XELTE POWER: restart (SWRESET)\n");
++		delay(200000);
++		a3p_wr(A3P_INFORM2, 0x12345678u);
++		a3p_wr(A3P_INFORM3, 0x12345670u);
++		a3p_wr(A3P_SWRESET, 1);
++		for (;;) {
++			__asm__ volatile ("wfi");
++		}
++	}
++	return -1;
++}
++
++void
++a3xelte_power_init(void)
++{
++	a3p_pmu = ml_io_map(A3P_PMU_PA, 0x4000);
++	if (!a3p_pmu) {
++		printf("A3XELTE POWER: PMU map failed\n");
++		return;
++	}
++	PE_halt_restart = a3p_halt_restart;
++	printf("A3XELTE POWER: halt/restart handler installed (PS_HOLD %#x INFORM3 %#x)\n",
++	    a3p_rd(A3P_PS_HOLD_CONTROL), a3p_rd(A3P_INFORM3));
++}
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index cad16e0..134ccf6 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -36,12 +36,16 @@
+ #include <machine/machine_routines.h>
+ #include <pexpert/pexpert.h>
+ #include <mach/mach_time.h>
++#include <pexpert/device_tree.h>
++#include <sys/random.h>
+ 
+ extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
+ extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
+ extern void thread_deallocate(thread_t);
+ extern bool a3xelte_pmic_read(uint8_t reg, uint8_t *v);
+ void a3xelte_wifi_init(void);
++static bool w_stage2(void);
++__attribute__((noreturn)) static void w_service_forever(void);
+ 
+ #define W_CMU_TOP_PA   0x10010000u
+ #define W_CMU_FSYS_PA  0x13730000u
+@@ -571,6 +575,9 @@ w_run(void)
+ 		printf("A3XELTE WIFI: chip %#x (%u) rev %u package %u cores %u%s\n", id & 0xffffu,
+ 		    id & 0xffffu, (id >> 16) & 0xfu, (id >> 20) & 0xfu, (id >> 24) & 0xfu,
+ 		    (id & 0xffffu) == 0xa9a6u ? " = BCM43430, as the firmware expects" : "");
++		if ((id & 0xffffu) == 0xa9a6u && w_stage2()) {
++			w_service_forever();           /* 0330: firmware runs; WLAN_EN stays high */
++		}
+ 	}
+ 
+ off:
+@@ -608,3 +615,1511 @@ a3xelte_wifi_init(void)
+ 		thread_deallocate(t);
+ 	}
+ }
++
++/* ======================================================================================
++ * Stage 2 (patch 0330): firmware download, SDPCM/BCDC, scan, WPA2-PSK join, DHCP probe.
++ *
++ * Firmware (bcmdhd_sta.bin, 43430a1 7.119.13), NVRAM and an optional network config
++ * ("ssid=" / "psk=" lines) come from the boot payload: /chosen/memory-map A3WiFiFW,
++ * A3WiFiNV, A3WiFiCfg = <phys, length> (tools/mkpayload.py --blob).
++ * Sequence after the stage 1 ChipID (brcmfmac chip.c / sdio.c / bcdc.c):
++ *  EROM scan -> cores; SOCRAM size; KSO; set_passive (CM3 disable, D11 reset with PHY
++ *  clock, SOCRAM reset, bank 3 remap off); ALP; firmware at 0 and NVRAM (stripped,
++ *  length token) at the top of RAM, both read back; set_active (CM3 reset); HT clock;
++ *  mailbox SDPCM version 4; F2 enable (block 512); host interrupt mask; watermark 8; HT forced.
++ *  Then BCDC ioctls over SDPCM channel 0 (polled: SDIO core intstatus), events on channel 1,
++ *  data on channel 2. "ver", "cur_etheraddr", PM 0, mpc 0, event_msgs, UP, a passive-default
++ *  WLC_SCAN and WLC_SCAN_RESULTS (logged). With a config: WPA2-PSK CCMP join with the host
++ *  4-way handshake (this firmware has no in-dongle supplicant): PBKDF2 PMK, PRF PTK, EAPOL-Key
++ *  2/4 and 4/4 with HMAC-SHA1 MICs, GTK by AES key unwrap, keys by WLC_SET_KEY; then one
++ *  DHCPDISCOVER to show the encrypted data path (the OFFER is logged, no lease is kept).
++ * The passphrase is never logged. No ifnet yet: iOS does not see this interface.
++ * ====================================================================================== */
++
++extern void br_sha1_init(void *ctx);
++extern void br_sha1_update(void *ctx, const void *data, size_t len);
++extern void br_sha1_out(const void *ctx, void *out);
++extern void br_aes_ct_cbcdec_init(void *ctx, const void *key, size_t len);
++extern void br_aes_ct_cbcdec_run(const void *ctx, void *iv, void *data, size_t len);
++
++#define CORE_CC     0x800u
++#define CORE_D11    0x812u
++#define CORE_SOCRAM 0x80eu
++#define CORE_SDIO   0x829u
++#define CORE_CM3    0x82au
++#define CORE_PMU    0x827u
++#define CORE_GCI    0x840u
++#define BCMA_IOCTL      0x408u
++#define BCMA_RESET_CTL  0x800u
++#define IOCTL_CLK 1u
++#define IOCTL_FGC 2u
++
++#define SD_INTSTATUS   0x20u
++#define SD_HOSTINTMASK 0x24u
++#define SD_TOSBMAIL    0x40u
++#define SD_TOSBMAILDAT 0x48u
++#define SD_TOHOSTMAILDAT 0x4cu
++#define I_HMB_FC_CHANGE  (1u << 5)
++#define I_HMB_FRAME_IND  (1u << 6)
++#define I_HMB_HOST_INT   (1u << 7)
++#define I_CHIPACTIVE     (1u << 29)
++
++#define WLC_UP              2u
++#define WLC_SET_INFRA      20u
++#define WLC_SET_AUTH       22u
++#define WLC_SET_SSID       26u
++#define WLC_SET_KEY        45u
++#define WLC_SCAN           50u
++#define WLC_SCAN_RESULTS   51u
++#define WLC_SET_PM         86u
++#define WLC_SET_WSEC      134u
++#define WLC_SET_WPA_AUTH  165u
++#define WLC_GET_VAR       262u
++#define WLC_SET_VAR       263u
++
++struct w_core {
++	uint32_t id, rev, base, wrap;
++};
++static struct w_core w_cores[24];
++static unsigned w_ncores;
++static uint32_t w_win = 0xffffffffu;
++static uint32_t w_sdio_base;
++static uint8_t w_rx[16384] __attribute__((aligned(8)));
++static uint8_t w_tx[512] __attribute__((aligned(8)));
++static uint8_t w_nv[4096];
++static uint8_t w_cmp[64];
++static uint8_t w_txseq, w_txmax, w_rxfc;
++static uint16_t w_reqid;
++static uint8_t w_mac[6], w_bssid[6];
++static uint8_t w_ssid[33];
++static uint32_t w_ssid_len;
++static char w_psk[64];
++static uint8_t w_pmk[32], w_ptk[48], w_anonce[32], w_snonce[32];
++static bool w_have_ptk, w_keys_done, w_linked, w_got_offer;
++static uint32_t w_dhcp_xid;
++/* last ioctl response */
++static uint8_t *w_resp_buf;
++static uint32_t w_resp_max, w_resp_len, w_resp_id;
++static int32_t w_resp_status;
++static bool w_resp_done;
++
++/* RSN IE for WPA2-PSK, CCMP pairwise and group, capabilities 0 (set as "wpaie" and sent in 2/4) */
++static const uint8_t w_rsnie[22] = {
++	0x30, 0x14, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04,
++	0x01, 0x00, 0x00, 0x0f, 0xac, 0x02, 0x00, 0x00
++};
++
++static inline void
++w_le16(uint8_t *p, uint32_t v)
++{
++	p[0] = (uint8_t)v;
++	p[1] = (uint8_t)(v >> 8);
++}
++
++static inline void
++w_le32(uint8_t *p, uint32_t v)
++{
++	p[0] = (uint8_t)v;
++	p[1] = (uint8_t)(v >> 8);
++	p[2] = (uint8_t)(v >> 16);
++	p[3] = (uint8_t)(v >> 24);
++}
++
++static inline void
++w_be16(uint8_t *p, uint32_t v)
++{
++	p[0] = (uint8_t)(v >> 8);
++	p[1] = (uint8_t)v;
++}
++
++static inline uint32_t
++w_rle16(const uint8_t *p)
++{
++	return (uint32_t)p[0] | ((uint32_t)p[1] << 8);
++}
++
++static inline uint32_t
++w_rle32(const uint8_t *p)
++{
++	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
++}
++
++static inline uint32_t
++w_rbe16(const uint8_t *p)
++{
++	return ((uint32_t)p[0] << 8) | p[1];
++}
++
++static inline uint32_t
++w_rbe32(const uint8_t *p)
++{
++	return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | p[3];
++}
++
++/* ---- SDIO data transfers (PIO) ---- */
++
++/* CMD53 read: byte mode, n <= 512; incr = incrementing address (F1), fixed for F2 FIFO. */
++static int
++w_cmd53_rd(unsigned fn, uint32_t addr, bool incr, uint8_t *buf, uint32_t n)
++{
++	uint32_t got = 0, r = 0;
++	w_reset_fifo();
++	w_wr(w_mmc, M_BLKSIZ, n);
++	w_wr(w_mmc, M_BYTCNT, n);
++	uint32_t arg = ((fn & 7u) << 28) | (incr ? (1u << 26) : 0) | ((addr & 0x1ffffu) << 9) |
++	    (n & 0x1ffu);
++	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA, &r);
++	if (e) {
++		return e;
++	}
++	if ((r >> 8) & 0xcbu) {
++		printf("A3XELTE WIFI: CMD53 rd f%u %#x R5 %#x\n", fn, addr, (r >> 8) & 0xffu);
++		return EIO;
++	}
++	uint64_t d = w_deadline(200);
++	for (;;) {
++		uint32_t s = w_rd(w_mmc, M_RINTSTS);
++		if (s & I_DERR) {
++			printf("A3XELTE WIFI: CMD53 rd f%u %#x n %u data error rint=%#x\n", fn, addr, n, s);
++			w_wr(w_mmc, M_RINTSTS, s);
++			return EIO;
++		}
++		if (s & I_RXDR) {
++			w_drain(buf, n, &got);
++			w_wr(w_mmc, M_RINTSTS, I_RXDR);
++		}
++		if (s & I_DTO) {
++			w_drain(buf, n, &got);
++			w_wr(w_mmc, M_RINTSTS, I_DTO);
++			break;
++		}
++		if (mach_absolute_time() > d) {
++			printf("A3XELTE WIFI: CMD53 rd f%u %#x timeout rint=%#x got %u/%u\n", fn, addr, s, got, n);
++			return ETIMEDOUT;
++		}
++	}
++	return got == n ? 0 : EIO;
++}
++
++/* Push 64-bit FIFO units while the FIFO holds fewer than 32 of them. */
++static void
++w_fill(const uint8_t *buf, uint32_t n, uint32_t *put)
++{
++	while (*put < n && ((w_rd(w_mmc, M_STATUS) >> 17) & 0x1fffu) < 32u) {
++		uint8_t t[8] = { 0 };
++		for (unsigned i = 0; i < 8 && *put + i < n; i++) {
++			t[i] = buf[*put + i];
++		}
++		uint32_t lo, hi;
++		memcpy(&lo, t, 4);
++		memcpy(&hi, t + 4, 4);
++		w_wr(w_mmc, M_DATA, lo);
++		w_wr(w_mmc, M_DATA + 4, hi);
++		*put += 8;
++	}
++}
++
++/* CMD53 write, byte mode, n <= 512 (multiple of 4), incrementing address. */
++static int
++w_cmd53_wr(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n)
++{
++	uint32_t put = 0, r = 0;
++	w_reset_fifo();
++	w_wr(w_mmc, M_BLKSIZ, n);
++	w_wr(w_mmc, M_BYTCNT, n);
++	w_fill(buf, n, &put);
++	uint32_t arg = (1u << 31) | ((fn & 7u) << 28) | (1u << 26) | ((addr & 0x1ffffu) << 9) | (n & 0x1ffu);
++	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (1u << 10), &r);
++	if (e) {
++		return e;
++	}
++	if ((r >> 8) & 0xcbu) {
++		printf("A3XELTE WIFI: CMD53 wr f%u %#x R5 %#x\n", fn, addr, (r >> 8) & 0xffu);
++		return EIO;
++	}
++	uint64_t d = w_deadline(200);
++	for (;;) {
++		w_fill(buf, n, &put);
++		uint32_t s = w_rd(w_mmc, M_RINTSTS);
++		if (s & I_DERR) {
++			printf("A3XELTE WIFI: CMD53 wr f%u %#x n %u data error rint=%#x\n", fn, addr, n, s);
++			w_wr(w_mmc, M_RINTSTS, s);
++			return EIO;
++		}
++		if (s & I_DTO) {
++			w_wr(w_mmc, M_RINTSTS, I_DTO);
++			break;
++		}
++		if (mach_absolute_time() > d) {
++			printf("A3XELTE WIFI: CMD53 wr f%u %#x timeout rint=%#x put %u/%u\n", fn, addr, s, put, n);
++			return ETIMEDOUT;
++		}
++	}
++	/* wait for the card to leave busy (DATA0) */
++	d = w_deadline(100);
++	while ((w_rd(w_mmc, M_STATUS) & (1u << 9)) && mach_absolute_time() < d) {
++	}
++	return 0;
++}
++
++/* ---- backplane over F1 ---- */
++
++static int
++w_setwin(uint32_t addr)
++{
++	uint32_t w = addr & 0xffff8000u;
++	if (w == w_win) {
++		return 0;
++	}
++	if (w_cmd52(true, 1, 0x1000a, (uint8_t)((w >> 8) & 0x80u), NULL) ||
++	    w_cmd52(true, 1, 0x1000b, (uint8_t)(w >> 16), NULL) ||
++	    w_cmd52(true, 1, 0x1000c, (uint8_t)(w >> 24), NULL)) {
++		w_win = 0xffffffffu;
++		return EIO;
++	}
++	w_win = w;
++	return 0;
++}
++
++static int
++w_bp_rd32(uint32_t addr, uint32_t *v)
++{
++	uint8_t b[4];
++	int e = w_setwin(addr);
++	if (!e) {
++		e = w_cmd53_rd(1, (addr & 0x7fffu) | 0x8000u, true, b, 4);
++	}
++	*v = e ? 0xffffffffu : w_rle32(b);
++	return e;
++}
++
++static uint32_t
++w_r32(uint32_t addr)
++{
++	uint32_t v;
++	(void)w_bp_rd32(addr, &v);
++	return v;
++}
++
++static int
++w_w32(uint32_t addr, uint32_t v)
++{
++	uint8_t b[4];
++	w_le32(b, v);
++	int e = w_setwin(addr);
++	if (!e) {
++		e = w_cmd53_wr(1, (addr & 0x7fffu) | 0x8000u, b, 4);
++	}
++	return e;
++}
++
++/* RAM read/write in 64-byte pieces that never cross a 32 KiB window. n multiple of 4. */
++static int
++w_ram(bool write, uint32_t addr, uint8_t *buf, uint32_t n)
++{
++	while (n) {
++		uint32_t chunk = 64u - (addr & 63u);
++		uint32_t left_in_win = 0x8000u - (addr & 0x7fffu);
++		if (chunk > n) {
++			chunk = n;
++		}
++		if (chunk > left_in_win) {
++			chunk = left_in_win;
++		}
++		int e = w_setwin(addr);
++		if (!e) {
++			e = write ? w_cmd53_wr(1, (addr & 0x7fffu) | 0x8000u, buf, chunk) :
++			    w_cmd53_rd(1, (addr & 0x7fffu) | 0x8000u, true, buf, chunk);
++		}
++		if (e) {
++			printf("A3XELTE WIFI: RAM %s at %#x failed (%d)\n", write ? "write" : "read", addr, e);
++			return e;
++		}
++		addr += chunk;
++		buf += chunk;
++		n -= chunk;
++	}
++	return 0;
++}
++
++/* ---- chip cores (AI backplane) ---- */
++
++static struct w_core *
++w_core(uint32_t id)
++{
++	for (unsigned i = 0; i < w_ncores; i++) {
++		if (w_cores[i].id == id) {
++			return &w_cores[i];
++		}
++	}
++	return NULL;
++}
++
++static bool
++w_core_up(const struct w_core *c)
++{
++	return (w_r32(c->wrap + BCMA_IOCTL) & (IOCTL_FGC | IOCTL_CLK)) == IOCTL_CLK &&
++	       (w_r32(c->wrap + BCMA_RESET_CTL) & 1u) == 0;
++}
++
++static void
++w_core_disable(const struct w_core *c, uint32_t prereset, uint32_t reset)
++{
++	if (!(w_r32(c->wrap + BCMA_RESET_CTL) & 1u)) {
++		(void)w_w32(c->wrap + BCMA_IOCTL, prereset | IOCTL_FGC | IOCTL_CLK);
++		(void)w_r32(c->wrap + BCMA_IOCTL);
++		(void)w_w32(c->wrap + BCMA_RESET_CTL, 1);
++		for (unsigned i = 0; i < 30 && w_r32(c->wrap + BCMA_RESET_CTL) != 1u; i++) {
++			delay(10);
++		}
++	}
++	(void)w_w32(c->wrap + BCMA_IOCTL, reset | IOCTL_FGC | IOCTL_CLK);
++	(void)w_r32(c->wrap + BCMA_IOCTL);
++}
++
++static void
++w_core_reset(const struct w_core *c, uint32_t prereset, uint32_t reset, uint32_t postreset)
++{
++	w_core_disable(c, prereset, reset);
++	for (unsigned i = 0; i < 50 && (w_r32(c->wrap + BCMA_RESET_CTL) & 1u); i++) {
++		(void)w_w32(c->wrap + BCMA_RESET_CTL, 0);
++		delay(50);
++	}
++	(void)w_w32(c->wrap + BCMA_IOCTL, postreset | IOCTL_CLK);
++	(void)w_r32(c->wrap + BCMA_IOCTL);
++}
++
++/* brcmf_chip_dmp_get_regaddr: register and wrapper base of the component at *ea. */
++static int
++w_erom_regaddr(uint32_t *ea, uint32_t *base, uint32_t *wrap)
++{
++	uint32_t v = w_r32(*ea), t;
++	uint32_t wraptype;
++	*base = 0;
++	*wrap = 0;
++	*ea += 4;
++	t = v & 0xfu;
++	if ((t & ~8u) == 5u) {
++		t = 5;
++	}
++	if (t == 3u) {
++		wraptype = 3;          /* master port: master wrapper */
++	} else if (t == 5u) {
++		*ea -= 4;
++		wraptype = 2;          /* slave wrapper */
++	} else {
++		*ea -= 4;
++		return EINVAL;
++	}
++	do {
++		do {
++			v = w_r32(*ea);
++			*ea += 4;
++			t = v & 0xfu;
++			if ((t & ~8u) == 5u) {
++				t = 5;
++			}
++			if (t == 0xfu) {
++				*ea -= 4;
++				return EFAULT;
++			}
++		} while (t != 5u && t != 1u);
++		if (t == 1u) {
++			*ea -= 4;
++			return 0;
++		}
++		if (v & 8u) {
++			*ea += 4;          /* upper 32 bits of the address */
++		}
++		uint32_t sztype = (v >> 4) & 3u;
++		if (sztype == 3u) {
++			uint32_t sz = w_r32(*ea);
++			*ea += 4;
++			if (sz & 8u) {
++				*ea += 4;
++			}
++		}
++		if (sztype != 0u && sztype != 1u) {
++			continue;
++		}
++		uint32_t stype = (v >> 6) & 3u;
++		if (*base == 0 && stype == 0u) {
++			*base = v & 0xfffff000u;
++		}
++		if (*wrap == 0 && stype == wraptype) {
++			*wrap = v & 0xfffff000u;
++		}
++	} while (*base == 0 || *wrap == 0);
++	return 0;
++}
++
++static int
++w_erom_scan(void)
++{
++	uint32_t ea = w_r32(0x18000000u + 0xfcu);
++	printf("A3XELTE WIFI: EROM at %#x\n", ea);
++	w_ncores = 0;
++	for (unsigned guard = 0; guard < 512; guard++) {
++		uint32_t v = w_r32(ea);
++		ea += 4;
++		uint32_t t = v & 0xfu;
++		if (t == 0xfu) {
++			break;
++		}
++		if (!(v & 1u) || t != 1u) {
++			continue;
++		}
++		uint32_t id = (v >> 8) & 0xfffu;
++		uint32_t v2 = w_r32(ea);
++		ea += 4;
++		if ((v2 & 0xfu) != 1u) {
++			return EFAULT;
++		}
++		uint32_t nmw = (v2 >> 14) & 0x1fu, nsw = (v2 >> 19) & 0x1fu, rev = v2 >> 24;
++		if (nmw + nsw == 0 && id != CORE_PMU && id != CORE_GCI) {
++			continue;
++		}
++		uint32_t base, wrap;
++		if (w_erom_regaddr(&ea, &base, &wrap)) {
++			continue;
++		}
++		if (w_ncores < sizeof(w_cores) / sizeof(w_cores[0])) {
++			w_cores[w_ncores].id = id;
++			w_cores[w_ncores].rev = rev;
++			w_cores[w_ncores].base = base;
++			w_cores[w_ncores].wrap = wrap;
++			w_ncores++;
++			printf("A3XELTE WIFI: core %#x rev %u base %#x wrap %#x\n", id, rev, base, wrap);
++		}
++	}
++	return w_ncores ? 0 : ENODEV;
++}
++
++static uint32_t
++w_socram_size(const struct w_core *sr)
++{
++	if (!w_core_up(sr)) {
++		w_core_reset(sr, 0, 0, 0);
++	}
++	uint32_t ci = w_r32(sr->base + 0x00u), size = 0;
++	uint32_t nb = (ci & 0xf0u) >> 4;
++	if (sr->rev <= 7u || sr->rev == 12u) {
++		uint32_t bsz = ci & 0xfu, lss = (ci >> 20) & 0xfu;
++		if (lss) {
++			nb--;
++		}
++		size = nb * (1u << (bsz + 14u));
++		if (lss) {
++			size += 1u << ((lss - 1u) + 14u);
++		}
++	} else {
++		if (sr->rev >= 23u) {
++			nb = (ci & 0x1f0u) >> 4;
++		}
++		for (uint32_t i = 0; i < nb; i++) {
++			(void)w_w32(sr->base + 0x10u, i);                 /* bankidx, memtype RAM */
++			uint32_t bi = w_r32(sr->base + 0x40u);            /* bankinfo */
++			size += ((bi & 0x7fu) + 1u) * 8192u;
++		}
++	}
++	printf("A3XELTE WIFI: SOCRAM rev %u coreinfo %#x banks %u size %u KiB\n", sr->rev, ci, nb,
++	    size / 1024u);
++	return size;
++}
++
++static int
++w_clk_wait(uint8_t req, uint8_t avail, unsigned ms)
++{
++	uint8_t csr = 0;
++	if (w_cmd52(true, 1, 0x1000e, req, NULL)) {
++		return EIO;
++	}
++	for (unsigned i = 0; i < ms; i++) {
++		if (w_cmd52(false, 1, 0x1000e, 0, &csr) == 0 && (csr & avail)) {
++			return 0;
++		}
++		w_sleep_ms(1);
++	}
++	printf("A3XELTE WIFI: clock request %#x: CHIPCLKCSR=%#x, no %#x\n", req, csr, avail);
++	return ETIMEDOUT;
++}
++
++static bool
++w_blob(const char *name, const uint8_t **p, uint32_t *n)
++{
++	DTEntry e;
++	void const *prop;
++	unsigned int size;
++	if (SecureDTLookupEntry(NULL, "/chosen/memory-map", &e) != kSuccess ||
++	    SecureDTGetProperty(e, name, &prop, &size) != kSuccess || size < 16) {
++		return false;
++	}
++	uint64_t pa, len;
++	memcpy(&pa, prop, 8);
++	memcpy(&len, (const uint8_t *)prop + 8, 8);
++	vm_offset_t va = ml_static_ptovirt((vm_offset_t)pa);
++	if (!va || !len) {
++		return false;
++	}
++	*p = (const uint8_t *)va;
++	*n = (uint32_t)len;
++	return true;
++}
++
++/* brcmf_fw_nvram_strip: key=value lines, comments and blanks dropped, NUL separated,
++ * padded to 4 with at least one more NUL, then the length token. */
++static uint32_t
++w_nvram(const uint8_t *src, uint32_t n)
++{
++	uint32_t o = 0, i = 0;
++	while (i < n && o + 8 < sizeof(w_nv)) {
++		uint32_t s = i;
++		while (i < n && src[i] != '\n') {
++			i++;
++		}
++		uint32_t e = i;
++		i++;
++		while (s < e && (src[s] == ' ' || src[s] == '\t' || src[s] == '\r')) {
++			s++;
++		}
++		while (e > s && (src[e - 1] == ' ' || src[e - 1] == '\t' || src[e - 1] == '\r')) {
++			e--;
++		}
++		if (s == e || src[s] == '#') {
++			continue;
++		}
++		bool eq = false;
++		for (uint32_t k = s; k < e; k++) {
++			if (src[k] == '=') {
++				eq = true;
++			}
++		}
++		if (!eq || o + (e - s) + 8 >= sizeof(w_nv)) {
++			continue;
++		}
++		memcpy(w_nv + o, src + s, e - s);
++		o += e - s;
++		w_nv[o++] = 0;
++	}
++	o++;                        /* terminating NUL */
++	uint32_t len = (o + 1u + 3u) & ~3u;
++	memset(w_nv + o - 1, 0, len - (o - 1));
++	uint32_t tok = len / 4u;
++	tok = ((~tok) << 16) | (tok & 0xffffu);
++	w_le32(w_nv + len, tok);
++	return len + 4u;
++}
++
++/* ---- SDPCM frames ---- */
++
++static void
++w_rx_abort(void)
++{
++	(void)w_cmd52(true, 0, 0x06, 0x02, NULL);          /* abort F2 */
++	(void)w_cmd52(true, 1, 0x1000d, 0x01, NULL);       /* FRAMECTRL: RF_TERM */
++}
++
++static void w_dispatch(uint32_t len, uint32_t chan, uint32_t doff);
++
++/* Read one frame into w_rx. ENODATA when the device has none. */
++static int
++w_rx_frame(void)
++{
++	if (w_setwin(0x18000000u)) {
++		return EIO;
++	}
++	int e = w_cmd53_rd(2, 0x8000u, false, w_rx, 64);
++	if (e) {
++		w_rx_abort();
++		return e;
++	}
++	uint32_t len = w_rle16(w_rx), chk = w_rle16(w_rx + 2);
++	if (!(len | chk)) {
++		return ENODATA;
++	}
++	if (((len ^ chk) & 0xffffu) != 0xffffu || len < 12u || len > sizeof(w_rx)) {
++		printf("A3XELTE WIFI: bad frame header %04x %04x\n", len, chk);
++		w_rx_abort();
++		return EIO;
++	}
++	uint32_t have = 64;
++	while (have < len) {
++		uint32_t n = (len - have + 3u) & ~3u;
++		if (n > 512u) {
++			n = 512;
++		}
++		if (have + n > sizeof(w_rx)) {
++			w_rx_abort();
++			return EIO;
++		}
++		e = w_cmd53_rd(2, 0x8000u, false, w_rx + have, n);
++		if (e) {
++			w_rx_abort();
++			return e;
++		}
++		have += n;
++	}
++	uint32_t sw = w_rle32(w_rx + 4), sw2 = w_rle32(w_rx + 8);
++	uint32_t chan = (sw >> 8) & 0xfu, doff = sw >> 24;
++	w_rxfc = (uint8_t)sw2;
++	uint8_t txmax = (uint8_t)(sw2 >> 8);
++	if ((uint8_t)(txmax - w_txseq) <= 0x40u) {
++		w_txmax = txmax;
++	}
++	if (doff < 12u || doff > len) {
++		printf("A3XELTE WIFI: bad data offset %u len %u\n", doff, len);
++		return EIO;
++	}
++	w_dispatch(len, chan, doff);
++	return 0;
++}
++
++/* Service the device: mailbox and frames. Returns true when something arrived. */
++static bool
++w_poll(void)
++{
++	uint32_t is;
++	if (w_bp_rd32(w_sdio_base + SD_INTSTATUS, &is)) {
++		return false;
++	}
++	uint32_t ack = is & (I_HMB_FC_CHANGE | I_HMB_FRAME_IND | I_HMB_HOST_INT);
++	if (ack) {
++		(void)w_w32(w_sdio_base + SD_INTSTATUS, ack);
++	}
++	if (is & I_HMB_HOST_INT) {
++		uint32_t md = w_r32(w_sdio_base + SD_TOHOSTMAILDAT);
++		(void)w_w32(w_sdio_base + SD_TOSBMAIL, 2u);    /* SMB_INT_ACK */
++		if (md & ~0x10u) {                              /* not just flow control */
++			printf("A3XELTE WIFI: host mailbox %#x\n", md);
++		}
++	}
++	bool got = false;
++	if (is & I_HMB_FRAME_IND) {
++		for (unsigned i = 0; i < 32; i++) {
++			if (w_rx_frame()) {
++				break;
++			}
++			got = true;
++		}
++	}
++	return got;
++}
++
++static int
++w_tx_frame(uint32_t chan, const uint8_t *pl, uint32_t n)
++{
++	uint32_t len = 12u + n;
++	if (len > sizeof(w_tx)) {
++		printf("A3XELTE WIFI: tx frame %u too long\n", len);
++		return E2BIG;
++	}
++	uint64_t d = w_deadline(1000);
++	while ((uint8_t)(w_txmax - w_txseq) == 0 || ((uint8_t)(w_txmax - w_txseq) & 0x80u)) {
++		if (mach_absolute_time() > d) {
++			printf("A3XELTE WIFI: no tx credit (seq %u max %u); sending anyway\n", w_txseq, w_txmax);
++			break;
++		}
++		if (!w_poll()) {
++			w_sleep_ms(2);
++		}
++	}
++	memset(w_tx, 0, sizeof(w_tx));
++	w_le16(w_tx, len);
++	w_le16(w_tx + 2, ~len & 0xffffu);
++	w_le32(w_tx + 4, (uint32_t)w_txseq | ((chan & 0xfu) << 8) | (12u << 24));
++	memcpy(w_tx + 12, pl, n);
++	w_txseq++;
++	if (w_setwin(0x18000000u)) {
++		return EIO;
++	}
++	return w_cmd53_wr(2, 0x8000u, w_tx, (len + 7u) & ~7u);
++}
++
++/* ---- BCDC ioctls ---- */
++
++static int
++w_ioctl(uint32_t cmd, bool set, uint8_t *buf, uint32_t len, uint32_t outmax)
++{
++	uint8_t m[16 + 480];
++	uint32_t send = len < 480u ? len : 480u;
++	memset(m, 0, sizeof(m));
++	w_reqid++;
++	w_le32(m, cmd);
++	w_le32(m + 4, len > outmax ? len : outmax);
++	w_le32(m + 8, ((uint32_t)w_reqid << 16) | (set ? 2u : 0u));
++	if (buf && send) {
++		memcpy(m + 16, buf, send);
++	}
++	w_resp_buf = set ? NULL : buf;
++	w_resp_max = outmax;
++	w_resp_id = w_reqid;
++	w_resp_done = false;
++	w_resp_len = 0;
++	int e = w_tx_frame(0, m, 16 + ((send + 3u) & ~3u));
++	if (e) {
++		return e;
++	}
++	uint64_t d = w_deadline(3000);
++	while (!w_resp_done) {
++		if (mach_absolute_time() > d) {
++			printf("A3XELTE WIFI: ioctl %u: no response\n", cmd);
++			return ETIMEDOUT;
++		}
++		if (!w_poll()) {
++			w_sleep_ms(1);
++		}
++	}
++	if (w_resp_status) {
++		printf("A3XELTE WIFI: ioctl %u %s: firmware error %d\n", cmd, set ? "set" : "get", w_resp_status);
++		return EIO;
++	}
++	return 0;
++}
++
++static int
++w_set_int(uint32_t cmd, uint32_t v)
++{
++	uint8_t b[4];
++	w_le32(b, v);
++	return w_ioctl(cmd, true, b, 4, 0);
++}
++
++static int
++w_iovar_set(const char *name, const uint8_t *v, uint32_t vlen)
++{
++	uint8_t b[256];
++	uint32_t nl = (uint32_t)strlen(name) + 1u;
++	if (nl + vlen > sizeof(b)) {
++		return E2BIG;
++	}
++	memcpy(b, name, nl);
++	if (vlen) {
++		memcpy(b + nl, v, vlen);
++	}
++	int e = w_ioctl(WLC_SET_VAR, true, b, nl + vlen, 0);
++	if (e) {
++		printf("A3XELTE WIFI: iovar %s set failed\n", name);
++	}
++	return e;
++}
++
++static int
++w_iovar_set_int(const char *name, uint32_t v)
++{
++	uint8_t b[4];
++	w_le32(b, v);
++	return w_iovar_set(name, b, 4);
++}
++
++static int
++w_iovar_get(const char *name, uint8_t *out, uint32_t outlen)
++{
++	uint32_t nl = (uint32_t)strlen(name) + 1u;
++	memset(out, 0, outlen);
++	memcpy(out, name, nl);
++	return w_ioctl(WLC_GET_VAR, false, out, nl, outlen);
++}
++
++/* ---- WPA2-PSK crypto (BearSSL SHA-1 and AES from the kernel) ---- */
++
++static void
++w_hmac_sha1(const uint8_t *key, uint32_t klen, const uint8_t *d1, uint32_t l1,
++    const uint8_t *d2, uint32_t l2, uint8_t out[20])
++{
++	uint64_t ctx[32];
++	uint8_t k[64], pad[64], ih[20];
++	memset(k, 0, sizeof(k));
++	if (klen > 64u) {
++		br_sha1_init(ctx);
++		br_sha1_update(ctx, key, klen);
++		br_sha1_out(ctx, k);
++	} else {
++		memcpy(k, key, klen);
++	}
++	for (unsigned i = 0; i < 64; i++) {
++		pad[i] = (uint8_t)(k[i] ^ 0x36u);
++	}
++	br_sha1_init(ctx);
++	br_sha1_update(ctx, pad, 64);
++	if (l1) {
++		br_sha1_update(ctx, d1, l1);
++	}
++	if (l2) {
++		br_sha1_update(ctx, d2, l2);
++	}
++	br_sha1_out(ctx, ih);
++	for (unsigned i = 0; i < 64; i++) {
++		pad[i] = (uint8_t)(k[i] ^ 0x5cu);
++	}
++	br_sha1_init(ctx);
++	br_sha1_update(ctx, pad, 64);
++	br_sha1_update(ctx, ih, 20);
++	br_sha1_out(ctx, out);
++}
++
++static void
++w_pbkdf2(void)
++{
++	uint32_t pl = (uint32_t)strlen(w_psk);
++	for (uint32_t blk = 1; blk <= 2; blk++) {
++		uint8_t cnt[4], u[20], t[20];
++		w_be16(cnt, 0);
++		w_be16(cnt + 2, blk);
++		w_hmac_sha1((const uint8_t *)w_psk, pl, w_ssid, w_ssid_len, cnt, 4, u);
++		memcpy(t, u, 20);
++		for (unsigned it = 1; it < 4096; it++) {
++			w_hmac_sha1((const uint8_t *)w_psk, pl, u, 20, NULL, 0, u);
++			for (unsigned i = 0; i < 20; i++) {
++				t[i] = (uint8_t)(t[i] ^ u[i]);
++			}
++		}
++		memcpy(w_pmk + (blk - 1) * 20u, t, blk == 1 ? 20u : 12u);
++	}
++}
++
++static void
++w_derive_ptk(void)
++{
++	static const char label[] = "Pairwise key expansion";
++	uint8_t data[23 + 76 + 1], out[60];
++	memcpy(data, label, 23);                   /* label and its NUL */
++	const uint8_t *a = w_bssid, *b = w_mac;
++	if (memcmp(a, b, 6) > 0) {
++		a = w_mac;
++		b = w_bssid;
++	}
++	memcpy(data + 23, a, 6);
++	memcpy(data + 29, b, 6);
++	const uint8_t *n1 = w_anonce, *n2 = w_snonce;
++	if (memcmp(n1, n2, 32) > 0) {
++		n1 = w_snonce;
++		n2 = w_anonce;
++	}
++	memcpy(data + 35, n1, 32);
++	memcpy(data + 67, n2, 32);
++	for (uint8_t i = 0; i < 3; i++) {
++		data[99] = i;
++		w_hmac_sha1(w_pmk, 32, data, 100, NULL, 0, out + 20u * i);
++	}
++	memcpy(w_ptk, out, 48);
++}
++
++/* RFC 3394 unwrap with the KEK (PTK bytes 16..31); n = ciphertext length. */
++static bool
++w_aes_unwrap(const uint8_t *in, uint32_t n, uint8_t *out)
++{
++	uint64_t keys[48];
++	uint8_t a[8], blk[16], iv[16];
++	uint32_t m = n / 8u - 1u;
++	if (n < 24u || (n & 7u) || n > 512u) {
++		return false;
++	}
++	br_aes_ct_cbcdec_init(keys, w_ptk + 16, 16);
++	memcpy(a, in, 8);
++	memcpy(out, in + 8, n - 8u);
++	for (int j = 5; j >= 0; j--) {
++		for (uint32_t i = m; i >= 1u; i--) {
++			uint64_t t = (uint64_t)m * (uint32_t)j + i;
++			memcpy(blk, a, 8);
++			for (unsigned k = 0; k < 8; k++) {
++				blk[7 - k] = (uint8_t)(blk[7 - k] ^ (uint8_t)(t >> (8 * k)));
++			}
++			memcpy(blk + 8, out + (i - 1u) * 8u, 8);
++			memset(iv, 0, sizeof(iv));
++			br_aes_ct_cbcdec_run(keys, iv, blk, 16);
++			memcpy(a, blk, 8);
++			memcpy(out + (i - 1u) * 8u, blk + 8, 8);
++		}
++	}
++	for (unsigned k = 0; k < 8; k++) {
++		if (a[k] != 0xa6u) {
++			return false;
++		}
++	}
++	return true;
++}
++
++/* ---- data path ---- */
++
++static int
++w_tx_eth(const uint8_t *dst, uint32_t type, const uint8_t *pl, uint32_t n)
++{
++	uint8_t f[480];
++	if (4u + 14u + n > sizeof(f)) {
++		return E2BIG;
++	}
++	memset(f, 0, sizeof(f));
++	f[0] = 0x20;                                /* BCDC version 2 */
++	memcpy(f + 4, dst, 6);
++	memcpy(f + 10, w_mac, 6);
++	w_be16(f + 16, type);
++	memcpy(f + 18, pl, n);
++	return w_tx_frame(2, f, 18u + n);
++}
++
++static void
++w_set_key(uint32_t index, const uint8_t *key, const uint8_t *ea, bool pairwise)
++{
++	uint8_t k[164];
++	memset(k, 0, sizeof(k));
++	w_le32(k, index);
++	w_le32(k + 4, 16);
++	memcpy(k + 8, key, 16);
++	w_le32(k + 112, 4);                         /* CRYPTO_ALGO_AES_CCM */
++	w_le32(k + 116, pairwise ? 2u : 0u);        /* BRCMF_PRIMARY_KEY */
++	if (ea) {
++		memcpy(k + 158, ea, 6);
++	}
++	int e = w_ioctl(WLC_SET_KEY, true, k, sizeof(k), 0);
++	printf("A3XELTE WIFI: %s key %u installed: %d\n", pairwise ? "pairwise" : "group", index, e);
++}
++
++static void
++w_eapol_send(const uint8_t *replay, uint32_t info, const uint8_t *nonce, const uint8_t *kd, uint32_t kdlen)
++{
++	uint8_t p[256];
++	uint32_t body = 95u + kdlen;
++	memset(p, 0, sizeof(p));
++	p[0] = 1;                                   /* 802.1X-2001 */
++	p[1] = 3;                                   /* EAPOL-Key */
++	w_be16(p + 2, body);
++	p[4] = 2;                                   /* RSN descriptor */
++	w_be16(p + 5, info);
++	memcpy(p + 9, replay, 8);
++	if (nonce) {
++		memcpy(p + 17, nonce, 32);
++	}
++	w_be16(p + 97, kdlen);
++	if (kdlen) {
++		memcpy(p + 99, kd, kdlen);
++	}
++	uint8_t mic[20];
++	w_hmac_sha1(w_ptk, 16, p, 4u + body, NULL, 0, mic);
++	memcpy(p + 81, mic, 16);
++	int e = w_tx_eth(w_bssid, 0x888eu, p, 4u + body);
++	if (e) {
++		printf("A3XELTE WIFI: EAPOL send failed %d\n", e);
++	}
++}
++
++static void
++w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
++{
++	if (n < 99u || p[1] != 3u || (p[4] != 2u && p[4] != 254u)) {
++		return;
++	}
++	uint32_t info = w_rbe16(p + 5), kdlen = w_rbe16(p + 97);
++	if (99u + kdlen > n || 4u + w_rbe16(p + 2) > n) {
++		return;
++	}
++	if (!(info & 0x8u) || !(info & 0x80u)) {
++		printf("A3XELTE WIFI: EAPOL-Key info %#x ignored\n", info);
++		return;
++	}
++	if (!(info & 0x100u)) {                     /* 1/4 */
++		memcpy(w_bssid, src, 6);
++		memcpy(w_anonce, p + 17, 32);
++		read_random(w_snonce, sizeof(w_snonce));
++		w_derive_ptk();
++		w_have_ptk = true;
++		printf("A3XELTE WIFI: 4-way 1/4 from %02x:%02x:%02x:%02x:%02x:%02x, sending 2/4\n",
++		    src[0], src[1], src[2], src[3], src[4], src[5]);
++		w_eapol_send(p + 9, 0x010au, w_snonce, w_rsnie, sizeof(w_rsnie));
++		return;
++	}
++	if (!w_have_ptk || !(info & 0x40u)) {       /* 3/4 carries Install */
++		printf("A3XELTE WIFI: EAPOL-Key info %#x unexpected\n", info);
++		return;
++	}
++	uint8_t chk[600], mic[20];
++	if (n > sizeof(chk)) {
++		return;
++	}
++	memcpy(chk, p, n);
++	memset(chk + 81, 0, 16);
++	w_hmac_sha1(w_ptk, 16, chk, 4u + w_rbe16(p + 2), NULL, 0, mic);
++	if (memcmp(mic, p + 81, 16) != 0) {
++		printf("A3XELTE WIFI: 3/4 MIC mismatch: wrong passphrase?\n");
++		return;
++	}
++	uint8_t kd[512];
++	uint32_t kdn = 0;
++	if (info & 0x1000u) {
++		if (!w_aes_unwrap(p + 99, kdlen, kd)) {
++			printf("A3XELTE WIFI: 3/4 key data unwrap failed\n");
++			return;
++		}
++		kdn = kdlen - 8u;
++	}
++	const uint8_t *gtk = NULL;
++	uint32_t gtklen = 0, keyid = 1;
++	for (uint32_t i = 0; i + 2u <= kdn;) {
++		uint32_t t = kd[i], l = kd[i + 1];
++		if (t == 0xddu && l >= 6u && i + 2u + l <= kdn &&
++		    kd[i + 2] == 0x00u && kd[i + 3] == 0x0fu && kd[i + 4] == 0xacu && kd[i + 5] == 0x01u) {
++			keyid = kd[i + 6] & 3u;
++			gtk = kd + i + 8;
++			gtklen = l - 6u;
++		}
++		if (t == 0u && l == 0u) {
++			break;
++		}
++		i += 2u + l;
++	}
++	printf("A3XELTE WIFI: 4-way 3/4 ok (GTK %s, id %u), sending 4/4\n", gtk ? "found" : "missing", keyid);
++	w_eapol_send(p + 9, 0x030au, NULL, NULL, 0);
++	w_sleep_ms(20);
++	w_set_key(0, w_ptk + 32, w_bssid, true);
++	if (gtk && gtklen >= 16u) {
++		w_set_key(keyid, gtk, NULL, false);
++	}
++	w_keys_done = true;
++}
++
++static void
++w_dhcp_discover(void)
++{
++	uint8_t p[328];
++	static const uint8_t bcast[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
++	memset(p, 0, sizeof(p));
++	read_random(&w_dhcp_xid, sizeof(w_dhcp_xid));
++	uint8_t *ip = p, *udp = p + 20, *bp = p + 28;
++	ip[0] = 0x45;
++	w_be16(ip + 2, sizeof(p));
++	ip[8] = 64;
++	ip[9] = 17;
++	memset(ip + 16, 0xff, 4);
++	uint32_t s = 0;
++	for (unsigned i = 0; i < 20; i += 2) {
++		s += w_rbe16(ip + i);
++	}
++	s = (s & 0xffffu) + (s >> 16);
++	s = (s & 0xffffu) + (s >> 16);
++	w_be16(ip + 10, ~s & 0xffffu);
++	w_be16(udp, 68);
++	w_be16(udp + 2, 67);
++	w_be16(udp + 4, sizeof(p) - 20u);
++	bp[0] = 1;
++	bp[1] = 1;
++	bp[2] = 6;
++	memcpy(bp + 4, &w_dhcp_xid, 4);
++	w_be16(bp + 10, 0x8000u);                   /* broadcast reply */
++	memcpy(bp + 28, w_mac, 6);
++	uint8_t *o = bp + 236;
++	o[0] = 0x63; o[1] = 0x82; o[2] = 0x53; o[3] = 0x63;
++	o[4] = 53; o[5] = 1; o[6] = 1;              /* DHCPDISCOVER */
++	o[7] = 55; o[8] = 3; o[9] = 1; o[10] = 3; o[11] = 6;
++	o[12] = 255;
++	int e = w_tx_eth(bcast, 0x0800u, p, sizeof(p));
++	printf("A3XELTE WIFI: DHCPDISCOVER sent: %d\n", e);
++}
++
++static void
++w_ipv4(const uint8_t *p, uint32_t n)
++{
++	if (n < 28u + 240u || p[9] != 17u || w_rbe16(p + 22) != 68u) {
++		return;
++	}
++	uint32_t ihl = (p[0] & 0xfu) * 4u;
++	const uint8_t *bp = p + ihl + 8u;
++	if (ihl + 8u + 240u > n || bp[0] != 2u || memcmp(bp + 4, &w_dhcp_xid, 4) != 0) {
++		return;
++	}
++	uint8_t type = 0, sid[4] = { 0 }, router[4] = { 0 }, mask[4] = { 0 };
++	const uint8_t *end = p + n;
++	for (const uint8_t *o = bp + 240; o + 2 <= end && o[0] != 255u;) {
++		if (o[0] == 0u) {
++			o++;
++			continue;
++		}
++		uint32_t l = o[1];
++		if (o + 2 + l > end) {
++			break;
++		}
++		if (o[0] == 53u && l >= 1u) {
++			type = o[2];
++		} else if (o[0] == 54u && l >= 4u) {
++			memcpy(sid, o + 2, 4);
++		} else if (o[0] == 3u && l >= 4u) {
++			memcpy(router, o + 2, 4);
++		} else if (o[0] == 1u && l >= 4u) {
++			memcpy(mask, o + 2, 4);
++		}
++		o += 2 + l;
++	}
++	printf("A3XELTE WIFI: DHCP %s: address %u.%u.%u.%u mask %u.%u.%u.%u router %u.%u.%u.%u "
++	    "server %u.%u.%u.%u - Wi-Fi data path works\n", type == 2 ? "OFFER" : "reply",
++	    bp[16], bp[17], bp[18], bp[19], mask[0], mask[1], mask[2], mask[3],
++	    router[0], router[1], router[2], router[3], sid[0], sid[1], sid[2], sid[3]);
++	w_got_offer = true;
++}
++
++static const char *
++w_event_name(uint32_t t)
++{
++	switch (t) {
++	case 0: return "SET_SSID";
++	case 1: return "JOIN";
++	case 3: return "AUTH";
++	case 5: return "DEAUTH";
++	case 6: return "DEAUTH_IND";
++	case 7: return "ASSOC";
++	case 11: return "DISASSOC";
++	case 12: return "DISASSOC_IND";
++	case 16: return "LINK";
++	case 46: return "PSK_SUP";
++	default: return "event";
++	}
++}
++
++static void
++w_dispatch(uint32_t len, uint32_t chan, uint32_t doff)
++{
++	const uint8_t *p = w_rx + doff;
++	uint32_t n = len - doff;
++	if (chan == 0u) {
++		if (n < 16u) {
++			return;
++		}
++		uint32_t flags = w_rle32(p + 8);
++		if ((flags >> 16) != w_resp_id) {
++			return;
++		}
++		w_resp_status = (flags & 1u) ? (int32_t)w_rle32(p + 12) : 0;
++		if (w_resp_status == 0 && (flags & 1u)) {
++			w_resp_status = -1;
++		}
++		w_resp_len = n - 16u;
++		if (w_resp_buf && w_resp_max) {
++			memcpy(w_resp_buf, p + 16, w_resp_len < w_resp_max ? w_resp_len : w_resp_max);
++		}
++		w_resp_done = true;
++		return;
++	}
++	if (n < 4u) {
++		return;
++	}
++	uint32_t skip = 4u + (uint32_t)p[3] * 4u;
++	if (skip + 14u > n) {
++		return;
++	}
++	const uint8_t *eth = p + skip;
++	uint32_t en = n - skip, type = w_rbe16(eth + 12);
++	if (chan == 1u || type == 0x886cu) {
++		if (en < 14u + 10u + 48u) {
++			return;
++		}
++		const uint8_t *ev = eth + 24;
++		uint32_t et = w_rbe32(ev + 4), st = w_rbe32(ev + 8), rs = w_rbe32(ev + 12);
++		uint32_t fl = w_rbe16(ev + 2);
++		printf("A3XELTE WIFI: event %s (%u) status %u reason %u flags %#x\n", w_event_name(et), et, st, rs, fl);
++		if (et == 16u) {
++			w_linked = (fl & 1u) != 0;
++		}
++		if ((et == 0u && st == 0u) || (et == 16u && (fl & 1u))) {
++			memcpy(w_bssid, ev + 24, 6);
++		}
++		return;
++	}
++	if (chan == 2u && type == 0x888eu) {
++		w_eapol(eth + 6, eth + 14, en - 14u);
++	} else if (chan == 2u && type == 0x0800u) {
++		w_ipv4(eth + 14, en - 14u);
++	}
++}
++
++static void
++w_wait(unsigned ms, bool *until)
++{
++	uint64_t d = w_deadline(ms);
++	while (mach_absolute_time() < d && !(until && *until)) {
++		if (!w_poll()) {
++			w_sleep_ms(5);
++		}
++	}
++}
++
++static void
++w_scan(void)
++{
++	uint8_t sp[68];
++	memset(sp, 0, sizeof(sp));
++	memset(sp + 36, 0xff, 6);                   /* any BSSID */
++	sp[42] = 2;                                 /* DOT11_BSSTYPE_ANY */
++	w_le32(sp + 44, 0xffffffffu);
++	w_le32(sp + 48, 0xffffffffu);
++	w_le32(sp + 52, 0xffffffffu);
++	w_le32(sp + 56, 0xffffffffu);
++	if (w_ioctl(WLC_SCAN, true, sp, sizeof(sp), 0)) {
++		return;
++	}
++	printf("A3XELTE WIFI: scanning\n");
++	w_wait(5000, NULL);
++	static uint8_t res[8192];
++	memset(res, 0, sizeof(res));
++	w_le32(res, sizeof(res));
++	if (w_ioctl(WLC_SCAN_RESULTS, false, res, 12, sizeof(res))) {
++		return;
++	}
++	uint32_t total = w_resp_len < sizeof(res) ? w_resp_len : (uint32_t)sizeof(res);
++	uint32_t count = w_rle32(res + 8);
++	printf("A3XELTE WIFI: scan results: %u networks (%u bytes)\n", count, w_rle32(res));
++	uint32_t off = 12;
++	for (uint32_t i = 0; i < count && off + 82u <= total; i++) {
++		const uint8_t *b = res + off;
++		uint32_t blen = w_rle32(b + 4);
++		if (blen < 82u || off + blen > total) {
++			break;
++		}
++		char name[33];
++		uint32_t sl = b[18] < 32u ? b[18] : 32u;
++		for (uint32_t k = 0; k < sl; k++) {
++			name[k] = (b[19 + k] >= 0x20u && b[19 + k] < 0x7fu) ? (char)b[19 + k] : '?';
++		}
++		name[sl] = 0;
++		int16_t rssi;
++		memcpy(&rssi, b + 78, 2);
++		printf("A3XELTE WIFI:   %-32s %02x:%02x:%02x:%02x:%02x:%02x ch %3u %4d dBm%s\n", name,
++		    b[8], b[9], b[10], b[11], b[12], b[13], w_rle16(b + 72) & 0xffu, rssi,
++		    (w_rle16(b + 16) & 0x10u) ? " secured" : " open");
++		off += blen;
++	}
++}
++
++static bool
++w_load_cfg(void)
++{
++	const uint8_t *c;
++	uint32_t n;
++	if (!w_blob("A3WiFiCfg", &c, &n)) {
++		return false;
++	}
++	w_ssid_len = 0;
++	w_psk[0] = 0;
++	for (uint32_t i = 0; i < n;) {
++		uint32_t s = i;
++		while (i < n && c[i] != '\n' && c[i] != '\r') {
++			i++;
++		}
++		uint32_t l = i - s;
++		while (i < n && (c[i] == '\n' || c[i] == '\r')) {
++			i++;
++		}
++		if (l > 5u && memcmp(c + s, "ssid=", 5) == 0 && l - 5u <= 32u) {
++			w_ssid_len = l - 5u;
++			memcpy(w_ssid, c + s + 5, w_ssid_len);
++			w_ssid[w_ssid_len] = 0;
++		} else if (l > 4u && memcmp(c + s, "psk=", 4) == 0 && l - 4u >= 8u && l - 4u <= 63u) {
++			memcpy(w_psk, c + s + 4, l - 4u);
++			w_psk[l - 4u] = 0;
++		}
++	}
++	return w_ssid_len && w_psk[0];
++}
++
++static void
++w_join(void)
++{
++	printf("A3XELTE WIFI: joining \"%s\" (WPA2-PSK, CCMP)\n", (const char *)w_ssid);
++	uint64_t t0 = mach_absolute_time();
++	w_pbkdf2();
++	uint64_t ns;
++	absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
++	printf("A3XELTE WIFI: PMK derived in %llu ms\n", ns / 1000000ull);
++	(void)w_set_int(WLC_SET_INFRA, 1);
++	(void)w_set_int(WLC_SET_AUTH, 0);
++	(void)w_set_int(WLC_SET_WSEC, 4);           /* AES */
++	(void)w_set_int(WLC_SET_WPA_AUTH, 0x80);    /* WPA2_AUTH_PSK */
++	(void)w_iovar_set("wpaie", w_rsnie, sizeof(w_rsnie));
++	uint8_t s[36];
++	memset(s, 0, sizeof(s));
++	w_le32(s, w_ssid_len);
++	memcpy(s + 4, w_ssid, w_ssid_len);
++	w_have_ptk = false;
++	w_keys_done = false;
++	if (w_ioctl(WLC_SET_SSID, true, s, sizeof(s), 0)) {
++		return;
++	}
++	w_wait(20000, &w_keys_done);
++	if (!w_keys_done) {
++		printf("A3XELTE WIFI: join did not complete (link %d, 4-way %s)\n", w_linked,
++		    w_have_ptk ? "started" : "not started");
++		return;
++	}
++	w_wait(500, NULL);
++	printf("A3XELTE WIFI: connected to \"%s\" %02x:%02x:%02x:%02x:%02x:%02x\n", (const char *)w_ssid,
++	    w_bssid[0], w_bssid[1], w_bssid[2], w_bssid[3], w_bssid[4], w_bssid[5]);
++	for (unsigned i = 0; i < 3 && !w_got_offer; i++) {
++		w_dhcp_discover();
++		w_wait(4000, &w_got_offer);
++	}
++	if (!w_got_offer) {
++		printf("A3XELTE WIFI: no DHCP reply\n");
++	}
++}
++
++/* Returns true when the firmware runs (the caller then keeps WLAN_EN high). */
++static bool
++w_stage2(void)
++{
++	const uint8_t *fw, *nvsrc;
++	uint32_t fwlen, nvsrclen;
++	if (!w_blob("A3WiFiFW", &fw, &fwlen) || !w_blob("A3WiFiNV", &nvsrc, &nvsrclen)) {
++		printf("A3XELTE WIFI: stage 2: no firmware/NVRAM in the boot payload\n");
++		return false;
++	}
++	printf("A3XELTE WIFI: stage 2 (0330): firmware %u bytes, NVRAM source %u bytes\n", fwlen, nvsrclen);
++	w_win = 0xffffffffu;
++	/* F1 block size 64, F2 512 (FBR 0x110/0x210) */
++	(void)w_cmd52(true, 0, 0x110, 64, NULL);
++	(void)w_cmd52(true, 0, 0x111, 0, NULL);
++	(void)w_cmd52(true, 0, 0x210, 0, NULL);
++	(void)w_cmd52(true, 0, 0x211, 2, NULL);
++	if (w_clk_wait(0x28, 0x40, 100)) {                 /* FORCE_HW_CLKREQ_OFF | ALP_AVAIL_REQ */
++		return false;
++	}
++	(void)w_cmd52(true, 1, 0x1000e, 0x21, NULL);       /* FORCE_HW_CLKREQ_OFF | FORCE_ALP */
++	(void)w_cmd52(true, 1, 0x1000f, 0x00, NULL);       /* SDIO pull-ups off */
++	if (w_erom_scan()) {
++		printf("A3XELTE WIFI: EROM scan failed\n");
++		return false;
++	}
++	struct w_core *sd = w_core(CORE_SDIO), *sr = w_core(CORE_SOCRAM), *cm3 = w_core(CORE_CM3),
++	    *d11 = w_core(CORE_D11);
++	if (!sd || !sr || !cm3 || !d11) {
++		printf("A3XELTE WIFI: missing core (sdio %d socram %d cm3 %d d11 %d)\n", sd != NULL,
++		    sr != NULL, cm3 != NULL, d11 != NULL);
++		return false;
++	}
++	w_sdio_base = sd->base;
++	if (sd->rev >= 12u) {                                 /* keep the SDIO core out of sleep */
++		uint8_t v = 0;
++		if (w_cmd52(false, 1, 0x1001f, 0, &v) == 0 && !(v & 1u)) {
++			(void)w_cmd52(true, 1, 0x1001f, (uint8_t)(v | 1u), NULL);
++		}
++	}
++	uint32_t ramsize = w_socram_size(sr);
++	if (ramsize < 128u * 1024u || ramsize > 2u * 1024u * 1024u || fwlen + sizeof(w_nv) > ramsize) {
++		printf("A3XELTE WIFI: implausible RAM size %u\n", ramsize);
++		return false;
++	}
++	/* set_passive (CM3) */
++	w_core_disable(cm3, 0, 0);
++	w_core_reset(d11, 0x8u | 0x4u, 0x4u, 0x4u);
++	w_core_reset(sr, 0, 0, 0);
++	(void)w_w32(sr->base + 0x10u, 3);                    /* bankidx 3 */
++	(void)w_w32(sr->base + 0x44u, 0);                    /* bankpda 0: bank 3 remap off */
++	if (w_clk_wait(0x08, 0x40, 100)) {
++		return false;
++	}
++	uint64_t t0 = mach_absolute_time();
++	uint32_t fwpad = fwlen & ~3u;
++	if (w_ram(true, 0, (uint8_t *)(uintptr_t)fw, fwpad)) {
++		return false;
++	}
++	if (fwlen & 3u) {
++		uint8_t tail[4] = { 0 };
++		memcpy(tail, fw + fwpad, fwlen & 3u);
++		if (w_ram(true, fwpad, tail, 4)) {
++			return false;
++		}
++	}
++	uint64_t ns;
++	absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
++	printf("A3XELTE WIFI: firmware written in %llu ms; verifying\n", ns / 1000000ull);
++	for (uint32_t off = 0; off < fwpad; off += sizeof(w_cmp)) {
++		uint32_t n = fwpad - off < sizeof(w_cmp) ? fwpad - off : (uint32_t)sizeof(w_cmp);
++		if (w_ram(false, off, w_cmp, n) || memcmp(w_cmp, fw + off, n) != 0) {
++			printf("A3XELTE WIFI: firmware verify failed at %#x\n", off);
++			return false;
++		}
++	}
++	uint32_t nvlen = w_nvram(nvsrc, nvsrclen);
++	uint32_t nvaddr = ramsize - nvlen;
++	if (w_ram(true, nvaddr, w_nv, nvlen) || w_ram(false, nvaddr, w_cmp, 64) ||
++	    memcmp(w_cmp, w_nv, 64) != 0) {
++		printf("A3XELTE WIFI: NVRAM write/verify failed\n");
++		return false;
++	}
++	printf("A3XELTE WIFI: firmware verified; NVRAM %u bytes at %#x\n", nvlen, nvaddr);
++	/* set_active (CM3) */
++	if (!w_core_up(sr)) {
++		printf("A3XELTE WIFI: SOCRAM down after reset\n");
++		return false;
++	}
++	(void)w_w32(w_sdio_base + SD_INTSTATUS, 0xffffffffu);
++	w_core_reset(cm3, 0, 0, 0);
++	printf("A3XELTE WIFI: ARM released; waiting for HT clock\n");
++	if (w_clk_wait(0x10, 0x80, 2000)) {
++		return false;
++	}
++	uint8_t saveclk = 0;
++	(void)w_cmd52(false, 1, 0x1000e, 0, &saveclk);
++	(void)w_cmd52(true, 1, 0x1000e, (uint8_t)(saveclk | 0x02u), NULL);   /* FORCE_HT */
++	(void)w_w32(w_sdio_base + SD_TOSBMAILDAT, 4u << 16);                 /* SDPCM version 4 */
++	uint8_t ioe = 0, ior = 0;
++	(void)w_cmd52(false, 0, 0x02, 0, &ioe);
++	(void)w_cmd52(true, 0, 0x02, (uint8_t)(ioe | 0x04u), NULL);
++	for (unsigned i = 0; i < 3000; i++) {
++		if (w_cmd52(false, 0, 0x03, 0, &ior) == 0 && (ior & 0x04u)) {
++			break;
++		}
++		w_sleep_ms(1);
++	}
++	if (!(ior & 0x04u)) {
++		printf("A3XELTE WIFI: F2 not ready (IORx %#x): firmware did not start\n", ior);
++		return false;
++	}
++	(void)w_w32(w_sdio_base + SD_HOSTINTMASK, 0xf0u | I_CHIPACTIVE);
++	(void)w_cmd52(true, 1, 0x10008, 8, NULL);                               /* F2 watermark */
++	printf("A3XELTE WIFI: firmware running, F2 ready\n");
++	w_txseq = 0;
++	w_txmax = 4;
++	w_wait(200, NULL);
++
++	uint8_t buf[256];
++	if (w_iovar_get("ver", buf, sizeof(buf)) == 0) {
++		buf[sizeof(buf) - 1] = 0;
++		for (unsigned i = 0; i < sizeof(buf) && buf[i]; i++) {
++			if (buf[i] == '\n' || buf[i] == '\r') {
++				buf[i] = ' ';
++			}
++		}
++		printf("A3XELTE WIFI: firmware: %s\n", (const char *)buf);
++	}
++	if (w_iovar_get("cur_etheraddr", buf, 6) == 0) {
++		memcpy(w_mac, buf, 6);
++		printf("A3XELTE WIFI: MAC %02x:%02x:%02x:%02x:%02x:%02x\n", w_mac[0], w_mac[1], w_mac[2],
++		    w_mac[3], w_mac[4], w_mac[5]);
++	}
++	(void)w_set_int(WLC_SET_PM, 0);
++	(void)w_iovar_set_int("mpc", 0);
++	if (w_iovar_get("event_msgs", buf, 16) == 0) {
++		static const uint8_t ev[] = { 0, 1, 3, 5, 6, 7, 11, 12, 16, 46 };
++		for (unsigned i = 0; i < sizeof(ev); i++) {
++			buf[ev[i] / 8u] = (uint8_t)(buf[ev[i] / 8u] | (1u << (ev[i] % 8u)));
++		}
++		(void)w_iovar_set("event_msgs", buf, 16);
++	}
++	if (w_ioctl(WLC_UP, true, NULL, 0, 0)) {
++		return true;
++	}
++	printf("A3XELTE WIFI: interface up\n");
++	w_scan();
++	if (w_load_cfg()) {
++		w_join();
++	} else {
++		printf("A3XELTE WIFI: no network config in the boot payload; scan only\n");
++	}
++	return true;
++}
++
++__attribute__((noreturn)) static void
++w_service_forever(void)
++{
++	for (;;) {
++		if (!w_poll()) {
++			w_sleep_ms(100);
++		}
++	}
++}
+diff --git a/bsd/dev/a5xelte_emmc.c b/bsd/dev/a5xelte_emmc.c
+index 17d5b8d..f8dfa2d 100644
+--- a/bsd/dev/a5xelte_emmc.c
++++ b/bsd/dev/a5xelte_emmc.c
+@@ -580,7 +580,10 @@ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 	emmc_wr(EMMC_BMOD, emmc_rd(EMMC_BMOD) | BMOD_DE | BMOD_FB);
+ 	emmc_wr(EMMC_PLDMND, 1);
+ 
+-	if (emmc_dma_diag_left) {
++	/* 0330: snapshot only the first two DMA commands (0327 logged every command, boot 21) */
++	bool diag = emmc_dma_diag_left != 0;
++	if (diag) {
++		emmc_dma_diag_left--;
+ 		emmc_dma_snap("before command");
+ 	}
+ 	emmc_wr(EMMC_CMDARG, lba);
+@@ -630,8 +633,7 @@ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 			delay(10);  /* let other threads run while the IDMAC works */
+ 		}
+ 	}
+-	if (error && emmc_dma_diag_left) {
+-		emmc_dma_diag_left--;
++	if (error && diag) {
+ 		emmc_dma_snap("at failure");
+ 		flush_dcache64((addr64_t)(emmc_dma_pa + EMMC_DMA_DESC), EMMC_DESC_BYTES, TRUE);
+ 		volatile uint32_t *d = (volatile uint32_t *)(emmc_dma_va + EMMC_DMA_DESC);
+diff --git a/iokit/bsddev/IOKitBSDInit.cpp b/iokit/bsddev/IOKitBSDInit.cpp
+index 9dffaff..1b5dd2c 100644
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -788,6 +788,10 @@ IOFindBSDRoot( char * rootName, unsigned int rootNameSize,
+ 	a3xelte_usb_init();
+ 	}
+ 	{
++	extern void a3xelte_power_init(void);
++	a3xelte_power_init();
++	}
++	{
+ 	uint32_t emmcprobe = 0;
+ 	PE_parse_boot_argn("emmcprobe", &emmcprobe, sizeof(emmcprobe));
+ 	if (emmcprobe == 1) {

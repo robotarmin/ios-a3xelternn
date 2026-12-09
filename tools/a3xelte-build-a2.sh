@@ -27,8 +27,18 @@ mkdir -p "$out"
 sh "$root/shim/a3xelte/build-xnu-boot.sh"
 python3 "$root/tools/mkadt_a3xelte.py" "$out/a3xelte.adt" ${A3_DRAM:+--dram "$A3_DRAM"}   # A3_DRAM=BASE:SIZE (hex)
 # A2_RAMDISK=IMAGE: HFS+ RAM disk for rd=md0 (mkpayload adds /chosen/memory-map/RAMDisk).
+# Wi-Fi (a3wifi=1): firmware/NVRAM from the LineageOS vendor tree and an optional network
+# config ("ssid=..." / "psk=..." lines) ride in the payload; out/ is git-ignored.
+wifi=${A3_WIFI_DIR:-$root/out/wifi-fw}
+set --
+case " $cmdline " in *" a3wifi=1 "*)
+    [ -f "$wifi/bcmdhd_sta.bin" ] && set -- "$@" --blob "A3WiFiFW=$wifi/bcmdhd_sta.bin"
+    [ -f "$wifi/nvram_net.txt" ] && set -- "$@" --blob "A3WiFiNV=$wifi/nvram_net.txt"
+    [ -f "$wifi/a3wifi.conf" ] && set -- "$@" --blob "A3WiFiCfg=$wifi/a3wifi.conf"
+    echo "Wi-Fi blobs: $*" | sed 's/=[^ ]*a3wifi.conf/=(network config)/' >&2 ;;
+esac
 python3 "$root/tools/mkpayload.py" "$kernel" "$out/a3xelte.adt" "$out/payload.bin" --cmdline "$cmdline" \
-    ${A2_RAMDISK:+--ramdisk "$A2_RAMDISK"}
+    ${A2_RAMDISK:+--ramdisk "$A2_RAMDISK"} "$@"
 python3 "$root/tools/a3xelte-pack-probe.py" --ramdisk "$out/payload.bin" \
     "$root/stock/boot-stock.img" "$root/shim/a3xelte/out/xnu/Image" "$out/boot-a2-xnu.img"
 python3 - "$out/payload.bin" <<'PY'

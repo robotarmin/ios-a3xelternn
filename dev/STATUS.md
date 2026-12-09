@@ -135,6 +135,10 @@ from early boot). **eMMC DMA works**: read 459403 KiB in 11126 ms = 42 MB/s (PIO
 iOS reached backboardd and the touch HID open. Fix next build: 0327's "[before command]" snapshot is logged
 on every command (~2800 lines in 1 min) - limit it to the first two. CI: added files/conf/files now stay
 incremental, KDK dmg cached (commit b6de6fa).
+`0330` written (CI started, not yet compiled/flashed): Wi-Fi stage 2 (firmware download, scan, WPA2 join
+with host 4-way, DHCP probe; config out/wifi-fw/a3wifi.conf "ssid=/psk=" lines, git-ignored), power off/restart
+(PS_HOLD/SWRESET), eMMC diag cap. Boot image: tools/a3xelte-build-a2.sh adds Wi-Fi blobs when a3wifi=1.
+Boot 22 plan: boot 21 cmdline + a3wifi=1. Owner: iOS shutdown did not power off (fixed by 0330, untested).
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
