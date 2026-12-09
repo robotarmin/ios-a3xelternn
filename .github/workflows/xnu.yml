@@ -22,7 +22,7 @@ on:
         description: reuse the cached object tree of the last successful build (false = clean build)
         default: "true"
   push:
-    branches: [main, codex/a5xelte-bringup]
+    branches: [main]
     paths:
       - "xnu/patches/**"
       - ".github/workflows/xnu.yml"

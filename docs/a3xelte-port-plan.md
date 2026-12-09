@@ -4,7 +4,7 @@ Decision 2026-12-08: this repository is a fork of
 [orhunnx/ios-a5xelte](https://github.com/orhunnx/ios-a5xelte) (branch `main`, base commit
 `003f32f`), the Galaxy A5 (2016) port. That port's README reports XNU 8796 + iOS 16 to the home
 screen on a physical SM-A510F, with touch and keys (README, 2026-10-21). Its evidence log is
-`A5XELTE_PROGRESS.md` and `docs/a5xelte-bringup.md`. Our work lives on branch `a3xelte`.
+`A5XELTE_PROGRESS.md` and `docs/a5xelte-bringup.md`. Our work lives on branch `main` (the only branch).
 The A5 files stay untouched as the reference. New files use the `a3xelte` prefix.
 
 Other forks checked 2026-12-08: `deiseil/ios-a5xelte` is upstream plus one CI tweak.

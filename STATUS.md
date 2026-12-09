@@ -5,7 +5,7 @@ States: `not started` / `code written` / `works in QEMU` / `works on hardware`.
 A passing self-test on synthetic data is **not** hardware evidence.
 
 Current milestone: **M0 (Setup) complete** (2026-12-08). The project is now a fork of ios-a5xelte
-(branch `a3xelte`, see `docs/a3xelte-port-plan.md`). A1 done on hardware, including hang → watchdog → TWRP. A2: XNU entry marker seen on hardware.
+(branch `main`, see `docs/a3xelte-port-plan.md`). A1 done on hardware, including hang → watchdog → TWRP. A2: XNU entry marker seen on hardware.
 Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our SM-A310F counts here.
 
 **Handoff (2026-12-09, after boot 13).** **Touch works on hardware.** Boot 13
@@ -70,7 +70,10 @@ shared with touch power. ADT keeps the `gpu` node. Plan: boot 14 = 0317 + 0318 w
 (owner looks for a green square in the middle of the Apple logo screen); then stage 2 (A5 0136-0146,
 GPU full-frame presentation).
 2026-12-09 owner: drop the offline app-registration work ("takes longer than the phone would do by
-itself"); focus on the GPU and speed. Boot 14 swap counts: ~1.7 swaps/s idle, ~10/s while touching
+itself"); focus on the GPU and speed. The helper, its workflow and the staged-apps tools were removed (in git
+history before the single-branch commit); USERDATA p23 is being restored to the stock root
+`out/a4/ios-root.img` (sha256 `53ab4359…`), so the next boot rebuilds LaunchServices itself (~20 min).
+Repo: `main` is the only branch (a3xelte fast-forwarded into it and deleted). Boot 14 swap counts: ~1.7 swaps/s idle, ~10/s while touching
 (CPU rendering). Nothing set the CPU clock (S-Boot's rate). Code written, not yet on hardware:
 - `0319` CPU clock: log CPU_PLL/mux/div + a timed add loop at touch init; `a3cpu=800..1500` raises
   BUCK2 (cpu-cluster.0, B2CTRL2 0x1d) to the DT no-ASV voltage (1.2875 V at 1.5 GHz), sets

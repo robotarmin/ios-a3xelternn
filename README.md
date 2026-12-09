@@ -22,7 +22,7 @@ iOS 16.7.16 running on a Samsung Galaxy A3 2016 (SM-A310F). Experimental.
    tools/a3xelte-backup-partitions.sh
    ```
 2. **Get the kernel:** download `xnu-kernel` from the latest successful
-   [xnu workflow run](../../actions/workflows/xnu.yml) (branch `a3xelte`) and unzip it.
+   [xnu workflow run](../../actions/workflows/xnu.yml) and unzip it.
 3. **Build the boot image:**
    ```sh
    A4=1 A2_CMDLINE="debug=0xc serial=3 cpus=4 keepsyms=1 -noprogress rd=emmcroot0 emmcroot=USERDATA emmcwrite=1 cs_enforcement_disable=1 launchd_unsecure_cache=1 wdt=-1 a5log=1 a5fb_keep_on=1 a5fb_noconsole=1" \
