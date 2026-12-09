@@ -7,10 +7,10 @@ on:
     inputs:
       runner:
         description: GitHub runner label (macos-15 = Apple silicon, macos-15-intel = Intel)
-        default: macos-15
+        default: macos-15-intel
 jobs:
   metal-provider:
-    runs-on: ${{ inputs.runner || 'macos-15' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v4
       - name: SDK info
