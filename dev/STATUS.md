@@ -202,6 +202,15 @@ Boot 25 (0335, BOOT `deec3cef…`): **owner: home screen, apps installed, smooth
 app (expected: no camera driver).** eMMC DMA 52 MB/s; Wi-Fi F1 block mode on, 13 MHz (26 MHz fails all
 phases); SOCRAM answers before set_passive, backplane hangs after the SOCRAM reset (bankpda write R5 0x18) ->
 `0336` (force ALP 0x21 as brcmfmac, per-step probes). Open: heat (likely CPU 1500 MHz + busy loops; check).
+Boot 26 (0336, kernel run 48397688179 `1aecbf36…`, BOOT `c950f6ce…` read back, cmdline = boot 25; live log
+`hwlogs/live-boot26-20261209-213642.txt`): Wi-Fi as boot 25 up to the EROM (4-bit, 13 MHz, F1 block mode, SDIO DMA
+self-test ok). Every backplane access outside ChipCommon core regs and the EROM fails: CMD53 f1 reads of SOCRAM regs
+(0xc000), SOCRAM/CM3 wrappers (0xc408/0xc800/0xb408/0xb800) and ChipCommon PMU (0x860c) time out (rint 0x4, no data),
+writes answer R5 0x18 (= state CMD + ERROR bit). After forced ALP: chipid ok, csr 0x61, but SOCRAM resetctl 0x1 and
+coreinfo/res_state 0xffffffff; after CM3 disable even chipid reads 0xffffffff; then an endless 0x9800 wr/rd retry loop.
+Boot 25 (no force ALP) failed the same way, so force ALP is not the cause. Next idea (not tested): the BCM43430 needs
+HT/PMU resources (res_state/min_res_mask via 0x18000618/0x61c, as brcmfmac `brcmf_chip_set_passive` + PMU setup)
+before agent/wrapper accesses; also cap the 0x9800 retry loop. iOS side of boot 26: not checked yet.
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
