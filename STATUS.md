@@ -48,6 +48,15 @@ Boot 14 (BOOT `26c8a05a…`, kernel run 48277940532 = 0317+0318, cmdline as boot
 `a3touchdiag`, plus `a5gpu=5`; USERDATA image sha256 `0b06e63f…80dc` = boot-13 copy + 32 apps +
 register helper): **both written 2026-12-09** (USERDATA all 57 chunks match, BOOT read back). Expect
 a green 16x16 square at the screen centre if the Mali job works; apps appear after the helper runs.
+**Boot 14 result** (`hwlogs/boot14-20261209-122613`): reached the home screen; owner: touch fine,
+no new app icons, no green square seen. Kernel log: Mali job ran (BUCK4 set to 900 mV, readback
+0x50; cores powered; `scanout target phys=671bcb80`; `fence=1 ... header=00000001 complete=1`, no
+MMU/job fault; scanout pixels are not read back, so the square was probably overwritten by the
+first iOS frame - not shown on hardware). Touch 0317: `checksum retries 128, drops 0`, 37 touch-ups.
+Helper: launchd `exec a3xelte-register-apps`; its log (USERDATA pull) shows `REGISTER
+com.apple.Bridge attempt=1 accepted=1 valid=1` (csstore grew 3637248 -> 3670016), then nothing for
+the next app (com.apple.DocumentsApp); no CRASH; lsd idle in every sample. Next: helper with
+per-step logs and a 60 s per-app timeout (commit after b9c6b46, ios-helper run 48297640039).
 (3) GPU: Mali-T720, same as the A5; port the A5 GPU series rather than start over (owner asked).
 GPU stage 1 = **code written** (commit f0bd4b9, patch `xnu/a3xelte/0318`, CI run 48277940532): the
 A5's 0125-0135 opt-in `A5XELTEGPU` service, `a5gpu=1..7` (2 = read GPU_ID if S-Boot left the G3D domain
