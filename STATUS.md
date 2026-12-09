@@ -21,6 +21,17 @@ Open: (1) PosterBoard aborts (uncaught ObjC exception on its main queue, 2 CRASH
 image's `/private/var/staged_system_apps`, `containers/Bundle/Application` empty in the image; whether
 the first-boot migration installed any is unknown (TWRP has no HFS+; datamigrator exec'd 10 times).
 (3) GPU: Mali-T720, same as the A5; port the A5 GPU series rather than start over (owner asked).
+GPU stage 1 = **code written** (commit f0bd4b9, patch `xnu/a3xelte/0318`, CI run 48277940532): the
+A5's 0125-0135 opt-in `A5XELTEGPU` service, `a5gpu=1..7` (2 = read GPU_ID if S-Boot left the G3D domain
+and gates on; 3 = BUCK4 900 mV + TOP/3 clock + core power + one WRITE_VALUE job; 4 = private 16x16
+fragment clear; 5 = 16x16 green patch straight into the panel buffer at the screen centre (352,632);
+6 = two fenced clears; 7 = tiler + texture sampling). A3 checks against our sources: Mali/CMU/PMU
+addresses and IRQs (exynos7580.dtsi), BUCK4 `vdd_g3d` with `g3d_en=1` (DTS:674,725), BUCK4 registers
+0x20/0x21 and 6.25 mV steps (s2mpu03.h/.c), 900 mV = A3 DVFS voltage for 160/266 MHz
+(gpu_exynos7580.c:53-54). The 0129 BUCK4 helper is rewritten on our HSI2C3 PMIC code with a mutex
+shared with touch power. ADT keeps the `gpu` node. Plan: boot 14 = 0317 + 0318 with `a5gpu=5`
+(owner looks for a green square in the middle of the Apple logo screen); then stage 2 (A5 0136-0146,
+GPU full-frame presentation). iOS Metal (A5 0156+, userland provider) needs the Mac iPhoneOS SDK.
 
 | Area | State | Evidence |
 |---|---|---|
