@@ -87,7 +87,7 @@ index 4fd8729..5a7a9f4 100644
  }
  #endif /* SWEET || A5XELTE */
 diff --git a/bsd/vfs/vfs_syscalls.c b/bsd/vfs/vfs_syscalls.c
-index 90e68bb..39fbf93 100644
+index 90e68bb..4512f8d 100644
 --- a/bsd/vfs/vfs_syscalls.c
 +++ b/bsd/vfs/vfs_syscalls.c
 @@ -8577,6 +8577,89 @@ out1:
@@ -123,7 +123,7 @@ index 90e68bb..39fbf93 100644
 +		VATTR_CLEAR_ACTIVE(nva, va_flags);
 +	}
 +	if (v_type == VLNK) {
-+		uio_stackbuf_t uio_buf[UIO_SIZEOF(1)];
++		UIO_STACKBUF(uio_buf, 1);
 +		uio_t auio = uio_createwithbuffer(1, 0, UIO_SYSSPACE, UIO_READ, &uio_buf[0], sizeof(uio_buf));
 +		uio_addiov(auio, CAST_USER_ADDR_T(buf), bufsz - 1);
 +		error = VNOP_READLINK(fvp, auio, ctx);
