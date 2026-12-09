@@ -129,6 +129,12 @@ override needed), host bus reset + **high-speed enumeration**, but no SETUP hand
 retried 5 times. **eMMC DMA**: S-Boot ring dumped (64-byte stride: des2 size, des4 buf, des6 next); our CMD17: IDMAC
 fetched the descriptor and moved 512 bytes (BUFADDR 0x6ba01000 -> 0x6ba01200, des0 written back 0), but IDSTS stays 0
 with IDINTEN 0, so the completion test timed out. Fix `0329` (both).
+Boot 21 (BOOT `621f4d13…`, run 48335665690 = 0329; live log `hwlogs/live-boot21-20261209-163047.txt`):
+**USB live log works** (CDC-ECM enumerated as `enp0s20f0u2u2u2`, SET_INTERFACE seen, console streamed over UDP
+from early boot). **eMMC DMA works**: read 459403 KiB in 11126 ms = 42 MB/s (PIO was ~6 MB/s), write 16 MB/s;
+iOS reached backboardd and the touch HID open. Fix next build: 0327's "[before command]" snapshot is logged
+on every command (~2800 lines in 1 min) - limit it to the first two. CI: added files/conf/files now stay
+incremental, KDK dmg cached (commit b6de6fa).
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
