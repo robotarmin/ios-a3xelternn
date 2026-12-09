@@ -228,6 +228,15 @@ land (0 -> 1 after disable, D11 0x5 after reset) but the FGC bit never reads bac
 backplane. Hypothesis: chip PMU gives the cores no clock (ROM never ran), or write bits are lost. Linux never
 touches PMIC RTC_BUF except bit 4, so the 32 kHz-clock idea is unsupported. `0338` (commit 2b70c8a, not compiled):
 SDIO-core write/read-back test, wrapper resetstatus, CC/PMU register dump, min_res_mask = max_res_mask.
+PosterBoard root cause (symbolized from the .symbols file): trap in `-[PBFWallpaperPublisher
+activateWithSelectedLockPath:selectedHomePath:activeLockPath:activeHomePath:recentlyChanged:]` +0x344, called from
+`PBFPosterExtensionDataStoreXPCServiceGlue posterExtensionDataStore:didInitializeWithSwitcherConfiguration:` -
+the data store comes up with no posters. Only WeatherPoster (an app plugin) is ever exec'd. The LaunchServices
+store in `out/a4/userdata-boot24.img` (`.../InternalDaemon/029010E8-…/Library/Caches/com.apple.LaunchServices-4035-v2.csstore`)
+has WeatherPoster and com.apple.posterkit.provider but none of the framework poster extensions (CollectionsPoster,
+Emoji/Gradient/Unity/Pride, PhotosPosterProvider) nor PaperBoard's LegacyPoster; some system-app plugins are in
+(WorldClockWidget, PhotosPicker), others not (PhotosReliveWidget). Registration looks incomplete (resets during the
+LS rebuild?). Next: delete the csstore files on USERDATA so lsd rebuilds, and let one boot run 30+ min without reset.
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
