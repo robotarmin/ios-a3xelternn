@@ -143,3 +143,4 @@ xnu/a3xelte/0318-a3xelte-gpu-stage1.patch
 xnu/a3xelte/0319-a3xelte-cpu-clock.patch
 xnu/a3xelte/0320-a3xelte-gpu-stage2-fullframe.patch
 xnu/a3xelte/0321-a3xelte-fullframe-tile-bounds.patch
+xnu/a3xelte/0322-a3xelte-gpu-400mhz.patch

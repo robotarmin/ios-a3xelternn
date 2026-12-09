@@ -1,0 +1,105 @@
+a3xelte: opt-in Mali-T720 at 400 MHz (a3gpu400=1)
+
+Boot 16 drew every frame with the GPU, but the core ran at TOP 400 MHz / 3
+(~133 MHz) and a full-frame copy took ~5.9 ms (CPU copy at 1.5 GHz: ~2.5 ms).
+
+- a3gpu400=1: G3D core divider /1 (CLK_DIV_G3D 0x30, peripheral /4 unchanged),
+  as the A5 fork ran its GPU (0254, best 24.2 FPS light).
+- BUCK4 raised first to 0x60 = 1.0 V, the A3 kernel's G3D voltage for 350 and
+  440 MHz (t7xx/r15p0/platform/exynos/gpu_exynos7580.c:51-52); 0x50 / 900 mV
+  otherwise, as before.
+- 668/800 MHz need G3D_PLL plus MIF/interconnect votes; the A5 measured both
+  slower without them, so they are not attempted.
+
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index 32a52eb..e9a4965 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -311,11 +311,25 @@ static LCK_MTX_DECLARE(a3p_lock, &a3p_lck_grp);
+  * voltage for 160 and 266 MHz (t7xx/r15p0/platform/exynos/gpu_exynos7580.c:53-54); the GPU
+  * service runs Mali at TOP 400 MHz / 3. The A5 saw 0x3e (787.5 mV) before this write.
+  */
++bool a3xelte_gpu_400mhz(void);
++/*
++ * a3gpu400=1 (patch 0322): Mali core at TOP 400 MHz / 1 instead of / 3, BUCK4 0x60 = 1.0 V,
++ * the A3 kernel's voltage for 350 and 440 MHz (gpu_exynos7580.c:51-52). The A5 fork ran its
++ * GPU at 400 MHz the same way (divider 0x30). Above 400 MHz needs G3D_PLL and MIF votes.
++ */
++bool
++a3xelte_gpu_400mhz(void)
++{
++	uint32_t on = 0;
++	return PE_parse_boot_argn("a3gpu400", &on, sizeof(on)) && on;
++}
++
+ bool a5xelte_gpu_prepare_buck4(void);
+ bool
+ a5xelte_gpu_prepare_buck4(void)
+ {
+ 	uint8_t id = 0xff, sel = 0xff, en = 0xff, chk = 0xff;
++	const uint8_t want = a3xelte_gpu_400mhz() ? 0x60u : 0x50u;
+ 	bool ok = false;
+ 	lck_mtx_lock(&a3p_lock);
+ 	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
+@@ -337,16 +351,17 @@ a5xelte_gpu_prepare_buck4(void)
+ 	}
+ 	printf("A3XELTE G3D: BUCK4 selector %#x (%u uV), B4CTRL1 %#x\n",
+ 	    sel, 400000u + (unsigned)sel * 6250u, en);
+-	if (sel != 0x50u && !a3p_write(0x21u, 0x50u)) {
++	if (sel != want && !a3p_write(0x21u, want)) {
+ 		printf("A3XELTE G3D: BUCK4 write failed\n");
+ 		goto out;
+ 	}
+-	if (!a3p_read(0x21u, &chk) || chk != 0x50u) {
+-		printf("A3XELTE G3D: BUCK4 readback %#x, wanted 0x50\n", chk);
++	if (!a3p_read(0x21u, &chk) || chk != want) {
++		printf("A3XELTE G3D: BUCK4 readback %#x, wanted %#x\n", chk, want);
+ 		goto out;
+ 	}
+ 	delay(1000);    /* 12 mV/us ramp (DTS:731): far below 1 ms for <= 112.5 mV */
+-	printf("A3XELTE G3D: BUCK4 at 900000 uV (readback %#x); enable left alone\n", chk);
++	printf("A3XELTE G3D: BUCK4 at %u uV (readback %#x); enable left alone\n",
++	    400000u + (unsigned)want * 6250u, chk);
+ 	ok = true;
+ out:
+ 	a3t_wr(gpm0, 0, con);
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index 8999367..186e216 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -32,6 +32,7 @@ extern "C" vm_offset_t ml_io_map_unmappable(vm_offset_t phys_addr, vm_size_t siz
+     unsigned int flags);
+ extern "C" void ml_io_unmap(vm_offset_t addr, vm_size_t size);
+ extern "C" bool a5xelte_gpu_prepare_buck4(void);
++extern "C" bool a3xelte_gpu_400mhz(void);
+ 
+ /* Passive probe of the already-powered GPU only. All offsets are from the
+  * native Exynos7580 Linux G3D clock/PMU driver. A powered-off GPU register
+@@ -131,7 +132,9 @@ a5g3d_power_cores(IOService *service, vm_offset_t gpu, vm_offset_t cmu)
+      * slow both dividers, switch to the inherited TOP 400 MHz parent, then
+      * select core /3 and peripheral /4. Never switch a running shader.
+      */
+-    if ((mux & 1) != 1 || (divider & 7) != 2) {
++    /* a3gpu400=1 (0322): core /1 = 400 MHz, peripheral /4 (A5 divider 0x30). */
++    const uint32_t wantDiv = a3xelte_gpu_400mhz() ? 0x30u : 0x32u;
++    if ((mux & 1) != 1 || (divider & 0x77u) != wantDiv) {
+         if (a5g3d_read32(gpu, 0x140) || a5g3d_read32(gpu, 0x160)) {
+             service->setProperty("A5G3DJobResult", "active-cores-unknown-clock");
+             return false;
+@@ -151,14 +154,14 @@ a5g3d_power_cores(IOService *service, vm_offset_t gpu, vm_offset_t cmu)
+             service->setProperty("A5G3DJobResult", "top-mux-timeout");
+             return false;
+         }
+-        a5g3d_write32(cmu, 0x600, (divider & ~0x77u) | 0x32u);
++        a5g3d_write32(cmu, 0x600, (divider & ~0x77u) | wantDiv);
+         for (us = 0; us < 10000 && (a5g3d_read32(cmu, 0x700) & 0x11u); ++us)
+             IODelay(1);
+         mux = a5g3d_read32(cmu, 0x208);
+         divider = a5g3d_read32(cmu, 0x600);
+         IOLog("A5XELTE G3D: clock final mux=%08x div=%08x status=%08x/%08x\n",
+             mux, divider, a5g3d_read32(cmu, 0x408), a5g3d_read32(cmu, 0x700));
+-        if (us == 10000 || (mux & 1) != 1 || (divider & 0x77u) != 0x32u) {
++        if (us == 10000 || (mux & 1) != 1 || (divider & 0x77u) != wantDiv) {
+             service->setProperty("A5G3DJobResult", "safe-clock-unverified");
+             return false;
+         }
