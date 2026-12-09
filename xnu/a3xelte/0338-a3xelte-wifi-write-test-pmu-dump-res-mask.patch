@@ -1,0 +1,73 @@
+a3xelte: Wi-Fi write/read-back test, wrapper and PMU dump, all PMU resources on before the passive sequence
+
+Boot 27 (0337): wrapper IOCTL writes land (0 -> 1 -> 5) but RESET_CTL = 0 never takes and the FGC
+bit does not read back; CM3, D11 and SOCRAM were all in reset as found; HT request never got
+HT_AVAIL (CHIPCLKCSR 0x70); the second SOCRAM reset then hung the backplane. Either the chip PMU
+gives the cores no clock or write bits are lost. This logs a write/read-back on the SDIO device
+core, every core's wrapper state, ChipCommon/PMU registers, then sets min_res_mask = max_res_mask
+and logs res_state and CHIPCLKCSR.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 380819f..ea369c0 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -3016,6 +3016,51 @@ w_bus_4bit(void)
+ 	printf("A3XELTE WIFI: 4-bit check failed (id %#x); back to 1-bit\n", w_rle32(b));
+ }
+ 
++/* 0338: boot 27 showed IOCTL writes landing (0 -> 1 -> 5) but RESET_CTL = 0 never taking and
++ * the FGC bit not reading back, CM3 already in reset as found and HT never available
++ * (CHIPCLKCSR 0x70). Either the chip PMU gives the cores no clock or write bits get lost.
++ * (1) write/read-back on the always-clocked SDIO device core (intmask 0x24); (2) wrapper
++ * state of every core; (3) ChipCommon and PMU registers, one read each with its error;
++ * (4) min_res_mask = max_res_mask (all PMU resources on, as some brcmfmac chips need),
++ * then res_state and CHIPCLKCSR again. Reads of cores in reset stay out. */
++static void
++w_diag_0338(const struct w_core *sd, const struct w_core *cm3, const struct w_core *d11,
++    const struct w_core *sr)
++{
++	static const uint32_t ccoff[] = { 0x04, 0x08, 0x1e0, 0x600, 0x604, 0x608, 0x60c, 0x610, 0x618,
++		                          0x61c };
++	uint32_t v = 0, old = 0;
++	int e0 = w_bp_rd32(sd->base + 0x24u, &old);
++	int e1 = w_w32(sd->base + 0x24u, 0x5a5a00f0u);
++	int e2 = w_bp_rd32(sd->base + 0x24u, &v);
++	printf("A3XELTE WIFI: 0338 write test sdio intmask: old %#x (%d) wrote 0x5a5a00f0 (%d) read %#x (%d)\n",
++	    old, e0, e1, v, e2);
++	(void)w_w32(sd->base + 0x24u, old);
++	const struct w_core *cs[4] = { cm3, d11, sr, sd };
++	for (unsigned i = 0; i < 4; i++) {
++		uint32_t io = 0, rc = 0, rs = 0;
++		int a = w_bp_rd32(cs[i]->wrap + BCMA_IOCTL, &io), b = w_bp_rd32(cs[i]->wrap + BCMA_RESET_CTL, &rc),
++		    c = w_bp_rd32(cs[i]->wrap + 0x804u, &rs);
++		printf("A3XELTE WIFI: 0338 core %#x ioctl %#x (%d) resetctl %#x (%d) resetstatus %#x (%d)\n",
++		    cs[i]->id, io, a, rc, b, rs, c);
++	}
++	uint32_t cv[10];
++	for (unsigned i = 0; i < 10; i++) {
++		int e = w_bp_rd32(0x18000000u + ccoff[i], &cv[i]);
++		printf("A3XELTE WIFI: 0338 cc %#x = %#x (%d)\n", ccoff[i], cv[i], e);
++	}
++	if (cv[9] != 0xffffffffu && cv[9] != 0u) {
++		int e = w_w32(0x18000000u + 0x618u, cv[9]);
++		w_sleep_ms(20);
++		uint8_t csr = 0;
++		(void)w_cmd52(false, 1, 0x1000e, 0, &csr);
++		uint32_t st = 0, mn = 0;
++		int a = w_bp_rd32(0x18000000u + 0x60cu, &st), b = w_bp_rd32(0x18000000u + 0x618u, &mn);
++		printf("A3XELTE WIFI: 0338 min_res_mask <- %#x (%d): min %#x (%d) res_state %#x (%d) csr %#x\n",
++		    cv[9], e, mn, b, st, a, csr);
++	}
++}
++
+ /* Returns true when the firmware runs (the caller then keeps WLAN_EN high). */
+ static bool
+ w_stage2(void)
+@@ -3059,6 +3104,7 @@ w_stage2(void)
+ 			(void)w_cmd52(true, 1, 0x1001f, (uint8_t)(v | 1u), NULL);
+ 		}
+ 	}
++	w_diag_0338(sd, cm3, d11, sr);
+ 	if (!w_socram_check(sr)) {
+ 		return false;
+ 	}

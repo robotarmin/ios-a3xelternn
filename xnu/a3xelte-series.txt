@@ -159,3 +159,4 @@ xnu/a3xelte/0334-a3xelte-clonefile-copy-amfi-bootarg-state.patch
 xnu/a3xelte/0335-a3xelte-emmc-idinten-wifi-block-size-order.patch
 xnu/a3xelte/0336-a3xelte-wifi-passive-probes-force-alp.patch
 xnu/a3xelte/0337-a3xelte-wifi-passive-readback-ht-fallback.patch
+xnu/a3xelte/0338-a3xelte-wifi-write-test-pmu-dump-res-mask.patch
