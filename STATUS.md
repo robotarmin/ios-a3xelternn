@@ -68,7 +68,18 @@ addresses and IRQs (exynos7580.dtsi), BUCK4 `vdd_g3d` with `g3d_en=1` (DTS:674,7
 (gpu_exynos7580.c:53-54). The 0129 BUCK4 helper is rewritten on our HSI2C3 PMIC code with a mutex
 shared with touch power. ADT keeps the `gpu` node. Plan: boot 14 = 0317 + 0318 with `a5gpu=5`
 (owner looks for a green square in the middle of the Apple logo screen); then stage 2 (A5 0136-0146,
-GPU full-frame presentation). iOS Metal (A5 0156+, userland provider) needs the Mac iPhoneOS SDK.
+GPU full-frame presentation).
+2026-12-09 owner: drop the offline app-registration work ("takes longer than the phone would do by
+itself"); focus on the GPU and speed. Boot 14 swap counts: ~1.7 swaps/s idle, ~10/s while touching
+(CPU rendering). Nothing set the CPU clock (S-Boot's rate). Code written, not yet on hardware:
+- `0319` CPU clock: log CPU_PLL/mux/div + a timed add loop at touch init; `a3cpu=800..1500` raises
+  BUCK2 (cpu-cluster.0, B2CTRL2 0x1d) to the DT no-ASV voltage (1.2875 V at 1.5 GHz), sets
+  DIV_CPU_0/1 (apll_freq[]), runs from the bus PLL while CPU_PLL relocks (table_cpu PMS), switches back.
+- `0320` GPU stage 2: A5 0124 + 0136-0146 (full-frame Mali copy IOSurface -> DECON, opt-in
+  `a5gpu=8 a5fb_gpu=1`, CPU copy fallback) with 720x1280 / 3072 / 2880 geometry. A5 reached
+  full-panel Mali presentation at 0146 on its hardware.
+- CI run 48300919633 builds both. Boot 15 plan: `a3cpu=1500 a5gpu=8 a5fb_gpu=1 a5fb_perf=1`,
+  sampler + backboardd. If the screen freezes (GPU DMA uncertain), drop `a5fb_gpu=1`. iOS Metal (A5 0156+, userland provider) needs the Mac iPhoneOS SDK.
 
 | Area | State | Evidence |
 |---|---|---|
