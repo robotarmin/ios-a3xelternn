@@ -1,0 +1,241 @@
+a3xelte: port of A5 donor 0180 (donor 0180) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index 27c71bf..9959ab1 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -569,12 +569,16 @@ static A5G3DAS1SubmitStatus
+ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+     uint32_t slot, uint32_t jobOffset, A5G3DAS1Completion *completion,
+     uint64_t *fence, bool *started, uint32_t linkedJobOffset,
+-    uint32_t pollBudget = 20000)
++    uint32_t pollBudget = 20000, uint32_t extraJobOffset = UINT32_MAX)
+ {
+     if (linkedJobOffset &&
+         (linkedJobOffset >= kAS1JobBytes - 16 ||
+          (linkedJobOffset & 15u) || linkedJobOffset == jobOffset))
+         return kAS1SubmitInvalid;
++    if (extraJobOffset!=UINT32_MAX &&
++        (extraJobOffset>=kAS1JobBytes-16 || (extraJobOffset&15u) ||
++         extraJobOffset==jobOffset || extraJobOffset==linkedJobOffset))
++        return kAS1SubmitInvalid;
+     const uint32_t slotBase = 0x1800 + slot * 0x80;
+     const uint32_t slotMask = (1u << slot) | (1u << (slot + 16));
+     const uint32_t shader = a5g3d_as1_read(gpu, 0x140);
+@@ -664,6 +668,11 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+         *reinterpret_cast<const uint32_t *>(
+             static_cast<const uint8_t *>(ctx->jobs->getBytesNoCopy()) +
+             linkedJobOffset) : 1u;
++    const uint32_t extraHeader=extraJobOffset==UINT32_MAX?1u:
++        *reinterpret_cast<const uint32_t *>(
++            static_cast<const uint8_t *>(ctx->jobs->getBytesNoCopy())+extraJobOffset);
++    if (extraJobOffset!=UINT32_MAX && (extraHeader&0xffu)!=1u)
++        IOLog("A5XELTE G3D native: preload header incomplete=%08x\n",extraHeader);
+     if (completion)
+         completion->linkedHeaderStatus = linkedHeader;
+     if (jobIRQ)
+@@ -673,6 +682,7 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+     if (!(jobIRQ & (1u << slot)) ||
+         (jobIRQ & (1u << (slot + 16))) || mmuIRQ || (gpuIRQ & 0x81u) ||
+         (header & 0xffu) != 1u || (linkedHeader & 0xffu) != 1u ||
++        (extraHeader & 0xffu) != 1u ||
+         (a5g3d_as1_read(gpu, 0x1010) & slotMask))
+         return kAS1SubmitFault;
+     *started = false;
+diff --git a/iokit/Kernel/arm/A5XELTENativeABI.h b/iokit/Kernel/arm/A5XELTENativeABI.h
+index e231aad..d6cae7c 100644
+--- a/iokit/Kernel/arm/A5XELTENativeABI.h
++++ b/iokit/Kernel/arm/A5XELTENativeABI.h
+@@ -7,7 +7,8 @@
+ #include <stdint.h>
+ enum { A5NativeQuerySelector=17, A5NativeSubmitSelector=18,
+        A5NativeCapability=32, A5NativeSlots=4, A5NativeJobBytes=0x40000,
+-       A5NativeJobVA=0x18000000, A5NativeBulkWriteSelector=19,
++       A5NativeJobVA=0x18000000, A5NativePreloadOffset=0x1800,
++       A5NativeBulkWriteSelector=19,
+        A5NativeBulkWriteMax=0x100000, A5NativeBufferMax=0x800000 };
+ typedef struct { uint32_t version,size,reserved0,reserved1; } A5NativeHeader;
+ typedef struct {
+@@ -42,4 +43,43 @@ typedef struct {
+     uint32_t status,reserved;
+     uint64_t tilerFence,fragmentFence;
+ } A5NativeSubmitResult;
++/* Bounded descriptor topology shared by the transport and kernel. Preload is
++ * an optional real v4 textured TILER job, not a framebuffer address alias.
++ * Return -1 for invalid, 0 for the original chain/clear, 1 for preload.
++ * This validates topology only; the lab interface still requires trusted code. */
++static inline uint32_t A5NativeJobWord(const uint8_t *p,uint32_t o)
++{ return (uint32_t)p[o]|((uint32_t)p[o+1]<<8)|((uint32_t)p[o+2]<<16)|((uint32_t)p[o+3]<<24); }
++static inline uint64_t A5NativeJobPointer(const uint8_t *p,uint32_t o)
++{ return (uint64_t)A5NativeJobWord(p,o)|((uint64_t)A5NativeJobWord(p,o+4)<<32); }
++static inline int A5NativeJobHeader(const uint8_t *p,uint32_t o,uint32_t type,uint64_t next)
++{ return !A5NativeJobWord(p,o)&&!A5NativeJobWord(p,o+4)&&!A5NativeJobPointer(p,o+8)&&
++    (A5NativeJobWord(p,o+16)&1u)&&((A5NativeJobWord(p,o+16)>>1)&127u)==type&&
++    A5NativeJobPointer(p,o+24)==next; }
++static inline int A5NativeJobOffset(uint32_t o,uint32_t bytes)
++{ return !(o&15u)&&o<bytes-256u; }
++static inline int A5NativeJobSeparate(uint32_t a,uint32_t b)
++{ return a>b?a-b>=256u:b-a>=256u; }
++static inline int A5NativeCheckJobChain(const uint8_t *p,uint32_t bytes,uint64_t base,
++    uint32_t vertex,uint32_t tiler,uint32_t fragment,int clear)
++{
++    if(!p||bytes!=A5NativeJobBytes||!base||base>UINT64_MAX-bytes||
++        !A5NativeJobOffset(fragment,bytes)||!A5NativeJobHeader(p,fragment,9,0))return -1;
++    if(clear)return vertex==UINT32_MAX&&tiler==UINT32_MAX?0:-1;
++    if(!A5NativeJobOffset(vertex,bytes)||!A5NativeJobOffset(tiler,bytes)||
++        !A5NativeJobSeparate(vertex,tiler)||!A5NativeJobSeparate(vertex,fragment)||
++        !A5NativeJobSeparate(tiler,fragment)||!A5NativeJobHeader(p,tiler,7,0))return -1;
++    if(A5NativeJobHeader(p,vertex,5,base+tiler))return 0;
++    uint32_t preload=A5NativePreloadOffset;
++    if(!A5NativeJobSeparate(preload,vertex)||!A5NativeJobSeparate(preload,tiler)||
++        !A5NativeJobSeparate(preload,fragment)||
++        !A5NativeJobHeader(p,vertex,5,base+preload)||
++        !A5NativeJobHeader(p,preload,7,base+tiler)||
++        (A5NativeJobWord(p,vertex+16)>>16)!=1u||
++        (A5NativeJobWord(p,preload+16)>>16)!=2u||
++        (A5NativeJobWord(p,tiler+16)>>16)!=3u||
++        A5NativeJobWord(p,vertex+20)!=0u||
++        A5NativeJobWord(p,preload+20)!=1u||
++        A5NativeJobWord(p,tiler+20)!=(1u|(2u<<16)))return -1;
++    return 1;
++}
+ #endif
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index fa45d65..54634a9 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -30,19 +30,6 @@ bool a5g3d_as1_native_span(A5G3DAS1Context *ctx,uint32_t slot,bool buffer,
+     IOLockUnlock(lock); return ok;
+ }
+ 
+-static uint32_t a5native_word(const uint8_t *p,uint32_t offset)
+-{ uint32_t v=0;memcpy(&v,p+offset,4);return v; }
+-static uint64_t a5native_pointer(const uint8_t *p,uint32_t offset)
+-{ uint64_t v=0;memcpy(&v,p+offset,8);return v; }
+-static bool a5native_header(const uint8_t *p,uint32_t offset,unsigned type,
+-    uint64_t next)
+-{
+-    return !a5native_word(p,offset) && !a5native_word(p,offset+4) &&
+-        !a5native_pointer(p,offset+8) &&
+-        ((a5native_word(p,offset+16)>>1)&127)==type &&
+-        a5native_pointer(p,offset+24)==next;
+-}
+-
+ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+     const A5NativeSubmitRequest &r,const uint8_t *input,
+     uint32_t reads,uint32_t writes,uint32_t buffers,
+@@ -52,19 +39,10 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+     bool clear=r.profileID==0;
+     bool profile=clear || (r.profileID>=99 && r.profileID<=108) ||
+         (r.profileID>=200 && r.profileID<=208) || (r.profileID>=300 && r.profileID<=302);
++    int chain=A5NativeCheckJobChain(input,r.jobBytes,kAS1JobVA,
++        r.vertexOffset,r.tilerOffset,r.fragmentOffset,clear);
+     if (!ctx || !input || !out || !a5g3d_as1_native_available() || !profile ||
+-        r.jobBytes!=A5NativeJobBytes || (reads|writes|buffers)&~15u || !writes ||
+-        r.fragmentOffset>=r.jobBytes-256 || (r.fragmentOffset&15u) ||
+-        !a5native_header(input,r.fragmentOffset,9,0)) return kAS1SubmitInvalid;
+-    if (clear) {
+-        if (r.vertexOffset!=UINT32_MAX || r.tilerOffset!=UINT32_MAX)
+-            return kAS1SubmitInvalid;
+-    } else if ((r.vertexOffset|r.tilerOffset)&15u ||
+-        r.vertexOffset>=r.jobBytes-256 || r.tilerOffset>=r.jobBytes-256 ||
+-        r.vertexOffset==r.tilerOffset || r.vertexOffset==r.fragmentOffset ||
+-        r.tilerOffset==r.fragmentOffset ||
+-        !a5native_header(input,r.vertexOffset,5,kAS1JobVA+r.tilerOffset) ||
+-        !a5native_header(input,r.tilerOffset,7,0)) return kAS1SubmitInvalid;
++        (reads|writes|buffers)&~15u || !writes || chain<0) return kAS1SubmitInvalid;
+     IOLock *lock=a5g3d_as1_lock();IOLockLock(lock);
+     if (gAS1Owner!=ctx || ctx->poisoned || !ctx->installed) {
+         IOLockUnlock(lock);return kAS1SubmitInvalid;
+@@ -105,7 +83,8 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+     }
+     A5G3DAS1SubmitStatus status=kAS1SubmitCompleted;
+     if (!clear) status=a5g3d_as1_run_job(ctx,gpu,1,
+-        r.vertexOffset,out,&out->tilerFence,&started,r.tilerOffset,200000);
++        r.vertexOffset,out,&out->tilerFence,&started,r.tilerOffset,200000,
++        chain==1?A5NativePreloadOffset:UINT32_MAX);
+     if (status==kAS1SubmitCompleted)
+         status=a5g3d_as1_run_job(ctx,gpu,0,r.fragmentOffset,out,
+             &out->fragmentFence,&started,0,200000);
+@@ -123,8 +102,8 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+     }
+     static unsigned reports=0;
+     if (reports++<32 || status!=kAS1SubmitCompleted)
+-        IOLog("A5XELTE G3D native: profile=%u status=%u vertex=%llu fragment=%llu header=%08x mmu=%08x\n",
+-            r.profileID,status,out->tilerFence,out->fragmentFence,
++        IOLog("A5XELTE G3D native: profile=%u status=%u preload=%u vertex=%llu fragment=%llu header=%08x mmu=%08x\n",
++            r.profileID,status,chain==1,out->tilerFence,out->fragmentFence,
+             out->headerStatus,out->mmuIRQ);
+     owner->release();IOLockUnlock(lock);return status;
+ }
+diff --git a/iokit/Kernel/arm/A5XELTEShaderSuite.inc b/iokit/Kernel/arm/A5XELTEShaderSuite.inc
+index 22d127b..e33b24d 100644
+--- a/iokit/Kernel/arm/A5XELTEShaderSuite.inc
++++ b/iokit/Kernel/arm/A5XELTEShaderSuite.inc
+@@ -3,6 +3,7 @@
+  * The private include is generated outside Git. Tests precede runtime clients;
+  * a terminal fence and cache invalidation precede every CPU observation.
+  */
++#include "A5XELTENativeABI.h"
+ struct A5SuiteOutput {
+     const char *name;
+     uint32_t offset, bytes, elementBytes, tolerance;
+@@ -72,10 +73,9 @@ static bool a5suite_unpack(const A5SuiteCase &test, uint8_t *data)
+     for (uint32_t i = 0; i < test.immutableCount; ++i)
+         if (!a5suite_range(test.immutable[i].offset, test.immutable[i].bytes))
+             return false;
+-    uint64_t next = 0;
+-    memcpy(&next, data + 0x18, 8);
+     return data[0x10] == 0x0b && data[0x110] == 0x0f &&
+-        data[0x210] == 0x13 && next == kA5G3DTestVA + 0x100 &&
++        data[0x210] == 0x13 &&
++        A5NativeCheckJobChain(data,kA5SuiteBytes,kA5G3DTestVA,0,0x100,0x200,0)>=0 &&
+         a5suite_hash(data, kA5SuiteBytes) == test.payloadHash;
+ }
+ 
+@@ -99,7 +99,7 @@ static bool a5suite_compare(const A5SuiteCase &test, const uint8_t *data)
+     bool all = true;
+     for (uint32_t i = 0; i < test.outputCount; ++i) {
+         const A5SuiteOutput &out = test.outputs[i];
+-        uint32_t matched = 0, firstBad = ~0u, firstActual = 0, firstExpected = 0;
++        uint32_t matched = 0, checked = 0, checkedMatched = 0, firstBad = ~0u, firstActual = 0, firstExpected = 0;
+         const uint32_t fullMask = out.elementBytes == 4 ? ~0u :
+             ((1u << (8 * out.elementBytes)) - 1);
+         for (uint32_t off = 0; off < out.bytes; off += out.elementBytes) {
+@@ -109,13 +109,14 @@ static bool a5suite_compare(const A5SuiteCase &test, const uint8_t *data)
+             uint32_t difference = a > e ? a - e : e - a;
+             bool good = mask == fullMask ? difference <= out.tolerance : a == e;
+             matched += good;
++            if (mask) { ++checked; checkedMatched += good; }
+             if (!good && firstBad == ~0u) { firstBad = off; firstActual = a; firstExpected = e; }
+         }
+         bool pass = matched == out.bytes / out.elementBytes;
+         all &= pass;
+-        IOLog("A5XELTE G3D SUITE: case=%s output=%s elements=%u/%u width=%u tol=%u first_bad=%u actual=%08x expected=%08x pass=%u\n",
++        IOLog("A5XELTE G3D SUITE: case=%s output=%s elements=%u/%u checked=%u/%u width=%u tol=%u first_bad=%u actual=%08x expected=%08x pass=%u\n",
+             test.name, out.name, matched, out.bytes / out.elementBytes,
+-            out.elementBytes, out.tolerance, firstBad, firstActual, firstExpected, pass);
++            checkedMatched, checked, out.elementBytes, out.tolerance, firstBad, firstActual, firstExpected, pass);
+     }
+     return all;
+ }
+@@ -149,6 +150,7 @@ static void a5g3d_shader_suite(IOService *service, vm_offset_t gpu,
+             IOLog("A5XELTE G3D SUITE: malformed case=%s; skipped\n", test.name);
+             continue;
+         }
++        const bool preload=A5NativeJobPointer(data,0x18)==kA5G3DTestVA+A5NativePreloadOffset;
+         uint64_t hashes[16] = {};
+         for (uint32_t i = 0; i < test.immutableCount; ++i)
+             hashes[i] = a5suite_hash(data + test.immutable[i].offset, test.immutable[i].bytes);
+@@ -167,7 +169,8 @@ static void a5g3d_shader_suite(IOService *service, vm_offset_t gpu,
+         A5G3DQueueStatus vs = a5g3d_queue_submit(service, gpu, storage, bytes, vertex, &vd);
+         bool chain = vs == kA5G3DQueueCompleted &&
+             storage->performOperation(kIOMemoryIncoherentIOFlush, kA5G3DDataOffset, kA5SuiteBytes) == kIOReturnSuccess;
+-        if (chain) { __sync_synchronize(); chain = a5suite_word(data, 4) == 1 && a5suite_word(data + 0x100, 4) == 1; }
++        if (chain) { __sync_synchronize(); chain = a5suite_word(data, 4) == 1 && a5suite_word(data + 0x100, 4) == 1 &&
++            (!preload || a5suite_word(data+A5NativePreloadOffset,4)==1); }
+         A5G3DQueueStatus fs = kA5G3DQueueInvalid;
+         if (chain) {
+             A5G3DQueueRequest fragment = {}; fragment.slot = 0; fragment.jobOffset = 0x200; fragment.shaderMask = shader;

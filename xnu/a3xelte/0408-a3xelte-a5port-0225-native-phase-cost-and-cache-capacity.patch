@@ -1,0 +1,123 @@
+a3xelte: port of A5 donor 0225 (donor 0225) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
+index 52dea86..05aacda 100644
+--- a/bsd/kern/a5xelte_metal_bundle_installer.inc
++++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
+@@ -362,7 +362,7 @@ a5metal_install_preflight(unsigned char *buffer)
+ #if defined(A5METAL_COMPILED_DIRECTORIES_PRESENT)
+ 	unsigned int compiled_dirs = sizeof(a5metal_install_compiled_directories) /
+ 	    sizeof(a5metal_install_compiled_directories[0]);
+-	if (compiled_dirs < 2 || compiled_dirs > 65 ||
++	if (compiled_dirs < 2 || compiled_dirs > 129 ||
+ 	    !a5metal_install_compiled_directories[0].path ||
+ 	    strcmp(a5metal_install_compiled_directories[0].path, A5METAL_COMPILED_ROOT)) {
+ 		return EINVAL;
+@@ -426,7 +426,7 @@ a5metal_install_preflight(unsigned char *buffer)
+ 		if (a5metal_install_compiled_path(file->path, false)) {
+ #if defined(A5METAL_COMPILED_DIRECTORIES_PRESENT)
+ 			const char *name = strrchr(file->path, '/') + 1;
+-			unsigned int limit = !strcmp(name, "stage.midgard") ? 8192U :
++			unsigned int limit = !strcmp(name, "stage.midgard") ? 16384U :
+ 			    !strcmp(name, "receipt.json") ? 128U * 1024U : 256U * 1024U;
+ 			if (!a5metal_install_compiled_parent(file->path) || file->mode != 0444 ||
+ 			    file->uid || file->gid || !file->size || file->size > limit) {
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index e60cc93..27ed290 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -267,6 +267,7 @@ enum A5G3DAS1Update {
+ static A5G3DAS1Update
+ a5g3d_as1_update(A5G3DAS1Context *ctx, bool disable)
+ {
++    const uint64_t updateBegin=mach_absolute_time();
+     IOService *owner = nullptr;
+     IOBufferMemoryDescriptor *as0 = nullptr;
+     vm_offset_t gpu = 0;
+@@ -323,6 +324,10 @@ a5g3d_as1_update(A5G3DAS1Context *ctx, bool disable)
+      */
+     a5g3d_queue_release(owner, token);
+     owner->release();
++    static unsigned reports=0;
++    if(++reports<=8||!(reports&63)||!ok){uint64_t elapsed=0;
++        absolutetime_to_nanoseconds(mach_absolute_time()-updateBegin,&elapsed);
++        IOLog("A5XELTE G3D mapping cost: sample=%u disable=%u result=%u total_ns=%llu\n",reports,disable?1u:0u,ok?0u:2u,elapsed);}
+     return ok ? kAS1UpdateApplied : kAS1UpdateUncertain;
+ }
+ 
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index 41898ee..e08a351 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -58,7 +58,9 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     /* The context lease prevents descriptor replacement until terminal idle.
+      * Inputs remain retained in the caller's resource table for this whole call.
+      */
++    const uint64_t copyBegin=mach_absolute_time();
+     memcpy(ctx->jobs->getBytesNoCopy(),input,r.jobBytes);
++    const uint64_t copyEnd=mach_absolute_time();
+     for (uint32_t i=0;i<4;i++) {
+         if ((cleanImages&(1u<<i)) &&
+             ctx->surface[i]->memory->performOperation(kIOMemoryIncoherentIOStore,
+@@ -72,6 +74,7 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+      * here repeats already completed work and scales with allocation capacity
+      * rather than the immutable snapshots actually uploaded this group. */
+     (void)cleanBuffers;
++    const uint64_t imagesEnd=mach_absolute_time();
+     IOService *owner=nullptr; IOBufferMemoryDescriptor *as0=nullptr;
+     vm_offset_t gpu=0;uint64_t token=0;
+     if (!a5g3d_queue_acquire_runtime_wait(&owner,&token,&as0,&gpu)) {
+@@ -79,6 +82,7 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     }
+     /* Nominal native poll delay budget is 2s plus MMIO/loop overhead. Existing
+      * typed operations retain their 200ms delay budget; faults stop immediately. */
++    const uint64_t admissionEnd=mach_absolute_time();
+     bool started=false;
+     if (a5g3d_as1_read(gpu,0x100)!=3 || a5g3d_as1_read(gpu,0x104)!=0 ||
+         (a5g3d_as1_read(gpu,0x140)&~3u) || a5g3d_as1_read(gpu,0x144)) {
+@@ -92,11 +96,23 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     if (status==kAS1SubmitCompleted)
+         status=a5g3d_as1_run_job(ctx,gpu,0,r.fragmentOffset,out,
+             &out->fragmentFence,&started,0,200000,UINT32_MAX,true,!clear);
++    const uint64_t jobsEnd=mach_absolute_time();
+     if (status==kAS1SubmitCompleted && flushOutput)
+         for (uint32_t i=0;i<4;i++)
+             if ((writes&(1u<<i)) && ctx->surface[i]->memory->performOperation(
+                 kIOMemoryIncoherentIOFlush,0,ctx->mappedBytes[i])!=kIOReturnSuccess)
+                 status=kAS1SubmitIOError;
++    static unsigned costs=0;
++    if(++costs<=8||!(costs&255)||status!=kAS1SubmitCompleted){
++        uint64_t copyNS=0,imageNS=0,admissionNS=0,jobsNS=0,outputNS=0;
++        absolutetime_to_nanoseconds(copyEnd-copyBegin,&copyNS);
++        absolutetime_to_nanoseconds(imagesEnd-copyEnd,&imageNS);
++        absolutetime_to_nanoseconds(admissionEnd-imagesEnd,&admissionNS);
++        absolutetime_to_nanoseconds(jobsEnd-admissionEnd,&jobsNS);
++        absolutetime_to_nanoseconds(mach_absolute_time()-jobsEnd,&outputNS);
++        IOLog("A5XELTE G3D preparation cost: sample=%u profile=%u status=%u snapshot_ns=%llu image_store_ns=%llu admission_ns=%llu jobs_ns=%llu output_ns=%llu\n",
++            costs,r.profileID,status,copyNS,imageNS,admissionNS,jobsNS,outputNS);
++    }
+     /* Sample only after a genuine terminal fence and output cache flush.
+      * Bounded statistics, not caller pixels, go to the kernel log. */
+     static uint32_t pixelReports=0; /* AS1 lock held */
+@@ -167,6 +183,7 @@ void a5g3d_as1_submit_native_batch(A5G3DAS1Context*ctx,const uint8_t*items,
+   out->status=status;if(status!=kAS1SubmitCompleted)break;
+   doneWrites|=itemWrites;++out->completedCount;
+  }
++ const uint64_t flushBegin=mach_absolute_time();
+  if(out->status==kAS1SubmitCompleted||out->status==kAS1SubmitInvalid||out->status==kAS1SubmitBusy){
+   for(unsigned i=0;i<4;i++)if(doneWrites&(1u<<i)){
+    if(ctx->surface[i]->memory->performOperation(kIOMemoryIncoherentIOFlush,0,ctx->mappedBytes[i])!=kIOReturnSuccess){
+@@ -176,8 +193,9 @@ void a5g3d_as1_submit_native_batch(A5G3DAS1Context*ctx,const uint8_t*items,
+    }
+   }
+  }
++ uint64_t flushNS=0;absolutetime_to_nanoseconds(mach_absolute_time()-flushBegin,&flushNS);
+  static unsigned reports=0;if(++reports<=8||!(reports&63)||out->status)IOLog(
+-  "A5XELTE G3D batch: groups=%u count=%u completed=%u status=%u coherency_scope=batch\n",
+-  reports,count,out->completedCount,out->status);
++  "A5XELTE G3D batch: groups=%u count=%u completed=%u status=%u coherency_scope=batch output_flush_ns=%llu\n",
++  reports,count,out->completedCount,out->status,flushNS);
+  IOLockUnlock(lock);
+ }

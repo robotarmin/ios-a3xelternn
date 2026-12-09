@@ -1,0 +1,22 @@
+a3xelte: port of A5 donor 0221 (donor 0221) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index 0b12f1e..fd6e9e8 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -299,7 +299,12 @@ a5g3d_queue_acquire_runtime_wait(IOService **owner, uint64_t *token,
+             acquired=true;break;
+         }
+         const uint32_t state=__sync_fetch_and_add(&gA5G3DQueueState,0u);
+-        if (state!=3u) {status=state==2u?"poisoned":"unavailable";break;}
++        /* AS0 owns the shared queue in state1 while its GPU job executes.
++         * Both an active GPU job and CPU staging are transient contention.
++         * This caller has not touched the aperture or started a job yet. */
++        if (state!=1u && state!=3u) {
++            status=state==2u?"poisoned":"unavailable";break;
++        }
+         if (mach_absolute_time()>=deadline) {status="deadline";break;}
+         /* No aperture access or START has occurred. The current reservation
+          * owner does not need the AS1/client lock held by these callers. */

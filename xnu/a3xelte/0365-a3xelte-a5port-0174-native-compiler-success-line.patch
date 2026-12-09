@@ -1,0 +1,329 @@
+a3xelte: port of A5 donor 0174 (donor 0174) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUResources.h b/iokit/Kernel/arm/A5XELTEGPUResources.h
+index 6115372..f5415a2 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUResources.h
++++ b/iokit/Kernel/arm/A5XELTEGPUResources.h
+@@ -63,5 +63,9 @@ void a5g3d_resource_fixture_end();
+ /* One opt-in first-swap hardware diagnostic for a5gpu=8. */
+ void a5g3d_resource_probe_swap(uint32_t surfaceID);
+ 
++/* Kernel-owned fixed bottom status line. Called only by the authenticated
++ * compiler-only connection after all native compiler caches verify. */
++IOReturn a5g3d_compiler_success_line();
++
+ #endif /* ARM64_BOARD_CONFIG_A5XELTE */
+ #endif /* _A5XELTE_GPU_RESOURCES_H_ */
+diff --git a/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp b/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp
+index ec50b95..1424d91 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp
+@@ -18,8 +18,12 @@
+ #include <IOKit/IOLocks.h>
+ #include <libkern/c++/OSBoolean.h>
+ #include <pexpert/pexpert.h>
++#include <sys/proc.h>
++#include <sys/ubc.h>
++#include <sys/vnode.h>
+ 
+ static_assert(sizeof(A5GPUClientHeader) == 16 &&
++    sizeof(A5GPUClientCompilerCompleteRequest) == 24 &&
+     sizeof(A5GPUClientImportRequest) == 32 &&
+     sizeof(A5GPUClientImportResult) == 40 &&
+     sizeof(A5GPUClientReleaseRequest) == 24 &&
+@@ -67,10 +71,13 @@ class A5XELTEGPUUserClient : public IOUserClient {
+     ResourceSlot fSlots[kA5GPUClientMaxResources] = {};
+     BufferSlot fBuffers[kA5GPUClientBufferSlots] = {};
+     bool fClosed = false;
++    bool fCompilerOnly = false;
+     A5G3DAS1Context *fAS1 = nullptr;
+ 
+     void releaseAll();
+     IOReturn query(IOExternalMethodArguments *args);
++    IOReturn compilerComplete(IOExternalMethodArguments *args);
++    static bool compilerAuthorized(task_t task);
+     IOReturn importSurface(IOExternalMethodArguments *args);
+     IOReturn releaseSurface(IOExternalMethodArguments *args);
+     IOReturn sampleTile(IOExternalMethodArguments *args);
+@@ -137,20 +144,57 @@ a5gpu_sample_status(A5G3DTransferStatus status)
+     }
+ }
+ 
++bool
++A5XELTEGPUUserClient::compilerAuthorized(task_t task)
++{
++    int enabled = 0;
++    if (task == TASK_NULL ||
++        !PE_parse_boot_argn("a5compiler", &enabled, sizeof(enabled)) || enabled != 1)
++        return false;
++    proc_t process = static_cast<proc_t>(get_bsdtask_info(task));
++    if (!process || proc_suser(process) != 0)
++        return false;
++    const char *identity = cs_identity_get(process);
++    if (!identity || strcmp(identity, "com.orhunnx.a5shader.a5shader-compile"))
++        return false;
++    vnode_t executable = proc_getexecutablevnode(process);
++    if (!executable)
++        return false;
++    char path[128] = {};
++    int length = sizeof(path);
++    const bool pathOK = vn_getpath(executable, path, &length) == 0 &&
++        !strcmp(path, "/usr/libexec/a5shader-compile");
++    vnode_put(executable);
++    if (!pathOK)
++        return false;
++    const char *required[] = {
++        "platform-application", "com.orhunnx.a5xelte.shader-compiler"
++    };
++    for (unsigned i = 0; i < sizeof(required) / sizeof(required[0]); ++i) {
++        OSObject *value = copyClientEntitlement(task, required[i]);
++        const bool allowed = value == kOSBooleanTrue;
++        if (value) value->release();
++        if (!allowed) return false;
++    }
++    return true;
++}
++
+ bool
+ A5XELTEGPUUserClient::initWithTask(task_t owningTask, void *securityID,
+     UInt32 type)
+ {
+-    if (type != 0 || owningTask == TASK_NULL ||
++    if ((type != 0 && type != kA5GPUClientCompilerConnectionType) || owningTask == TASK_NULL ||
+         !IOUserClient::initWithTask(owningTask, securityID, type))
+         return false;
+ 
+     /* Even an opt-in service should not allow arbitrary processes to pin
+      * IOSurface resources. A future backend needs this explicit entitlement.
+      */
+-    OSObject *entitlement = copyClientEntitlement(owningTask,
++    fCompilerOnly = type == kA5GPUClientCompilerConnectionType;
++    OSObject *entitlement = fCompilerOnly ? nullptr : copyClientEntitlement(owningTask,
+         "com.orhunnx.a5xelte.gpu-resource-client");
+-    bool allowed = entitlement == kOSBooleanTrue;
++    bool allowed = fCompilerOnly ? compilerAuthorized(owningTask) :
++        entitlement == kOSBooleanTrue;
+     if (entitlement)
+         entitlement->release();
+     /* Stock compositor processes already carry this entitlement in the staged
+@@ -158,7 +202,7 @@ A5XELTEGPUUserClient::initWithTask(task_t owningTask, void *securityID,
+      * Metal boot opt-in before accepting the existing QuartzCore capability.
+      */
+     int stockMetal = 0;
+-    if (!allowed && PE_parse_boot_argn("a5metal", &stockMetal,
++    if (!fCompilerOnly && !allowed && PE_parse_boot_argn("a5metal", &stockMetal,
+         sizeof(stockMetal)) && stockMetal == 1) {
+         entitlement = copyClientEntitlement(owningTask,
+             "com.apple.QuartzCore.displayable-context");
+@@ -168,7 +212,8 @@ A5XELTEGPUUserClient::initWithTask(task_t owningTask, void *securityID,
+     }
+     if (!allowed)
+         return false;
+-    IOLog("A5XELTE Metal: resource client authorized\n");
++    IOLog("A5XELTE Metal: %s client authorized\n",
++        fCompilerOnly ? "compiler-completion-only" : "resource");
+ 
+     fTask = owningTask;
+     fLock = IOLockAlloc();
+@@ -880,6 +925,25 @@ A5XELTEGPUUserClient::transferBuffer(IOExternalMethodArguments *args,
+     return kIOReturnSuccess;
+ }
+ 
++IOReturn
++A5XELTEGPUUserClient::compilerComplete(IOExternalMethodArguments *args)
++{
++    if (!fCompilerOnly || current_task() != fTask || !compilerAuthorized(fTask))
++        return kIOReturnNotPermitted;
++    if (!a5gpu_valid_input(args, sizeof(A5GPUClientCompilerCompleteRequest)) ||
++        args->structureOutputSize != 0 || args->asyncReferenceCount != 0)
++        return kIOReturnBadArgument;
++    A5GPUClientCompilerCompleteRequest request;
++    memcpy(&request, args->structureInput, sizeof(request));
++    if (!a5gpu_valid_header(&request.header, sizeof(request)) ||
++        request.verifiedPairs != 3 || request.reserved)
++        return kIOReturnBadArgument;
++    IOLockLock(fLock);
++    const IOReturn result = fClosed ? kIOReturnNotOpen : a5g3d_compiler_success_line();
++    IOLockUnlock(fLock);
++    return result;
++}
++
+ IOReturn
+ A5XELTEGPUUserClient::externalMethod(uint32_t selector,
+     IOExternalMethodArguments *args, __unused IOExternalMethodDispatch *dispatch,
+@@ -887,6 +951,9 @@ A5XELTEGPUUserClient::externalMethod(uint32_t selector,
+ {
+     if (!fLock)
+         return kIOReturnNotReady;
++    if (fCompilerOnly)
++        return selector == kA5GPUClientCompilerComplete ? compilerComplete(args) :
++            kIOReturnUnsupported;
+     switch (selector) {
+     case kA5GPUClientQuery:
+         return query(args);
+diff --git a/iokit/Kernel/arm/A5XELTEGPUUserClient.h b/iokit/Kernel/arm/A5XELTEGPUUserClient.h
+index 60488ad..4d63ac4 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUUserClient.h
++++ b/iokit/Kernel/arm/A5XELTEGPUUserClient.h
+@@ -30,6 +30,8 @@ enum {
+     kA5GPUClientQueryFence = 13,
+     kA5GPUClientWriteBuffer = 14,
+     kA5GPUClientReadBuffer = 15,
++    kA5GPUClientCompilerComplete = 16,
++    kA5GPUClientCompilerConnectionType = 1,
+     kA5GPUClientBufferSlots = 4,
+     kA5GPUClientBufferHandleBase = 0x101,
+     kA5GPUClientBufferMaxBytes = 0x100000,
+@@ -62,6 +64,14 @@ struct A5GPUClientHeader {
+     uint32_t reserved1;
+ };
+ 
++/* Type1 compiler-only connection: no GPU resource/command access. The signed
++ * compiler reports success only after both pair caches are fully verified. */
++struct A5GPUClientCompilerCompleteRequest {
++    A5GPUClientHeader header;
++    uint32_t verifiedPairs; /* exactly3: read_surf and downsample_4 */
++    uint32_t reserved;
++};
++
+ struct A5GPUClientQueryResult {
+     A5GPUClientHeader header;
+     uint32_t maxResources;
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index fc49c49..8c24eaf 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -106,6 +106,10 @@ class AppleCLCD : public IOMobileFramebuffer {
+ 	OSDeclareDefaultStructors(AppleCLCD);
+ 
+ 	IOWorkLoop         *fWorkLoop;
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	static IOReturn compilerSuccessAction(OSObject *, void *, void *, void *, void *);
++	IOReturn drawCompilerSuccessLine(); /* framebuffer lock/workloop held */
++#endif
+ 	IOTimerEventSource *fVsync;
+ 	uint64_t            fVsyncCount;
+ 
+@@ -127,6 +131,7 @@ public:
+ 	bool          fDirty;
+ 	uint64_t      fPendingAt;     /* SwapEnd time for latest pending record */
+ 	uint32_t      fFlushTicks;    /* vsync ticks between panel copies */
++	bool          fCompilerComplete; /* signed compiler published both verified pairs */
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 	bool          fPerfLog;       /* A5-only copy timing; never on the donor */
+ 	bool          fGPUCopy;       /* opt-in exact full-frame Mali copy */
+@@ -154,9 +159,79 @@ public:
+ 	uint32_t      fFadeStep;      /* fade-out steps done while off */
+ 
+ 	bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	IOReturn compilerSuccess();
++#endif
+ 	void addClient(IOMobileFramebufferUserClient *client);
+ 	void removeClient(IOMobileFramebufferUserClient *client);
+ 	void swap(const uint8_t *rec);
++
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++/* One boot-lifetime reference, published only after framebuffer setup. */
++static AppleCLCD *gA5CompilerFramebuffer = nullptr;
++
++IOReturn
++a5g3d_compiler_success_line()
++{
++	AppleCLCD *fb = gA5CompilerFramebuffer;
++	return fb ? fb->compilerSuccess() : kIOReturnNotReady;
++}
++
++IOReturn
++AppleCLCD::drawCompilerSuccessLine()
++{
++	const uint32_t lines = 8;
++	const uint64_t offset = static_cast<uint64_t>(fHeight - lines) * fRowBytes;
++	const uint64_t length = static_cast<uint64_t>(lines) * fRowBytes;
++	if (fPhys != 0x67000000ULL || fWidth != 1080 || fHeight != 1920 ||
++	    fRowBytes != 4320 || !fPixels || !fSurface || !fSurface->memory ||
++	    fPowerOff || fGPUUncertain || offset > fSurface->memory->getLength() ||
++	    length > fSurface->memory->getLength() - offset)
++		return kIOReturnNotReady;
++	/* Drain/validate the exact physical descriptor range before changing it.
++	 * No user-selected surface, address, geometry, or color enters this path. */
++	IOReturn result = fSurface->memory->performOperation(kIOMemoryIncoherentIOStore,
++	    offset, length);
++	if (result != kIOReturnSuccess)
++		return result;
++	for (uint32_t y = fHeight - lines; y < fHeight; ++y) {
++		volatile uint32_t *row = reinterpret_cast<volatile uint32_t *>(
++		    fPixels + static_cast<uint64_t>(y) * fRowBytes);
++		for (uint32_t x = 0; x < fWidth; ++x)
++			row[x] = 0xff00ff00u;
++	}
++	__sync_synchronize();
++	return fSurface->memory->performOperation(kIOMemoryIncoherentIOStore,
++	    offset, length);
++}
++
++IOReturn
++AppleCLCD::compilerSuccessAction(OSObject *owner, void *, void *, void *, void *)
++{
++	AppleCLCD *fb = OSDynamicCast(AppleCLCD, owner);
++	if (!fb || !fb->fLock)
++		return kIOReturnNotReady;
++	IOLockLock(fb->fLock);
++	const IOReturn result = fb->drawCompilerSuccessLine();
++	if (result == kIOReturnSuccess) {
++		if (!fb->fCompilerComplete)
++			IOLog("A5XELTE shader compiler: verified native caches complete; green status line shown\n");
++		fb->fCompilerComplete = true;
++		fb->setProperty("A5NativeCompilerComplete", true);
++	}
++	IOLockUnlock(fb->fLock);
++	return result;
++}
++
++IOReturn
++AppleCLCD::compilerSuccess()
++{
++	/* Serializes with complete vsync/present actions, including the GPU fence.
++	 * A possibly live DMA or powered-off panel is never touched. */
++	return fWorkLoop ? fWorkLoop->runAction(&AppleCLCD::compilerSuccessAction, this) :
++	    kIOReturnNotReady;
++}
++#endif
+ 	uint64_t present(const uint8_t *rec);
+ };
+ 
+@@ -258,6 +333,7 @@ AppleCLCD::start(IOService *provider)
+ 	fPixels = fSurface != NULL ? fSurface->kernelAddress() : 0;
+ 	fWorkLoop = IOWorkLoop::workLoop();
+ 	if (fLock == NULL || fClients == NULL || fPixels == 0 || fWorkLoop == NULL) {
++	fCompilerComplete = false;
+ 		IOLog("SWEET FB: setup failed\n");
+ 		OSSafeReleaseNULL(fSurface);    /* stays published: also held by the table */
+ 		OSSafeReleaseNULL(fWorkLoop);
+@@ -283,6 +359,10 @@ AppleCLCD::start(IOService *provider)
+ 	fPerfFrames = fPerfBytes = fPerfNS = fPerfMaxNS = 0;
+ 	fPerfSwaps = fPerfDropped = fPerfAgeNS = fPerfMaxAgeNS = 0;
+ 	fPerfGPUFrames = fPerfGPUBytes = fPerfCPUFrames = fPerfCPUBytes = 0;
++	retain();
++	if (!__sync_bool_compare_and_swap(&gA5CompilerFramebuffer,
++	    static_cast<AppleCLCD *>(nullptr), this))
++		release();
+ 	fPerfGPUIneligible = fPerfGPURect = fPerfGPUSource = fPerfGPUFallback = 0;
+ 	fPerfWindowStart = mach_absolute_time();
+ 	sweet_surface_perf_snapshot(&fPerfSurfaceStart);
+@@ -373,6 +453,13 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+ 		IOMobileFramebufferUserClient *client =
+ 		    (IOMobileFramebufferUserClient *)fb->fClients->getObject(i);
+ 		client->notify(SWEET_FB_NOTIFY_VSYNC, values, 6);
++	/* Keep only the completion stripe over later swaps. The compiler-only
++	 * selector is the sole transition setting this flag; boot/start/error and
++	 * timeout paths never enable it. The rest of the current frame is intact. */
++	IOLockLock(fb->fLock);
++	if (fb->fCompilerComplete)
++		(void)fb->drawCompilerSuccessLine();
++	IOLockUnlock(fb->fLock);
+ 	}
+ 	if (fb->fPowerOff) {
+ 		/* A fragment timeout may still be writing DECON's live buffer. */

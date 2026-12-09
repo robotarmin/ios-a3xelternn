@@ -1,0 +1,163 @@
+a3xelte: port of A5 donor 0224 (donor 0224) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index 828902a..e60cc93 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -10,6 +10,7 @@
+ #include "midgard_encode.h"
+ #include "SweetSurface.h"
+ #include <IOKit/IOLib.h>
++#include <kern/clock.h>
+ #include "A5XELTEGPUPoll.h"
+ #include <pexpert/pexpert.h>
+ #include <IOKit/IOLocks.h>
+@@ -573,7 +574,8 @@ static A5G3DAS1SubmitStatus
+ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+     uint32_t slot, uint32_t jobOffset, A5G3DAS1Completion *completion,
+     uint64_t *fence, bool *started, uint32_t linkedJobOffset,
+-    uint32_t pollBudget = 20000, uint32_t extraJobOffset = UINT32_MAX)
++    uint32_t pollBudget = 20000, uint32_t extraJobOffset = UINT32_MAX,
++    bool nativeHeadersOnly = false, bool nativeContinuation = false)
+ {
+     if (linkedJobOffset &&
+         (linkedJobOffset >= kAS1JobBytes - 16 ||
+@@ -609,9 +611,14 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+         a5g3d_as1_fault_snapshot(gpu, slot, "job-slot-busy");
+         return kAS1SubmitFault;
+     }
+-    if (ctx->jobs->performOperation(kIOMemoryIncoherentIOStore,
++    const uint64_t storeBegin=mach_absolute_time();
++    /* The native continuation has no intervening CPU writes. Its GPU-written
++     * varyings/heap remain GPU-owned; never clean stale CPU aliases over them.
++     * A new draw still overwrites and stores the complete immutable snapshot. */
++    if (!nativeContinuation && ctx->jobs->performOperation(kIOMemoryIncoherentIOStore,
+         0, kAS1JobBytes) != kIOReturnSuccess)
+         return kAS1SubmitIOError;
++    const uint64_t storeEnd=mach_absolute_time();
+     __sync_synchronize();
+     *fence = ++ctx->nextFence;
+     a5g3d_as1_write(gpu, slotBase + 0x40, kAS1JobVA + jobOffset);
+@@ -625,6 +632,7 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+     __sync_synchronize();
+     *started = true;
+     a5g3d_as1_write(gpu, slotBase + 0x60, 1u);
++    const uint64_t pollBegin=mach_absolute_time();
+     uint32_t jobIRQ = 0, mmuIRQ = 0, gpuIRQ = 0;
+     for (unsigned waitedUS = 0; waitedUS < pollBudget*10u;) {
+         jobIRQ = a5g3d_as1_read(gpu, 0x1000);
+@@ -658,11 +666,23 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+     }
+     if (mmuIRQ || (gpuIRQ & 0x81u) || (jobIRQ & (1u << (slot + 16))))
+         a5g3d_as1_fault_snapshot(gpu, slot, "job-terminal-fault");
+-    /* Retain all GPU-written varyings, polygon data and heap before any
+-     * subsequent stage cleans the entire job BO back to memory. */
+-    if (ctx->jobs->performOperation(kIOMemoryIncoherentIOFlush,
+-        0, kAS1JobBytes) != kIOReturnSuccess)
+-        return kAS1SubmitIOError;
++    const uint64_t pollEnd=mach_absolute_time();
++    uint32_t flushedBytes=0;
++    /* Typed jobs retain their original full-image reconciliation. Native
++     * draws do not read or mutate GPU scratch between stages: only completion
++     * headers are CPU-read, so reconcile those bounded ranges. Fragment then
++     * consumes the original GPU-owned varyings/heap without another CPU store.
++     * The next native draw replaces every byte before its full-image store. */
++    if (nativeHeadersOnly) {
++        const uint32_t headers[] = {jobOffset, linkedJobOffset, extraJobOffset};
++        for (unsigned i=0;i<3;i++) {
++            if ((i==1 && !linkedJobOffset) || headers[i]==UINT32_MAX) continue;
++            if (ctx->jobs->performOperation(kIOMemoryIncoherentIOFlush,
++                headers[i],32) != kIOReturnSuccess) return kAS1SubmitIOError;
++            flushedBytes+=32;
++        }
++    } else if (ctx->jobs->performOperation(kIOMemoryIncoherentIOFlush,
++        0, kAS1JobBytes) != kIOReturnSuccess) return kAS1SubmitIOError;
+     __sync_synchronize();
+     const uint32_t header = *reinterpret_cast<const uint32_t *>(
+         static_cast<const uint8_t *>(ctx->jobs->getBytesNoCopy()) + jobOffset);
+@@ -690,6 +710,18 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+         (a5g3d_as1_read(gpu, 0x1010) & slotMask))
+         return kAS1SubmitFault;
+     *started = false;
++    if(nativeHeadersOnly){
++        static unsigned reports=0;
++        if(++reports<=8 || !(reports&255)){
++            uint64_t storeNS=0,pollNS=0,flushNS=0;
++            absolutetime_to_nanoseconds(storeEnd-storeBegin,&storeNS);
++            absolutetime_to_nanoseconds(pollEnd-pollBegin,&pollNS);
++            absolutetime_to_nanoseconds(mach_absolute_time()-pollEnd,&flushNS);
++            IOLog("A5XELTE G3D native cost: sample=%u slot=%u continuation=%u store_bytes=%u header_bytes=%u store_ns=%llu poll_ns=%llu reconcile_ns=%llu\n",
++                reports,slot,nativeContinuation?1u:0u,nativeContinuation?0u:kAS1JobBytes,flushedBytes,
++                storeNS,pollNS,flushNS);
++        }
++    }
+     return kAS1SubmitCompleted;
+ }
+ 
+diff --git a/iokit/Kernel/arm/A5XELTENativeABI.h b/iokit/Kernel/arm/A5XELTENativeABI.h
+index 507ff8e..6b64ac8 100644
+--- a/iokit/Kernel/arm/A5XELTENativeABI.h
++++ b/iokit/Kernel/arm/A5XELTENativeABI.h
+@@ -43,13 +43,19 @@ typedef struct {
+     uint32_t status,reserved;
+     uint64_t tilerFence,fragmentFence;
+ } A5NativeSubmitResult;
+-/* At most eight complete snapshots, same mapping/token arrays. Results contain
++/* At most eight complete snapshots, same mapping epoch. Each item validates its own tokens. Results contain
+  * only real terminal fences; completedCount excludes the failed item. */
+ typedef struct { A5NativeHeader header;uint32_t count,reserved; } A5NativeBatchRequest;
+ typedef struct {
+     A5NativeHeader header;uint32_t count,completedCount,status,reserved;
+     A5NativeSubmitResult items[A5NativeBatchMax];
+ } A5NativeBatchResult;
++/* An epoch is changed by every map/unmap/release mutation. Stable epochs
++ * permit different subsets/orderings of already mapped resources. The kernel
++ * must still validate every item's live tokens and collect physical-use masks. */
++static inline int A5NativeSameEpoch(const A5NativeSubmitRequest *a,const A5NativeSubmitRequest *b){
++ return a->mappingEpoch && a->mappingEpoch==b->mappingEpoch;
++}
+ static inline int A5NativeSameMapping(const A5NativeSubmitRequest *a,const A5NativeSubmitRequest *b){
+  if(a->mappingEpoch!=b->mappingEpoch)return 0;
+  for(unsigned i=0;i<A5NativeSlots;i++)if(a->surfaces[i]!=b->surfaces[i]||a->buffers[i]!=b->buffers[i])return 0;
+diff --git a/iokit/Kernel/arm/A5XELTENativeClient.inc b/iokit/Kernel/arm/A5XELTENativeClient.inc
+index ebfb5e1..5e0681c 100644
+--- a/iokit/Kernel/arm/A5XELTENativeClient.inc
++++ b/iokit/Kernel/arm/A5XELTENativeClient.inc
+@@ -205,7 +205,7 @@ IOReturn A5XELTEGPUUserClient::nativeBatch(IOExternalMethodArguments*args){
+  for(unsigned i=0;i<header.count;i++){
+   uint8_t*entry=copy+sizeof(header)+i*stride;A5NativeSubmitRequest r;memcpy(&r,entry,sizeof(r));
+   bool profile=r.profileID==0||(r.profileID>=99&&r.profileID<=108)||(r.profileID>=200&&r.profileID<=208)||(r.profileID>=300&&r.profileID<=302)||r.profileID==500||r.profileID==501||(r.profileID>=600&&r.profileID<=606)||r.profileID==65536;
+-  if(!a5gpu_valid_header(reinterpret_cast<A5GPUClientHeader*>(&r.header),sizeof(r))||r.reserved||!r.mappingEpoch||r.jobBytes!=A5NativeJobBytes||((r.readSurfaces|r.writeSurfaces|r.readBuffers)&~15u)||!r.writeSurfaces||!profile||!A5NativeSameMapping(&first,&r)||A5NativeCheckJobChain(entry+sizeof(r),r.jobBytes,A5NativeJobVA,r.vertexOffset,r.tilerOffset,r.fragmentOffset,r.profileID==0)<0){kr=kIOReturnBadArgument;break;}
++  if(!a5gpu_valid_header(reinterpret_cast<A5GPUClientHeader*>(&r.header),sizeof(r))||r.reserved||!r.mappingEpoch||r.jobBytes!=A5NativeJobBytes||((r.readSurfaces|r.writeSurfaces|r.readBuffers)&~15u)||!r.writeSurfaces||!profile||!A5NativeSameEpoch(&first,&r)||A5NativeCheckJobChain(entry+sizeof(r),r.jobBytes,A5NativeJobVA,r.vertexOffset,r.tilerOffset,r.fragmentOffset,r.profileID==0)<0){kr=kIOReturnBadArgument;break;}
+   uint32_t reads=0,writes=0,buffers=0;
+   kr=r.mappingEpoch!=fMappingEpoch?kIOReturnNotReady:nativeTokensLocked(r.surfaces,r.buffers,nullptr,r.readSurfaces,r.writeSurfaces,r.readBuffers,&reads,&writes,&buffers);
+   if(kr)break;allReads|=reads;allWrites|=writes;allBuffers|=buffers;
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index 26d2bc1..41898ee 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -88,10 +88,10 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     A5G3DAS1SubmitStatus status=kAS1SubmitCompleted;
+     if (!clear) status=a5g3d_as1_run_job(ctx,gpu,1,
+         r.vertexOffset,out,&out->tilerFence,&started,r.tilerOffset,200000,
+-        chain==1?A5NativePreloadOffset:UINT32_MAX);
++        chain==1?A5NativePreloadOffset:UINT32_MAX,true,false);
+     if (status==kAS1SubmitCompleted)
+         status=a5g3d_as1_run_job(ctx,gpu,0,r.fragmentOffset,out,
+-            &out->fragmentFence,&started,0,200000);
++            &out->fragmentFence,&started,0,200000,UINT32_MAX,true,!clear);
+     if (status==kAS1SubmitCompleted && flushOutput)
+         for (uint32_t i=0;i<4;i++)
+             if ((writes&(1u<<i)) && ctx->surface[i]->memory->performOperation(
+@@ -146,7 +146,8 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+  A5G3DAS1SubmitStatus result=a5g3d_as1_submit_native_locked(ctx,r,input,reads,writes,buffers,out,reads|writes,buffers,true);
+  IOLockUnlock(lock);return result;
+ }
+-/* Same immutable resource bindings for at most eight snapshots. Host aliases
++/* Stable mapping epoch for at most eight snapshots; each item validates its
++ * own resource tokens and physical uses. Host aliases
+  * are cleaned once, GPU jobs run in order, and CPU aliases reconcile at end. */
+ void a5g3d_as1_submit_native_batch(A5G3DAS1Context*ctx,const uint8_t*items,
+  const A5NativePhysicalUse*uses,unsigned count,uint32_t reads,uint32_t writes,uint32_t buffers,A5NativeBatchResult*out){

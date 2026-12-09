@@ -1,0 +1,16 @@
+a3xelte: port of A5 donor 0222 (donor 0222) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
+index 03c8a54..52dea86 100644
+--- a/bsd/kern/a5xelte_metal_bundle_installer.inc
++++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
+@@ -309,6 +309,7 @@ a5metal_install_path_allowed(const char *path)
+ 	    !strcmp(path, "/System/Library/Extensions/A5MaliMetal.bundle/A5MaliMetal") ||
+ 	    !strcmp(path, "/System/Library/Extensions/A5MaliMetal.bundle/Info.plist") ||
+ 	    !strcmp(path, "/System/Library/Extensions/A5MaliMetal.bundle/_CodeSignature/CodeResources") ||
++	    !strcmp(path, "/usr/libexec/a5poster-bootstrap.dylib") ||
+ 	    !strcmp(path, "/usr/libexec/a5mali-metal-probe") ||
+ 	    !strcmp(path, "/System/Library/LaunchDaemons/com.orhunnx.a5mali-metal-probe.plist") ||
+ 	    !strcmp(path, "/System/Library/xpc/launchd.plist") ||

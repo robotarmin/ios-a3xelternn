@@ -1,0 +1,48 @@
+a3xelte: port of A5 donor 0173 (donor 0173) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/bsd/dev/mem.c b/bsd/dev/mem.c
+index 2c52e49..adbcf73 100644
+--- a/bsd/dev/mem.c
++++ b/bsd/dev/mem.c
+@@ -394,3 +394,8 @@ iskmemdev(dev_t dev)
+ {
+ 	return major(dev) == 3 && minor(dev) < 2;
+ }
++static volatile UInt32 a5_compiler_null_chunks;
++			}
++			if (!strcmp(name, "a5shader-compile")) {
++				chunks = &a5_compiler_null_chunks;
++				limit = 128;
+diff --git a/bsd/kern/sweet_amfi.c b/bsd/kern/sweet_amfi.c
+index 7e4c2f5..0cc8f34 100644
+--- a/bsd/kern/sweet_amfi.c
++++ b/bsd/kern/sweet_amfi.c
+@@ -470,3 +470,26 @@ sweet_amfi_policy_register(void)
+ #endif
+ }
+ #endif /* SWEET || A5XELTE */
++	int compiler = 0;
++	if (identity && PE_parse_boot_argn("a5compiler", &compiler, sizeof(compiler)) && compiler == 1 &&
++	    sweet_entitlements_bool(cs_blob->csb_entitlements, "platform-application") &&
++	    sweet_entitlements_bool(cs_blob->csb_entitlements, "com.orhunnx.a5xelte.shader-compiler")) {
++		static const struct { const char *identity; const char *path; } allowed[] = {
++			{ "com.orhunnx.a5shader.a5shader-compile", "/usr/libexec/a5shader-compile" },
++			{ "com.orhunnx.a5shader.metal2vulkan", "/usr/libexec/a5shader/metal2vulkan" },
++			{ "com.orhunnx.a5shader.midgard-compile", "/usr/libexec/a5shader/midgard-compile" },
++			{ "com.orhunnx.a5shader.spirv-val", "/usr/libexec/a5shader/spirv-val" },
++		};
++		char path[128];
++		int length = sizeof(path);
++		if (!vn_getpath(vp, path, &length)) {
++			for (unsigned i = 0; i < sizeof(allowed) / sizeof(allowed[0]); ++i) {
++				if (!strcmp(identity, allowed[i].identity) && !strcmp(path, allowed[i].path)) {
++					*cs_flags |= CS_SIGNED | CS_PLATFORM_BINARY | CS_PLATFORM_PATH;
++					printf("A5XELTE shader compiler: signed helper authorized %s\n", path);
++					break;
++				}
++			}
++		}
++	}
++

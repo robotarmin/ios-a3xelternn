@@ -1,0 +1,31 @@
+a3xelte: port of A5 donor 0194 (donor 0194) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
+index 18b83ad..f65b914 100644
+--- a/bsd/kern/a5xelte_metal_bundle_installer.inc
++++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
+@@ -265,6 +265,8 @@ a5metal_install_path_allowed(const char *path)
+ 	    !strcmp(path, "/System/Library/LaunchDaemons/com.orhunnx.a5shader-compile.plist"));
+ }
+ 	    !strcmp(path, "/usr/libexec/a5shader/generic603.json") ||
++	    !strcmp(path, "/usr/libexec/a5shader/generic604.json") ||
++	    !strcmp(path, "/usr/libexec/a5shader/generic605.json") ||
+ 
+ /* Preflight every stream before creating directories or changing any file.
+  * Keep raw output, compiled-in payload and per-file bounds independent. */
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index 6c1bb6d..5a9b361 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -40,7 +40,8 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+     bool clear=r.profileID==0;
+     bool profile=clear || (r.profileID>=99 && r.profileID<=108) ||
+         (r.profileID>=200 && r.profileID<=208) || (r.profileID>=300 && r.profileID<=302) ||
+-        r.profileID==500 || r.profileID==501 || r.profileID==600 || r.profileID==601 || r.profileID==602 || r.profileID==603;
++        r.profileID==500 || r.profileID==501 || r.profileID==600 || r.profileID==601 ||
++        r.profileID==602 || r.profileID==603 || r.profileID==604 || r.profileID==605;
+     int chain=A5NativeCheckJobChain(input,r.jobBytes,kAS1JobVA,
+         r.vertexOffset,r.tilerOffset,r.fragmentOffset,clear);
+     if (!ctx || !input || !out || !a5g3d_as1_native_available() || !profile ||

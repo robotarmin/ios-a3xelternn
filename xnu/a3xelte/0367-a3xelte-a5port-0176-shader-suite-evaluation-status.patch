@@ -1,0 +1,30 @@
+a3xelte: port of A5 donor 0176 (donor 0176) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/iokit/Kernel/arm/A5XELTEShaderSuite.inc b/iokit/Kernel/arm/A5XELTEShaderSuite.inc
+index 15d878c..22d127b 100644
+--- a/iokit/Kernel/arm/A5XELTEShaderSuite.inc
++++ b/iokit/Kernel/arm/A5XELTEShaderSuite.inc
+@@ -175,8 +175,9 @@ static void a5g3d_shader_suite(IOService *service, vm_offset_t gpu,
+         }
+         bool visible = fs == kA5G3DQueueCompleted &&
+             storage->performOperation(kIOMemoryIncoherentIOFlush, kA5G3DDataOffset, kA5SuiteBytes) == kIOReturnSuccess;
+-        bool clean = true, correct = false;
++        bool clean = false, correct = false;
+         if (visible) {
++            clean = true;
+             __sync_synchronize();
+             for (uint32_t i = 0; i < test.immutableCount; ++i)
+                 clean &= hashes[i] == a5suite_hash(data + test.immutable[i].offset, test.immutable[i].bytes);
+@@ -185,8 +186,8 @@ static void a5g3d_shader_suite(IOService *service, vm_offset_t gpu,
+         }
+         bool pass = visible && correct && clean && fd.headerStatus == 1 && !fd.mmuIRQ && !vd.mmuIRQ;
+         passed += pass;
+-        IOLog("A5XELTE G3D SUITE: case=%s vertex_fence=%llu status=%u fragment_fence=%llu status=%u header=%08x mmu=%08x immutable=%u pass=%u\n",
+-            test.name, vd.fence, vs, fd.fence, fs, fd.headerStatus, vd.mmuIRQ | fd.mmuIRQ, clean, pass);
++        IOLog("A5XELTE G3D SUITE: case=%s vertex_fence=%llu status=%u fragment_fence=%llu status=%u header=%08x mmu=%08x evaluated=%u immutable=%u pass=%u\n",
++            test.name, vd.fence, vs, fd.fence, fs, fd.headerStatus, vd.mmuIRQ | fd.mmuIRQ, visible, clean, pass);
+         if (gA5G3DQueueState != 0) break;
+     }
+     service->setProperty("A5G3DShaderSuitePassed", passed, 32);

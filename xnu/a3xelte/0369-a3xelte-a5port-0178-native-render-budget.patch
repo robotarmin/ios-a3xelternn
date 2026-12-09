@@ -1,0 +1,53 @@
+a3xelte: port of A5 donor 0178 (donor 0178) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index 156728c..04ad2b6 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -558,7 +558,8 @@ a5g3d_as1_rect(const A5G3DAS1Rect &rect)
+ static A5G3DAS1SubmitStatus
+ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+     uint32_t slot, uint32_t jobOffset, A5G3DAS1Completion *completion,
+-    uint64_t *fence, bool *started, uint32_t linkedJobOffset)
++    uint64_t *fence, bool *started, uint32_t linkedJobOffset,
++    uint32_t pollBudget = 20000)
+ {
+     if (linkedJobOffset &&
+         (linkedJobOffset >= kAS1JobBytes - 16 ||
+@@ -607,7 +608,7 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+     *started = true;
+     a5g3d_as1_write(gpu, slotBase + 0x60, 1u);
+     uint32_t jobIRQ = 0, mmuIRQ = 0, gpuIRQ = 0;
+-    for (unsigned i = 0; i < 20000; ++i) {
++    for (unsigned i = 0; i < pollBudget; ++i) {
+         jobIRQ = a5g3d_as1_read(gpu, 0x1000);
+         mmuIRQ = a5g3d_as1_read(gpu, 0x2000);
+         gpuIRQ = a5g3d_as1_read(gpu, 0x20);
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index ae3e3c4..fa45d65 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -95,6 +95,8 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+     if (!a5g3d_queue_acquire_runtime(&owner,&token,&as0,&gpu)) {
+         IOLockUnlock(lock);return kAS1SubmitBusy;
+     }
++    /* Nominal native poll delay budget is 2s plus MMIO/loop overhead. Existing
++     * typed operations retain their 200ms delay budget; faults stop immediately. */
+     bool started=false;
+     if (a5g3d_as1_read(gpu,0x100)!=3 || a5g3d_as1_read(gpu,0x104)!=0 ||
+         (a5g3d_as1_read(gpu,0x140)&~3u) || a5g3d_as1_read(gpu,0x144)) {
+@@ -103,10 +105,10 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+     }
+     A5G3DAS1SubmitStatus status=kAS1SubmitCompleted;
+     if (!clear) status=a5g3d_as1_run_job(ctx,gpu,1,
+-        r.vertexOffset,out,&out->tilerFence,&started,r.tilerOffset);
++        r.vertexOffset,out,&out->tilerFence,&started,r.tilerOffset,200000);
+     if (status==kAS1SubmitCompleted)
+         status=a5g3d_as1_run_job(ctx,gpu,0,r.fragmentOffset,out,
+-            &out->fragmentFence,&started,0);
++            &out->fragmentFence,&started,0,200000);
+     if (status==kAS1SubmitCompleted)
+         for (uint32_t i=0;i<4;i++)
+             if ((writes&(1u<<i)) && ctx->surface[i]->memory->performOperation(

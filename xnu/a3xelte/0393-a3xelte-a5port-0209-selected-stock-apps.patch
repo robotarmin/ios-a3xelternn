@@ -1,0 +1,28 @@
+a3xelte: port of A5 donor 0209 (donor 0209) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
+index 1cdbb9e..020fe8d 100644
+--- a/bsd/kern/a5xelte_metal_bundle_installer.inc
++++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
+@@ -187,7 +187,7 @@ a5metal_install_stream_next(struct a5metal_install_stream *stream,
+ 	}
+ }
+ 
+-/* Only the six display-related bundles selected by the user. This is not a
++/* Only the six display bundles and three explicitly selected stock apps. Not a
+  * general Applications or root filesystem archive extractor. */
+ static bool
+ a5metal_install_app_path(const char *path, bool directory)
+@@ -195,7 +195,9 @@ a5metal_install_app_path(const char *path, bool directory)
+ 	static const char *const roots[] = {
+ 		"/Applications/PosterBoard.app", "/Applications/PaperBoard.app",
+ 		"/Applications/PreBoard.app", "/Applications/InputUI.app",
+-		"/Applications/MediaRemoteUI.app", "/Applications/ClockAngel.app"
++		"/Applications/MediaRemoteUI.app", "/Applications/ClockAngel.app",
++		"/Applications/Preferences.app", "/Applications/MobileTimer.app",
++		"/Applications/MobileSafari.app"
+ 	};
+ 	if (!path || path[0] != '/' || !path[1] || strnlen(path, MAXPATHLEN) == MAXPATHLEN) {
+ 		return false;

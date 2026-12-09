@@ -1,0 +1,16 @@
+a3xelte: port of A5 donor 0217 (0217 proto fix) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.h b/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
+index 9fe612e..4e4c75b 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
++++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
+@@ -15,6 +15,6 @@ enum A5G3DFramePresentStatus {
+ };
+ 
+ /* Only accepts a complete, one-layer 720x1280 BGRA producer surface (A3; A5: 1080x1920). */
+-A5G3DFramePresentStatus a5g3d_frame_present(SweetSurface *source);
++A5G3DFramePresentStatus a5g3d_frame_present(SweetSurface *source,uint64_t *copiedBytes,uint64_t panelEpoch);
+ #endif
+ #endif

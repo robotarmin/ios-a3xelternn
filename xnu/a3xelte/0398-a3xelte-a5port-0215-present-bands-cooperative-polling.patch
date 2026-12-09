@@ -1,0 +1,309 @@
+a3xelte: port of A5 donor 0215 (donor 0215 (ported)) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index 5936895..44f30a5 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -22,6 +22,7 @@
+ #include <IOKit/IOService.h>
+ #include <IOKit/IOKitKeys.h>
+ #include <IOKit/IOLib.h>
++#include "A5XELTEGPUPoll.h"
+ #include <IOKit/IOBufferMemoryDescriptor.h>
+ #include <pexpert/pexpert.h>
+ #include <vm/memory_types.h>
+@@ -411,13 +412,13 @@ a5g3d_queue_submit(IOService *service, vm_offset_t gpu,
+     a5g3d_write32(gpu, slotBase + 0x60, 1); /* JS_COMMAND_NEXT = START */
+ 
+     uint32_t jobIRQ = 0, mmuIRQ = 0, gpuIRQ = 0;
+-    for (unsigned i = 0; i < 20000; ++i) {
++    for (unsigned waitedUS = 0; waitedUS < 200000;) {
+         jobIRQ = a5g3d_read32(gpu, 0x1000);
+         mmuIRQ = a5g3d_read32(gpu, 0x2000);
+         gpuIRQ = a5g3d_read32(gpu, 0x20);
+         if ((jobIRQ & slotMask) || mmuIRQ || (gpuIRQ & 0x81))
+             break;
+-        IODelay(10);
++        a5g3d_poll_pause(&waitedUS,200000);
+     }
+     if (!((jobIRQ & slotMask) || mmuIRQ || (gpuIRQ & 0x81))) {
+         a5g3d_queue_capture_fault(gpu, slot, fence, "poll-timeout",
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index d70214f..e99c3d2 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -10,6 +10,7 @@
+ #include "midgard_encode.h"
+ #include "SweetSurface.h"
+ #include <IOKit/IOLib.h>
++#include "A5XELTEGPUPoll.h"
+ #include <pexpert/pexpert.h>
+ #include <IOKit/IOLocks.h>
+ #include <IOKit/IOBufferMemoryDescriptor.h>
+@@ -625,13 +626,13 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+     *started = true;
+     a5g3d_as1_write(gpu, slotBase + 0x60, 1u);
+     uint32_t jobIRQ = 0, mmuIRQ = 0, gpuIRQ = 0;
+-    for (unsigned i = 0; i < pollBudget; ++i) {
++    for (unsigned waitedUS = 0; waitedUS < pollBudget*10u;) {
+         jobIRQ = a5g3d_as1_read(gpu, 0x1000);
+         mmuIRQ = a5g3d_as1_read(gpu, 0x2000);
+         gpuIRQ = a5g3d_as1_read(gpu, 0x20);
+         if ((jobIRQ & slotMask) || mmuIRQ || (gpuIRQ & 0x81u))
+             break;
+-        IODelay(10);
++        a5g3d_poll_pause(&waitedUS,pollBudget*10u);
+     }
+     if (completion) {
+         completion->jobIRQ = jobIRQ;
+diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
+index 6512704..d6e453a 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp
+@@ -11,7 +11,9 @@
+ #include "A5XELTEGPUQueue.h"
+ #include "SweetSurface.h"
+ #include <IOKit/IOLib.h>
++#include <pexpert/pexpert.h>
+ #include <libkern/c++/OSNumber.h>
++#include "A5XELTEPresentBand.h"
+ 
+ static const uint32_t kData = 0x4000;
+ static const uint32_t kFB = 0x100;
+@@ -19,6 +21,10 @@ static const uint32_t kPolygon = 0x1000;
+ static const uint32_t kPrivateVA = 0x02000000;
+ static uint64_t gPresentedFrames;
+ static uint64_t gFallbackFrames;
++static uint8_t *gPanelShadow;
++static bool gPanelShadowValid;
++static uint64_t gBandFrames,gUnchangedFrames,gBandBytes,gComparedFrames;
++void a5g3d_frame_present_invalidate(){gPanelShadowValid=false;}
+ 
+ static inline uint32_t *
+ word_at(uint8_t *bytes, uint32_t offset)
+@@ -27,7 +33,7 @@ word_at(uint8_t *bytes, uint32_t offset)
+ }
+ 
+ static bool
+-prepare_full_frame_fixture(IOBufferMemoryDescriptor *backing)
++prepare_full_frame_fixture(IOBufferMemoryDescriptor *backing,A5PresentBand band)
+ {
+     if (!backing || backing->getLength() < 0x10000 ||
+         !backing->getBytesNoCopy())
+@@ -86,6 +92,7 @@ prepare_full_frame_fixture(IOBufferMemoryDescriptor *backing)
+     fragment[8] = 0;
+     fragment[9] = ((kA5G3DFrameHeight - 1) >> 4) << 16 |
+         ((kA5G3DFrameWidth - 1) >> 4);    /* 79 << 16 | 44 */
++    if(!a5present_scissor(word_at(bytes,0x900),fragment,kA5G3DFrameWidth,kA5G3DFrameHeight,band))return false;
+     bzero(word_at(bytes, kPolygon), 4096);
+     word_at(bytes, kPolygon)[128] = 0xa0000000;
+     bzero(word_at(bytes, 0x300), 16);
+@@ -95,8 +102,9 @@ prepare_full_frame_fixture(IOBufferMemoryDescriptor *backing)
+ }
+ 
+ A5G3DFramePresentStatus
+-a5g3d_frame_present(SweetSurface *source)
++a5g3d_frame_present(SweetSurface *source,uint64_t *copiedBytes)
+ {
++    if(copiedBytes)*copiedBytes=0;
+     /* The 0140 diagnostic must first sample 256 live IOSurface texels
+      * correctly. A green clear or a private red fixture is insufficient. */
+     IOService *probeOwner = nullptr;
+@@ -132,8 +140,30 @@ a5g3d_frame_present(SweetSurface *source)
+ 
+     A5G3DFramePresentStatus result = kA5G3DFramePresentCPUFallback;
+     do {
++        A5PresentBand band={0,kA5G3DFrameHeight};
++        int damage=0;PE_parse_boot_argn("a5fb_damage",&damage,sizeof(damage));
++        const void *pixels=nullptr;
++        bool shadowReady=false;
++        if(damage==1){
++            if(!gPanelShadow)gPanelShadow=static_cast<uint8_t*>(IOMallocData(kA5G3DFramePanelBytes));
++            pixels=reinterpret_cast<const void*>(source->kernelAddress());
++            /* The mapper has validated the exact pinned BGRA allocation.
++             * Invalidate CPU aliases before comparing GPU-produced content. */
++            shadowReady=gPanelShadow && pixels && source->memory->performOperation(
++                kIOMemoryIncoherentIOFlush,0,kA5G3DFrameSourceBytes)==kIOReturnSuccess;
++            if(shadowReady)shadowReady=a5present_band(pixels,source->allocSize,source->bytesPerRow,
++                gPanelShadow,kA5G3DFramePanelBytes,kA5G3DFrameWidth,kA5G3DFrameHeight,gPanelShadowValid,&band);
++            if(!shadowReady){gPanelShadowValid=false;band={0,kA5G3DFrameHeight};}
++            if(shadowReady && band.first==band.end){
++                ++gUnchangedFrames;result=kA5G3DFramePresentUnchanged;
++                if(++gComparedFrames<=8 || !(gComparedFrames&63))IOLog(
++                    "A5XELTE G3D present: compared=%llu partial=%llu unchanged=%llu bytes=%llu rows=0\n",
++                    gComparedFrames,gBandFrames,gUnchangedFrames,gBandBytes);
++                break;
++            }
++        }
+         uint8_t *bytes = static_cast<uint8_t *>(lease.backing->getBytesNoCopy());
+-        if (!prepare_full_frame_fixture(lease.backing))
++        if (!prepare_full_frame_fixture(lease.backing,band))
+             break;
+         const uint32_t shader = *reinterpret_cast<volatile uint32_t *>(
+             lease.gpuMMIO + 0x140);
+@@ -180,6 +210,17 @@ a5g3d_frame_present(SweetSurface *source)
+                     source->id, tilerDone.fence, fragmentDone.fence,
+                     gPresentedFrames);
+             result = kA5G3DFramePresentCompleted;
++            const uint64_t transferred=(uint64_t)kA5G3DFrameWidth*(band.end-band.first)*4;
++            if(copiedBytes)*copiedBytes=transferred;
++            if(shadowReady){
++                a5present_remember(pixels,source->bytesPerRow,gPanelShadow,kA5G3DFrameWidth,band);
++                gPanelShadowValid=true;
++                if(band.first || band.end!=kA5G3DFrameHeight)++gBandFrames;
++                gBandBytes+=transferred;
++                if(++gComparedFrames<=8 || !(gComparedFrames&63))IOLog(
++                    "A5XELTE G3D present: compared=%llu partial=%llu unchanged=%llu bytes=%llu rows=%u..%u\n",
++                    gComparedFrames,gBandFrames,gUnchangedFrames,gBandBytes,band.first,band.end);
++            }else gPanelShadowValid=false;
+         } else if (fragmentStatus == kA5G3DQueueBusy ||
+                    fragmentStatus == kA5G3DQueueInvalid) {
+             /* Rejected before START: the panel was not DMA-written. */
+@@ -192,6 +233,8 @@ a5g3d_frame_present(SweetSurface *source)
+                 fragmentStatus);
+         }
+     } while (false);
++    if(result!=kA5G3DFramePresentCompleted && result!=kA5G3DFramePresentUnchanged)
++        gPanelShadowValid=false;
+     a5g3d_frame_map_end(&lease);
+     return result;
+ }
+diff --git a/iokit/Kernel/arm/A5XELTEGPUFramePresent.h b/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
+index e05d0c2..9fe612e 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
++++ b/iokit/Kernel/arm/A5XELTEGPUFramePresent.h
+@@ -11,6 +11,7 @@ enum A5G3DFramePresentStatus {
+     kA5G3DFramePresentCompleted,
+     kA5G3DFramePresentCPUFallback,
+     kA5G3DFramePresentDMAUncertain,
++    kA5G3DFramePresentUnchanged,
+ };
+ 
+ /* Only accepts a complete, one-layer 720x1280 BGRA producer surface (A3; A5: 1080x1920). */
+diff --git a/iokit/Kernel/arm/A5XELTEGPUPoll.h b/iokit/Kernel/arm/A5XELTEGPUPoll.h
+new file mode 100644
+index 0000000..dbb603a
+--- /dev/null
++++ b/iokit/Kernel/arm/A5XELTEGPUPoll.h
+@@ -0,0 +1,11 @@
++/* Preserve the existing nominal delay budget; yield after a short spin. */
++#ifndef A5XELTE_GPU_POLL_H
++#define A5XELTE_GPU_POLL_H
++static inline void a5g3d_poll_pause(unsigned *elapsedUS,unsigned budgetUS)
++{
++    if(*elapsedUS>=budgetUS)return;
++    unsigned remaining=budgetUS-*elapsedUS;
++    if(*elapsedUS>=200 && remaining>=1000){IOSleep(1);*elapsedUS+=1000;}
++    else {unsigned step=remaining<10?remaining:10;IODelay(step);*elapsedUS+=step;}
++}
++#endif
+diff --git a/iokit/Kernel/arm/A5XELTEPresentBand.h b/iokit/Kernel/arm/A5XELTEPresentBand.h
+new file mode 100644
+index 0000000..2696915
+--- /dev/null
++++ b/iokit/Kernel/arm/A5XELTEPresentBand.h
+@@ -0,0 +1,51 @@
++/* Exact row comparison: no probabilistic hashes or guessed damage metadata. */
++#ifndef A5XELTE_PRESENT_BAND_H
++#define A5XELTE_PRESENT_BAND_H
++#include <stdint.h>
++#include <stddef.h>
++#include <string.h>
++#include <stdbool.h>
++typedef struct { uint32_t first, end; } A5PresentBand;
++static inline bool a5present_span(size_t bytes,uint32_t width,uint32_t height,uint32_t stride)
++{
++    return width && height && width<=2048 && height<=2048 &&
++        stride>=width*4 && (uint64_t)(height-1)*stride+width*4<=bytes;
++}
++static inline bool a5present_band(const void *source,size_t sourceBytes,uint32_t stride,
++    const void *shadow,size_t shadowBytes,uint32_t width,uint32_t height,bool valid,A5PresentBand *band)
++{
++    if(!source || !shadow || !band || !a5present_span(sourceBytes,width,height,stride) ||
++        !a5present_span(shadowBytes,width,height,width*4))return false;
++    band->first=0;band->end=height;
++    if(!valid)return true;
++    uint32_t first=height,end=0;
++    for(uint32_t y=0;y<height;y++)
++        if(memcmp((const uint8_t*)source+(size_t)y*stride,
++            (const uint8_t*)shadow+(size_t)y*width*4,width*4)){
++            if(first==height)first=y;end=y+1;
++        }
++    if(!end){band->first=band->end=0;return true;}
++    band->first=first&~15u;band->end=(end+15u)&~15u;
++    if(band->end>height)band->end=height;
++    return true;
++}
++static inline void a5present_remember(const void *source,uint32_t stride,void *shadow,
++    uint32_t width,A5PresentBand band)
++{
++    for(uint32_t y=band.first;y<band.end;y++)
++        memcpy((uint8_t*)shadow+(size_t)y*width*4,
++            (const uint8_t*)source+(size_t)y*stride,width*4);
++}
++static inline bool a5present_scissor(uint32_t *viewport,uint32_t *fragment,
++    uint32_t width,uint32_t height,A5PresentBand band)
++{
++    if(!viewport||!fragment||!width||width>2048||!height||height>2048||
++        band.first>=band.end||band.end>height||(band.first&15u)||
++        ((band.end&15u)&&band.end!=height))return false;
++    viewport[6]=band.first<<16;
++    viewport[7]=(width-1)|((band.end-1)<<16);
++    fragment[8]=(band.first>>4)<<16;
++    fragment[9]=((width-1)>>4)|(((band.end-1)>>4)<<16);
++    return true;
++}
++#endif
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index 9d39621..e0bd55c 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -523,6 +523,9 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+ 		}
+ 		IOLockUnlock(fb->fLock);
+ 		if (step <= 6) {
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++			a5g3d_frame_present_invalidate();
++#endif
+ 			for (uint32_t y = 0; y < fb->fHeight; y++) {
+ 				volatile uint32_t *row = (volatile uint32_t *)(fb->fPixels + (uint64_t)y * fb->fRowBytes);
+ 				for (uint32_t x = 0; x < fb->fWidth; x++) {
+@@ -800,8 +803,9 @@ AppleCLCD::present(const uint8_t *rec, bool *complete)
+ 				/* The 0140 live tile test must establish a correct
+ 				 * arbitrary-color sample before the full-panel job. */
+ 				a5g3d_resource_probe_swap(s->id);
++				uint64_t gpuCopied=0;
+ 				const A5G3DFramePresentStatus status =
+-				    a5g3d_frame_present(s);
++				    a5g3d_frame_present(s,&gpuCopied);
+ 				/* The panel mapping is write-combined (no cached CPU alias).
+ 				 * At terminal completion compare a bounded grid read-only. */
+ 				static uint32_t pixelReports = 0; /* framebuffer workloop */
+@@ -818,12 +822,13 @@ AppleCLCD::present(const uint8_t *rec, bool *complete)
+ 					++pixelReports;
+ 				}
+ 				s->release();
++				if(status==kA5G3DFramePresentUnchanged)return 0;
+ 				if (status == kA5G3DFramePresentCompleted) {
+ 					if (fPerfLog) {
+ 						fPerfGPUFrames++;
+-						fPerfGPUBytes += (uint64_t)fWidth * fHeight * 4;
++						fPerfGPUBytes += gpuCopied;
+ 					}
+-					return (uint64_t)fWidth * fHeight * 4;
++					return gpuCopied;
+ 				}
+ 				if (status == kA5G3DFramePresentDMAUncertain) {
+ 					fGPUUncertain = true;
+@@ -848,6 +853,9 @@ AppleCLCD::present(const uint8_t *rec, bool *complete)
+ 	}
+ #endif
+ 
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	a5g3d_frame_present_invalidate();
++#endif
+ 	for (uint32_t layer = 0; layer < SWEET_FB_LAYERS; layer++) {
+ 		uint32_t id = get32(rec, 0x54 + 4 * layer);
+ 		const uint8_t *a = rec + 0x64 + 16 * layer;

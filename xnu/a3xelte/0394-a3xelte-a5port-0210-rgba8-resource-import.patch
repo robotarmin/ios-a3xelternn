@@ -1,0 +1,16 @@
+a3xelte: port of A5 donor 0210 (donor 0210) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUResources.h b/iokit/Kernel/arm/A5XELTEGPUResources.h
+index 845afdb..a5b4481 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUResources.h
++++ b/iokit/Kernel/arm/A5XELTEGPUResources.h
+@@ -27,6 +27,7 @@ enum A5G3DResourceStatus {
+ static inline uint32_t a5g3d_resource_format_bytes(uint32_t code)
+ {
+     switch (code) {
++    case 0x52474241: return 4; /* RGBA8Unorm: distinct byte order */
+     case 0x42475241: return 4; /* BGRA8Unorm */
+     case 0x52476841: return 8; /* RGBA16Float */
+     case 0x41303038: return 1; /* A8Unorm, private A008 alpha identity */

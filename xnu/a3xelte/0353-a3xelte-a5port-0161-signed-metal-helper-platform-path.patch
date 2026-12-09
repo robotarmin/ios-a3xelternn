@@ -1,0 +1,43 @@
+a3xelte: port of A5 donor 0161 (donor 0161) onto the A3 series
+
+Applied in order after 0338 (fuzzy context match where the A3 code differs; 0215 hand-ported to 720x1280).
+
+diff --git a/bsd/kern/sweet_amfi.c b/bsd/kern/sweet_amfi.c
+index 5a7a9f4..7e4c2f5 100644
+--- a/bsd/kern/sweet_amfi.c
++++ b/bsd/kern/sweet_amfi.c
+@@ -41,6 +41,7 @@
+ #include <sys/ubc_internal.h>
+ #include <sys/vnode.h>
+ #include <security/mac_policy.h>
++#include <pexpert/pexpert.h>
+ 
+ /* iokit/Kernel/arm/SweetEntitlements.cpp */
+ void *sweet_entitlements_create(const CS_GenericBlob *blob, size_t blob_len);
+@@ -288,6 +289,26 @@ sweet_amfi_vnode_check_signature(struct vnode *vp, __unused struct label *label,
+ 	if (cs_blob != cs_blob->csb_ro_addr && cs_blob->csb_entitlements == NULL) {
+ 		sweet_amfi_attach_entitlements(cs_blob);
+ 	}
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	/* The local helper can execute from a non-rootfs service mount after
++	 * launchd's mount phase. Authorize only this opt-in, signed helper path
++	 * with its fixed identity and both explicit entitlements. */
++	int metal = 0;
++	const char *identity = csblob_get_identity(cs_blob);
++	if (identity && !strcmp(identity, "com.orhunnx.a5mali-metal-probe") &&
++	    PE_parse_boot_argn("a5metal", &metal, sizeof(metal)) && metal == 1 &&
++	    sweet_entitlements_bool(cs_blob->csb_entitlements, "platform-application") &&
++	    sweet_entitlements_bool(cs_blob->csb_entitlements,
++	    "com.orhunnx.a5xelte.gpu-resource-client")) {
++		char path[128];
++		int length = sizeof(path);
++		if (!vn_getpath(vp, path, &length) &&
++		    !strcmp(path, "/usr/libexec/a5mali-metal-probe")) {
++			*cs_flags |= CS_SIGNED | CS_PLATFORM_BINARY | CS_PLATFORM_PATH;
++			printf("A5XELTE Metal: signed local probe platform authorization\n");
++		}
++	}
++#endif
+ 	return 0;
+ }
+ 
