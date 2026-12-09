@@ -1,0 +1,83 @@
+a3xelte: log the eMMC bus mode S-Boot leaves and the PIO throughput
+
+Boot 16: the GPU now draws, but apps take long to load. The eMMC driver moves
+every byte by polled PIO on whatever clock/width/timing S-Boot left; it logged
+none of that. TWRP's Linux runs the same card 8-bit, 1.8 V, HS400/DDR200
+enhanced strobe (DTS dwmmc0) and reads p23 at ~238 MB/s with dd.
+
+- At map time: CLKDIV, CLKSRC, CTYPE, UHS_REG, CLKSEL and the Exynos DDR200
+  registers (both 0x110/0x114 and 0x180/0x184 layouts), VERID.
+- Per transfer: bytes and time spent in emmc_xfer for reads and writes; one
+  line per 32 MiB read with KB/s, commands and average size.
+
+Read-only diagnostics; no bus, clock or card mode change.
+
+diff --git a/bsd/dev/a5xelte_emmc.c b/bsd/dev/a5xelte_emmc.c
+index ea27188..712d718 100644
+--- a/bsd/dev/a5xelte_emmc.c
++++ b/bsd/dev/a5xelte_emmc.c
+@@ -110,6 +110,34 @@ emmc_wr(uint32_t off, uint32_t value)
+  */
+ #define EMMC_MAX_XFER_SECTORS 256u
+ static bool emmc_multi = true;
++/* a3xelte 0323: throughput of the polled PIO path, one line per 32 MiB read. */
++static uint64_t emmc_st_rbytes, emmc_st_rticks, emmc_st_wbytes, emmc_st_wticks;
++static uint32_t emmc_st_rcmds, emmc_st_wcmds;
++static uint64_t emmc_st_next = 32ull << 20;
++
++static void
++emmc_stats_note(bool write, uint32_t nsect, uint64_t t0)
++{
++	uint64_t dt = mach_absolute_time() - t0;
++	if (write) {
++		emmc_st_wbytes += nsect * 512ull; emmc_st_wticks += dt; emmc_st_wcmds++;
++		return;
++	}
++	emmc_st_rbytes += nsect * 512ull; emmc_st_rticks += dt; emmc_st_rcmds++;
++	if (emmc_st_rbytes < emmc_st_next) {
++		return;
++	}
++	emmc_st_next = emmc_st_rbytes + (32ull << 20);
++	uint64_t rns = 0, wns = 0;
++	absolutetime_to_nanoseconds(emmc_st_rticks, &rns);
++	absolutetime_to_nanoseconds(emmc_st_wticks, &wns);
++	printf("A3XELTE eMMC: read %llu KiB in %llu ms (%llu KB/s, %u cmds, avg %llu KiB); "
++	    "write %llu KiB in %llu ms (%llu KB/s, %u cmds)\n",
++	    emmc_st_rbytes >> 10, rns / 1000000, rns ? emmc_st_rbytes * 1000000ull / rns : 0,
++	    emmc_st_rcmds, emmc_st_rcmds ? (emmc_st_rbytes >> 10) / emmc_st_rcmds : 0,
++	    emmc_st_wbytes >> 10, wns / 1000000, wns ? emmc_st_wbytes * 1000000ull / wns : 0,
++	    emmc_st_wcmds);
++}
+ static bool emmc_multi_read_noted, emmc_multi_write_noted;
+ 
+ static uint64_t
+@@ -240,6 +268,7 @@ emmc_xfer(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 	if (write && !emmc_write_allowed(lba, nsect)) {
+ 		return EROFS;
+ 	}
++	const uint64_t st_t0 = mach_absolute_time();
+ 	error = emmc_host_check(&unit, &data_off);
+ 	if (error) {
+ 		return error;
+@@ -348,6 +377,9 @@ emmc_xfer(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 			    opcode, lba, nsect);
+ 		}
+ 	}
++	if (!error) {
++		emmc_stats_note(write, nsect, st_t0);
++	}
+ out:
+ 	emmc_wr(EMMC_RINTSTS, 0xffffffffu);
+ 	emmc_wr(EMMC_INTMASK, ints);
+@@ -524,6 +556,11 @@ emmc_map_host(void)
+ 	printf("A5XELTE eMMC: host ctrl=%x status=%x clk=%x hcon=%x\n",
+ 	    emmc_rd(EMMC_CTRL), emmc_rd(EMMC_STATUS),
+ 	    emmc_rd(EMMC_CLKENA), emmc_rd(EMMC_HCON));
++	/* a3xelte 0323: the bus mode S-Boot left (dw_mmc.h / dw_mmc-exynos.h offsets). */
++	printf("A3XELTE eMMC: clkdiv=%x clksrc=%x ctype=%x uhs=%x clksel=%x ddr200 110=%x 114=%x 180=%x 184=%x ver=%x\n",
++	    emmc_rd(0x008u), emmc_rd(0x00cu), emmc_rd(0x018u), emmc_rd(0x074u),
++	    emmc_rd(EMMC_CLKSEL), emmc_rd(0x110u), emmc_rd(0x114u), emmc_rd(0x180u),
++	    emmc_rd(0x184u), emmc_rd(EMMC_VERID));
+ 	return 0;
+ }
+ 
