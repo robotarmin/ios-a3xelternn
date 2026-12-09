@@ -8,22 +8,21 @@ Current milestone: **M0 (Setup) complete** (2026-12-08). The project is now a fo
 (branch `a3xelte`, see `docs/a3xelte-port-plan.md`). A1 done on hardware, including hang → watchdog → TWRP. A2: XNU entry marker seen on hardware.
 Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our SM-A310F counts here.
 
-**Handoff (2026-12-09, after boot 10).** Boot 9 (`hwlogs/a4-ldo33-20261209-090059`): LDO33 on
-(readback `0xfc`), IST3032C still NACKs; iOS stalled on the Apple logo, no `exec PosterBoard` in 9 min.
-Boot 10 (`hwlogs/a4-nopmic-20261209-091430`, BOOT p10 `08a13aa2…` = boot 9 with `a3touchpwr=0`,
-same root `6ec06103…`): also no `exec PosterBoard` in 6 min (4 swaps), PMIC untouched → the stall comes
-from the root, most likely cd05963 (it also dropped `fairplaydeviceidentityd`). Boots 7/8 had
-`exec PosterBoard` within 2–4 min (boots 4, 7, 8 each exec it once). This is only a progress
-marker: SpringBoard launches PosterBoard while it builds the lock screen. PosterBoard itself has never
-been shown to work here (no wallpaper, black background in boot 7; the A5 donor's PosterBoard traps on
-switcher-state assertions, `A5XELTE_PROGRESS.md:570,1009`). Revert: `tools/a3xelte-a4-root.sh` restores the three jobs from the stock
-`launchd.plist` (commit `7ccef18`); root `53ab4359…` being written to USERDATA (`out/a4/flash-userdata6.log`).
-**Done 09:4x:** USERDATA = `53ab4359…` (all 57 chunks verified, `out/a4/flash-userdata6.log`). Commit `57f9cd3`
-adds `0313` (touch bus diagnostics, `a3touchdiag=1`: pin drive/readback, bit-bang address scan,
-controller trace, L28/L29 read) and `0314` (process sampler, `sweetsample=SpringBoard,backboardd`);
-CI run 48261028662. Plan: boot 11 = restored root + that kernel + boot 9 cmdline + `a3touchdiag=1
-sweetsample=SpringBoard,backboardd`. Was: boot 11 with the restored root and BOOT p10 unchanged (`a3touchpwr=0`); expect `exec PosterBoard`
-(SpringBoard reaching lock-screen setup) by ~4 min and the owner seeing the lock screen. Then `a3touchpwr=2` again with the good root; touch NACK is still open (reset order / other supply).
+**Handoff (2026-12-09, after boot 11).** Boot 11 (`hwlogs/a4-diag-20261209-094114`, kernel run
+48261028662 = 0313+0314, BOOT `9fbf995d…`, restored root `53ab4359…`, `a3touchpwr=2 a3touchdiag=1
+sweetsample=SpringBoard,backboardd`): **still stuck on the Apple logo** (owner; 5 swaps in 7 dumps,
+no `exec PosterBoard`) with the bluetoothd/fairplayd jobs back, so cd05963 is **not** the cause
+(earlier guess withdrawn). Owner pressed keys: 76 key events reached HID, no change, so the
+"waits for a key press" guess is also withdrawn. Sampler: SpringBoard main thread (t0) shows the same
+backtrace in samples 2-6 (pc 0x1c5f6dad0, bt 0x1855e57b8 0x18554cbc0 0x185612238 …, slide 0x395c000);
+not symbolicated yet: `tools/sweet-crash.py` needs `ipsw`, not installed (download blocked by the
+agent's permission check; owner to decide). Unexplained: boots 4-8 reached `exec PosterBoard`.
+Touch (TDIAG): we own the pads (each line drives low and reads back, rises in <1 us); bit-bang scan
+0x08-0x77, both pin orders, 5 and 50 us steps: **no ACK at any address** with LDO33 on; controller
+never changes the pad levels (0 transitions, `stat=0xf0` no pending) with IICCON 0xe3 or 0xaa.
+PMIC read only: **L28CTRL=0x28, L29CTRL=0x3c: LDO28 (vtouch_2.8v) and LDO29 (vtouch_3.3v) are OFF in
+XNU, ON in TWRP** (stock driver users: ABOV touch keys, `abov_touchkey.c:1563-1568`). Next candidate:
+enable LDO28 and LDO29 too (needs owner approval: new PMIC writes 0x49 |= 0xc0, 0x4a |= 0xc0).
 
 | Area | State | Evidence |
 |---|---|---|
