@@ -1,0 +1,89 @@
+a3xelte: eMMC IDMAC interrupt enable back to 0x103, DMA survives single failures; Wi-Fi block sizes before the bus self-tests
+
+Boot 24 (0334):
+- eMMC: the first single-sector DMA read timed out (rint 0x2c, DTO set, data left in the
+  FIFO, IDSTS 0) and the driver went to PIO for the rest of the boot: reads at 6 MB/s
+  instead of 47. 0333 had set IDINTEN 0 with emmcirq; every boot before ran with 0x103.
+  IDINTEN is 0x103 again (the boot 23 interrupt storm stays fixed: CTRL INT_ENABLE is only
+  set around the sleep and the handler clears it). A failed DMA command is redone in PIO;
+  DMA is only switched off after 8 failures.
+- Wi-Fi: the F1 block-mode self-test ran before FBR 0x110/0x210 set the block sizes; the
+  card answered with a data CRC error and stayed in TRN state (R5 0x28) for every later
+  command, so stage 2 never ran. The block sizes are written before w_bus_4bit/w_bus_fast,
+  and after a failed block test the card is aborted and checked (no DMA test if stuck).
+  26 MHz failed on all 8 sample phases; 13 MHz (all phases pass) is used.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 49caa85..5ff7f52 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -2938,7 +2938,14 @@ w_bus_fast(void)
+ 		w_f1_blocks = true;
+ 		if (!w_read_ok()) {
+ 			w_f1_blocks = false;
+-			printf("A3XELTE WIFI: F1 block mode self-test failed; 64-byte pieces\n");
++			/* make sure the card left the failed transfer (abort F1 again) before going on */
++			w_host_recover(1);
++			bool alive = w_read_ok();
++			printf("A3XELTE WIFI: F1 block mode self-test failed; 64-byte pieces (bus %s)\n",
++			    alive ? "fine" : "STUCK");
++			if (!alive) {
++				return;                                        /* no DMA test on a stuck card */
++			}
+ 		} else {
+ 			printf("A3XELTE WIFI: F1 block mode on (2 KiB per CMD53)\n");
+ 		}
+@@ -2984,12 +2991,14 @@ w_stage2(void)
+ 	}
+ 	printf("A3XELTE WIFI: stage 2 (0330): firmware %u bytes, NVRAM source %u bytes\n", fwlen, nvsrclen);
+ 	w_win = 0xffffffffu;
+-	w_bus_4bit();
+-	/* F1 block size 64, F2 512 (FBR 0x110/0x210) */
++	/* F1 block size 64, F2 512 (FBR 0x110/0x210). 0335: before w_bus_4bit/w_bus_fast - boot 24
++	 * ran the F1 block-mode self-test before this, got a data CRC error (the card still had its
++	 * default block size) and the card stayed in TRN state (R5 0x28) for every later command. */
+ 	(void)w_cmd52(true, 0, 0x110, 64, NULL);
+ 	(void)w_cmd52(true, 0, 0x111, 0, NULL);
+ 	(void)w_cmd52(true, 0, 0x210, 0, NULL);
+ 	(void)w_cmd52(true, 0, 0x211, 2, NULL);
++	w_bus_4bit();
+ 	if (w_clk_wait(0x28, 0x40, 100)) {                 /* FORCE_HW_CLKREQ_OFF | ALP_AVAIL_REQ */
+ 		return false;
+ 	}
+diff --git a/bsd/dev/a5xelte_emmc.c b/bsd/dev/a5xelte_emmc.c
+index 6c72578..3e2bff8 100644
+--- a/bsd/dev/a5xelte_emmc.c
++++ b/bsd/dev/a5xelte_emmc.c
+@@ -587,9 +587,11 @@ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 		}
+ 	}
+ 	emmc_wr(EMMC_IDSTS, 0x3ffu);
+-	/* 0329: NI|RI|TI status (CTRL INT_ENABLE stays off: no IRQ). 0333: 0 with emmcirq: the IDMAC
+-	 * status interrupt shares the line, and boot 23 took ~140 interrupts per wait from it. */
+-	emmc_wr(EMMC_IDINTEN, emmc_irq_on ? 0u : 0x103u);
++	/* 0329: NI|RI|TI status. 0333 set 0 with emmcirq (boot 23 IRQ storm), and boot 24's first
++	 * single-sector DMA read then timed out with DTO set and the data left in the FIFO; every
++	 * earlier boot ran with 0x103. 0335: 0x103 again - the storm is gone anyway because CTRL
++	 * INT_ENABLE is only set around the sleep and the handler clears it. */
++	emmc_wr(EMMC_IDINTEN, 0x103u);
+ 	emmc_wr(EMMC_DBADDRL, (uint32_t)(emmc_dma_pa + EMMC_DMA_DESC));
+ 	emmc_wr(EMMC_DBADDRU, (uint32_t)((emmc_dma_pa + EMMC_DMA_DESC) >> 32));
+ 	emmc_wr(EMMC_TMOUT, 0x573177ffu);
+@@ -715,9 +717,14 @@ emmc_xfer(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 			return 0;
+ 		}
+ 		emmc_dma_errors++;
+-		emmc_dma_read_ok = emmc_dma_write_ok = false;
+-		printf("A3XELTE eMMC DMA: %s lba=%u n=%u failed (%d); PIO for the rest of the boot\n",
+-		    write ? "write" : "read", lba, nsect, error);
++		/* 0335: this command is redone in PIO; DMA stays on until 8 failures (boot 24 lost
++		 * DMA for the whole boot - 6 MB/s instead of 47 - after one timeout) */
++		if (emmc_dma_errors >= 8) {
++			emmc_dma_read_ok = emmc_dma_write_ok = false;
++		}
++		printf("A3XELTE eMMC DMA: %s lba=%u n=%u failed (%d, %u so far); %s\n",
++		    write ? "write" : "read", lba, nsect, error, emmc_dma_errors,
++		    emmc_dma_errors >= 8 ? "PIO for the rest of the boot" : "this one in PIO");
+ 	}
+ 	return emmc_xfer_pio(lba, nsect, buf, write);
+ }
