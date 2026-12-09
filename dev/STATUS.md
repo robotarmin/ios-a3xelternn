@@ -258,6 +258,26 @@ abort on an uncaught exception from a main-queue block (reason not captured: the
 Boot 28 (kernel 48425149915, BOOT `dc143007…`, boot 27 cmdline): 0338: PMU alive (res_state 0x0fcefd77 after
 min=max), CMD53 write to SDIO core +0x24 lost (0x5a5a00f0 -> read 0x20000000). `0414`: CMD52 byte-write path, tested
 on SDIO core intmask +0x28, used when CMD53 writes are lost. Boot 29: + `a5uidiag=1`.
+Boot 29 (kernel 48430455641, + `a5uidiag=1`; Wi-Fi lines only in the SYSTEM log, `hwlogs/boot29-sys/`):
+CMD53 writes to SDIO core hostintmask/intmask lost, CMD52 lands (minus read-only bits); 0414's exact-readback test
+kept CMD53. assetsd: `assetsd requires TCCPhotosService access` (tccd: "Failed to issue Sandbox Extension for
+kTCCServicePhotos") - the photo/Collections posters need assetsd; colour wallpapers work. The A5 never fixed this
+either (its 0244/0246 reviews still show it). `0415` logs TCC issue refusals, `0416` picks CMD52 when the register
+changes. Boot 30 (kernel 48433874475, `a3wdt_max=1200`): with CMD52 SOCRAM/D11 RESET_CTL clear for the first time;
+wrapper IOCTL then reads 0 (byte writes seem to become 32-bit writes, last byte wins) and the second reset hangs the
+backplane. TCC: issue arrives as type 0 flags 0 (ABI differs from 0202). `0417`: CMD52 bytes written 3..0; raw TCC
+issue args logged. Kernel run 48435128938 -> boot 31.
+**Every unattended boot now uses `a3wdt_max` (20 min; the phone overheats in iOS) so it returns to TWRP alone.**
+
+Metal userland (`ios-userland.yml`, Intel runner): provider, spirv-val built; Mesa iOS Midgard compilers built;
+host Mesa with the recreated A5 `a5_t720_copy_shader` target + plugin, and metal2vulkan (Rust 1.98, generated
+lock file) in progress. Pipeline captures: iOS and QuartzCore metallib are byte-identical to the A5's, so
+`tools/a3xelte-qc-captures.py` regenerates 0185/0186/0187/0204 byte-exactly (SHA pins match, verified constant
+contract). 0189/0198 (603-605) contents are fixed by their validators but the file layout differs (unknown extra
+field); use content checks there - the downstream SPIR-V/Midgard pins still prove the result. Remaining for full
+Metal: registry inputs (blur/misc/path/raw204/ds4 manifests, generic receipts) + extracted QuartzCore image, then
+`tools/a5mali-compiled-registry.py`, plugin with registry, compiler package, kernel payload via
+`tools/a5xelte-metal-bundle-embed.py` (installs pre-launchd, no root needed on the PC).
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
