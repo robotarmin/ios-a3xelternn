@@ -18,7 +18,11 @@ marker: SpringBoard launches PosterBoard while it builds the lock screen. Poster
 been shown to work here (no wallpaper, black background in boot 7; the A5 donor's PosterBoard traps on
 switcher-state assertions, `A5XELTE_PROGRESS.md:570,1009`). Revert: `tools/a3xelte-a4-root.sh` restores the three jobs from the stock
 `launchd.plist` (commit `7ccef18`); root `53ab4359…` being written to USERDATA (`out/a4/flash-userdata6.log`).
-Next: boot 11 with the restored root and BOOT p10 unchanged (`a3touchpwr=0`); expect `exec PosterBoard`
+**Done 09:4x:** USERDATA = `53ab4359…` (all 57 chunks verified, `out/a4/flash-userdata6.log`). Commit `57f9cd3`
+adds `0313` (touch bus diagnostics, `a3touchdiag=1`: pin drive/readback, bit-bang address scan,
+controller trace, L28/L29 read) and `0314` (process sampler, `sweetsample=SpringBoard,backboardd`);
+CI run 48261028662. Plan: boot 11 = restored root + that kernel + boot 9 cmdline + `a3touchdiag=1
+sweetsample=SpringBoard,backboardd`. Was: boot 11 with the restored root and BOOT p10 unchanged (`a3touchpwr=0`); expect `exec PosterBoard`
 (SpringBoard reaching lock-screen setup) by ~4 min and the owner seeing the lock screen. Then `a3touchpwr=2` again with the good root; touch NACK is still open (reset order / other supply).
 
 | Area | State | Evidence |
