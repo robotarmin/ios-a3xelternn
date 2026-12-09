@@ -134,3 +134,5 @@ xnu/a3xelte/0309-a3xelte-fb-brightness-map.patch
 xnu/a3xelte/0310-a3xelte-touch-bus-diagnostics-bitbang.patch
 xnu/a3xelte/0311-a3xelte-static-battery.patch
 xnu/a3xelte/0312-a3xelte-touch-ldo33-power.patch
+xnu/a3xelte/0313-a3xelte-touch-bus-diagnostics.patch
+xnu/a3xelte/0314-a3xelte-process-sampler.patch

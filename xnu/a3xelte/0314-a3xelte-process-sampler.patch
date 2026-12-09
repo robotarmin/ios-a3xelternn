@@ -1,0 +1,83 @@
+a3xelte: enable the SWEET process sampler on A5XELTE (boot-arg sweetsample=)
+
+Boots 9 and 10 stalled with SpringBoard running and nothing in the log says where.
+bsd/dev/sweet_sample.c (patch 0054) prints user pc/lr/sp and a frame-pointer
+backtrace for every thread of the named processes; its stack walker in
+osfmk/kern/exception.c is already built for A5XELTE, only the sampler thread was
+SWEET-only and was started from the Qualcomm UFS driver. Same idea as the A5
+fork's 0195. On A5XELTE it is off unless sweetsample=Name1,Name2 is given; it is
+started from a3xelte_wdt_start; first sample after 90 s, then every 60 s, 20 at most.
+diff --git a/bsd/dev/sweet_sample.c b/bsd/dev/sweet_sample.c
+--- a/bsd/dev/sweet_sample.c
++++ b/bsd/dev/sweet_sample.c
+@@ -1,4 +1,4 @@
+-#if defined(ARM64_BOARD_CONFIG_SWEET)
++#if defined(ARM64_BOARD_CONFIG_SWEET) || defined(ARM64_BOARD_CONFIG_A5XELTE)
+ /*
+  * SWEET process sampler: where is a daemon stuck?
+  *
+@@ -12,6 +12,8 @@
+  * syscall stub in pc and its caller in lr/bt.
+  *
+  * First sample 90 s after start, then every 120 s, 40 samples at most.
++ * A5XELTE (SM-A310F, patch 0314): off unless boot-arg sweetsample= is given;
++ * started from a3xelte_wdt_start; first sample after 90 s, then every 60 s, 20 at most.
+  */
+ #include <sys/param.h>
+ #include <sys/systm.h>
+@@ -65,17 +67,28 @@
+ sweet_sample_thread(__unused void *arg, __unused wait_result_t wr)
+ {
+ 	static int chan;
++	int interval = 120, samples = 40;
+ 	if (!PE_parse_boot_argn("sweetsample", sweet_sample_names, sizeof(sweet_sample_names))) {
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++		return;
++#else
+ 		strlcpy(sweet_sample_names, "SpringBoard,backboardd", sizeof(sweet_sample_names));
++#endif
+ 	}
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	interval = 60;
++	samples = 20;
++	printf("SMP sampling %s: first after 90 s, every %d s, %d samples\n",
++	    sweet_sample_names, interval, samples);
++#endif
+ 	if (sweet_sample_names[0] == '-') {
+ 		return;
+ 	}
+ 	(void)tsleep(&chan, PZERO, "sweetsmp", 90 * hz);
+-	for (int i = 0; i < 40; i++) {
++	for (int i = 0; i < samples; i++) {
+ 		printf("SMP --- sample %d\n", i);
+ 		proc_iterate(PROC_ALLPROCLIST, sweet_sample_proc, NULL, NULL, NULL);
+-		(void)tsleep(&chan, PZERO, "sweetsmp", 120 * hz);
++		(void)tsleep(&chan, PZERO, "sweetsmp", interval * hz);
+ 	}
+ }
+ 
+@@ -88,4 +101,4 @@
+ 	}
+ }
+ 
+-#endif /* ARM64_BOARD_CONFIG_SWEET */
++#endif /* ARM64_BOARD_CONFIG_SWEET || ARM64_BOARD_CONFIG_A5XELTE */
+diff --git a/bsd/dev/a3xelte_wdt.c b/bsd/dev/a3xelte_wdt.c
+--- a/bsd/dev/a3xelte_wdt.c
++++ b/bsd/dev/a3xelte_wdt.c
+@@ -55,6 +55,7 @@
+ }
+ 
+ void a3xelte_wdt_start(void);
++extern void sweet_sample_start(void);   /* bsd/dev/sweet_sample.c, boot-arg sweetsample= */
+ 
+ void
+ a3xelte_wdt_start(void)
+@@ -67,6 +68,7 @@
+ 		return;
+ 	}
+ 	started = 1;
++	sweet_sample_start();
+ 	(void)PE_parse_boot_argn("a3wdt", &enable, sizeof(enable));
+ 	(void)PE_parse_boot_argn("a3wdt_max", &a3_wdt_max_s, sizeof(a3_wdt_max_s));
+ 	if (!enable) {
