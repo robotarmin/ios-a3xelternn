@@ -144,6 +144,20 @@ handler installed and used: iOS shutdown -> PS_HOLD low, phone stayed on (cable)
 unplugged power-off untested). Wi-Fi stage 2: blobs found, EROM cores CC r49 D11 r39 SDIO r21 CM3 r9 SOCRAM r22
 (+0x135, 0x240), then SOCRAM coreinfo read timed out and the host stayed in HLE -> `0331` (passive before RAM
 sizing as brcmfmac, CMD53 error recovery; USB log restarts from ring start 3 s after alt 1; usblog.sh NM profile).
+`0331` compiled (CI run 48357622856 green), not flashed. `0332` **code written** (not compiled yet; owner:
+"add wifi fully so i can connect from the os"; "fix the apps that didnt install"):
+Wi-Fi stage 3+4 = donor herolte 0314 layers (sweet_net/sweet_sta/sweet_apple80211, SweetWLAN, SweetNetworkStack;
+HackiOS, APSL) on our SDIO driver: en0 in bsdinit_task (address = ADT `/chosen mac-address-wifi0`, the phone's own
+from EFS `/efs/wifi/.mac.info`, read with a read-only noload mount into ignored `out/wifi-fw/mac.txt`), ADT
+`/arm-io/wlan` so launchd starts wifid, service thread (poll 2/10 ms, rx -> en0, tx queue), escan, WPA2-PSK
+(CCMP; CCMP/TKIP group; group-key renewal) and open joins, payload network as standing network; 4-bit SDIO with
+1-bit fallback; block-mode CMD53 for frames > 512 bytes. Expect `A3XELTE WIFI: en0 made`, `4-bit bus`,
+`first scan: 0, N access points`, `station attached, behind en0`, `CONNECTED to ...`, then configd DHCP on en0
+and a Wi-Fi icon. Apps: `a3apps=1` (bsd/dev/a3xelte_apps.c) deletes com.apple.migration.plist after launchd's
+mount phase, only while `/private/var/staged_system_apps` still has apps, so datamigrator/SystemAppMigrator
+installs the 32 apps as after a restore (same idea as untested commit 880028a). Expect one long boot
+(migration + 32 installs) and `A3XELTE APPS: ... removed com.apple.migration.plist: 0`.
+Boot 23 plan: boot 22 cmdline + `a3apps=1`.
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from

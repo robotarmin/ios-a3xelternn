@@ -25,7 +25,11 @@ esac
 python3 "$root/tools/a3xelte-check-lse.py" "$kernel" || { echo "refused: kernel has LSE atomics (A53 traps them)" >&2; exit 1; }
 mkdir -p "$out"
 sh "$root/shim/a3xelte/build-xnu-boot.sh"
-python3 "$root/tools/mkadt_a3xelte.py" "$out/a3xelte.adt" ${A3_DRAM:+--dram "$A3_DRAM"}   # A3_DRAM=BASE:SIZE (hex)
+# Wi-Fi MAC for en0 (a3wifi=1): the phone's own, read from EFS (/efs/wifi/.mac.info) into the
+# ignored ${A3_WIFI_DIR:-out/wifi-fw}/mac.txt; without it the kernel picks a random address.
+wifimac=${A3_WIFI_DIR:-$root/out/wifi-fw}/mac.txt
+python3 "$root/tools/mkadt_a3xelte.py" "$out/a3xelte.adt" ${A3_DRAM:+--dram "$A3_DRAM"} \
+    $( [ -f "$wifimac" ] && printf -- '--wifi-mac %s' "$wifimac" )   # A3_DRAM=BASE:SIZE (hex)
 # A2_RAMDISK=IMAGE: HFS+ RAM disk for rd=md0 (mkpayload adds /chosen/memory-map/RAMDisk).
 # Wi-Fi (a3wifi=1): firmware/NVRAM from the LineageOS vendor tree and an optional network
 # config ("ssid=..." / "psk=..." lines) ride in the payload; out/ is git-ignored.

@@ -1,0 +1,3703 @@
+a3xelte: Wi-Fi for iOS (en0, Apple80211 for wifid); staged apps installed by DataMigration
+
+Wi-Fi: the SWEET/herolte donor's en0 and station layers (xnu 0314, from HackiOS, APSL 2.0:
+sweet_net.c, sweet_sta.c, sweet_apple80211.c, SweetWLAN.cpp, SweetNetworkStack.cpp) on top of
+the BCM43430 SDIO driver. en0 is made in bsdinit_task before launchd with the ADT's
+mac-address-wifi0; the firmware takes it as cur_etheraddr. A service thread polls the chip
+(2/10 ms), passes frames up through en0, runs the host WPA2 4-way and group-key handshakes
+and sends en0's queued frames. wifid's scans are escans, its joins WPA2-PSK (CCMP, CCMP/TKIP
+group) or open. The payload's network config is joined at boot as the standing network.
+SDIO: 4-bit bus (checked, 1-bit fallback); frames over 512 bytes in one block-mode CMD53.
+The stage 2 scan/join/DHCP probe is gone.
+
+Apps: a3apps=1 removes com.apple.migration.plist once the data volume is writable, only while
+/private/var/staged_system_apps still holds apps, so datamigrator runs SystemAppMigrator as
+after a restore (sweet-root-tweaks.py's preset had kept it from ever running).
+
+diff --git a/bsd/conf/files b/bsd/conf/files
+index 0ccf432..139722b 100644
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -112,6 +112,10 @@ bsd/dev/a3xelte_touch.c			standard
+ bsd/dev/a3xelte_wifi.c			standard
+ bsd/dev/a3xelte_usb.c			standard
+ bsd/dev/a3xelte_power.c			standard
++bsd/dev/a3xelte_apps.c			standard
++bsd/dev/sweet_net.c			standard
++bsd/dev/sweet_sta.c			standard
++bsd/dev/sweet_apple80211.c		standard
+ bsd/dev/sweet_sample.c			standard
+ bsd/dev/sweet_keys.c			standard
+ bsd/dev/sweet_touch.c			standard
+diff --git a/bsd/dev/a3xelte_apps.c b/bsd/dev/a3xelte_apps.c
+new file mode 100644
+index 0000000..24274e7
+--- /dev/null
++++ b/bsd/dev/a3xelte_apps.c
+@@ -0,0 +1,112 @@
++/*
++ * a3xelte: let iOS install the staged removable apps itself (patch 0332, opt-in a3apps=1).
++ *
++ * On a restored iPhone, DataMigration's SystemAppMigrator installs the apps in
++ * /private/var/staged_system_apps (Weather, Calculator, Maps, ... 32 on 20H392) through installd
++ * on the first boot, and empties that directory. Our root (tools/sweet-root-tweaks.py, SWEET donor)
++ * presets com.apple.migration LastSystemVersion so DataMigration never runs, so the apps were never
++ * installed (dev/STATUS.md, boot 13: no containers/Bundle/Application, staged dir full).
++ *
++ * TWRP cannot write HFS+, so the kernel does it: once the volume holding the preference is
++ * writable (launchd's mount phase), and only while staged apps are still there, it removes
++ * /private/var/mobile/Library/Preferences/com.apple.migration.plist. com.apple.datamigrator then
++ * finds no LastSystemVersion, migrates as after a restore, and writes the file again when it is done.
++ * Self-limiting: after a finished migration the staged directory is empty and nothing is removed.
++ * Expect one long boot (migration, 32 installs, LaunchServices updates).
++ */
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <sys/errno.h>
++#include <sys/vnode.h>
++#include <sys/mount.h>
++#include <sys/uio.h>
++#include <kern/clock.h>
++#include <kern/thread.h>
++#include <kern/sched_prim.h>
++#include <pexpert/pexpert.h>
++
++extern int unlink1(vfs_context_t, vnode_t, user_addr_t, enum uio_seg, int);
++extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
++extern void thread_deallocate(thread_t);
++void a3xelte_apps_early(void);
++
++static const char a3a_pref[] = "/private/var/mobile/Library/Preferences/com.apple.migration.plist";
++static const char *const a3a_staged[] = {
++	"/private/var/staged_system_apps/MobileTimer.app",
++	"/private/var/staged_system_apps/Weather.app",
++	"/private/var/staged_system_apps/Calculator.app",
++	"/private/var/staged_system_apps/Maps.app",
++	"/private/var/staged_system_apps/VoiceMemos.app",
++	"/private/var/staged_system_apps/Measure.app",
++};
++static int a3a_ev;
++
++static void
++a3a_sleep_ms(unsigned ms)
++{
++	uint64_t deadline;
++	clock_interval_to_deadline(ms, NSEC_PER_MSEC, &deadline);
++	(void)assert_wait_deadline(&a3a_ev, THREAD_UNINT, deadline);
++	thread_block(THREAD_CONTINUE_NULL);
++}
++
++/* 1: exists on a writable volume, 0: exists read-only, -1: does not exist (or no root yet) */
++static int
++a3a_state(const char *path, vfs_context_t ctx)
++{
++	vnode_t vp = NULLVP;
++	if (vnode_lookup(path, 0, &vp, ctx) != 0) {
++		return -1;
++	}
++	int rw = vfs_isrdonly(vnode_mount(vp)) ? 0 : 1;
++	vnode_put(vp);
++	return rw;
++}
++
++static void
++a3a_thread(__unused void *arg, __unused wait_result_t wr)
++{
++	vfs_context_t ctx = vfs_context_kernel();
++	int st = -1;
++	unsigned i;
++	/* up to 10 minutes for launchd's mount phase (the root is read-only until then) */
++	for (i = 0; i < 30000; i++) {
++		st = a3a_state(a3a_pref, ctx);
++		if (st == 1) {
++			break;
++		}
++		a3a_sleep_ms(20);
++	}
++	if (st != 1) {
++		printf("A3XELTE APPS: %s (state %d after %u s): nothing to do\n", st < 0 ? "no com.apple.migration.plist" :
++		    "volume stayed read-only", st, i / 50u);
++		return;
++	}
++	const char *found = NULL;
++	for (unsigned k = 0; k < sizeof(a3a_staged) / sizeof(a3a_staged[0]) && !found; k++) {
++		if (a3a_state(a3a_staged[k], ctx) >= 0) {
++			found = a3a_staged[k];
++		}
++	}
++	if (found == NULL) {
++		printf("A3XELTE APPS: no staged apps left (migration done): com.apple.migration.plist kept\n");
++		return;
++	}
++	int e = unlink1(ctx, NULLVP, CAST_USER_ADDR_T(a3a_pref), UIO_SYSSPACE, 0);
++	printf("A3XELTE APPS: staged apps present (%s), volume writable after %u ms; removed "
++	    "com.apple.migration.plist: %d -> DataMigration installs them this boot\n", found + 32, i * 20u, e);
++}
++
++void
++a3xelte_apps_early(void)
++{
++	uint32_t on = 0;
++	thread_t t;
++	(void)PE_parse_boot_argn("a3apps", &on, sizeof(on));
++	if (!on) {
++		return;
++	}
++	if (kernel_thread_start(a3a_thread, NULL, &t) == KERN_SUCCESS) {
++		thread_deallocate(t);
++	}
++}
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 400dd6d..512d5dc 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -38,6 +38,12 @@
+ #include <mach/mach_time.h>
+ #include <pexpert/device_tree.h>
+ #include <sys/random.h>
++#include <stdarg.h>
++#include <kern/locks.h>
++#include <kern/kalloc.h>
++#include "hakios.net.h"
++#include "hakios.sta.h"
++#include "hakios.say.h"
+ 
+ extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
+ extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
+@@ -45,7 +51,11 @@ extern void thread_deallocate(thread_t);
+ extern bool a3xelte_pmic_read(uint8_t reg, uint8_t *v);
+ void a3xelte_wifi_init(void);
+ static bool w_stage2(void);
+-__attribute__((noreturn)) static void w_service_forever(void);
++static void w_station_start(void);
++void a3xelte_wifi_early(void);
++extern void SweetNetworkStackStart(void);       /* iokit/Kernel/arm/SweetNetworkStack.cpp */
++extern void SweetIOKitDaemonStandIn(void);
++extern void thread_set_thread_name(thread_t thread, const char *name);
+ 
+ #define W_CMU_TOP_PA   0x10010000u
+ #define W_CMU_FSYS_PA  0x13730000u
+@@ -576,7 +586,8 @@ w_run(void)
+ 		    id & 0xffffu, (id >> 16) & 0xfu, (id >> 20) & 0xfu, (id >> 24) & 0xfu,
+ 		    (id & 0xffffu) == 0xa9a6u ? " = BCM43430, as the firmware expects" : "");
+ 		if ((id & 0xffffu) == 0xa9a6u && w_stage2()) {
+-			w_service_forever();           /* 0330: firmware runs; WLAN_EN stays high */
++			w_station_start();             /* 0332: firmware runs; WLAN_EN stays high */
++			return;
+ 		}
+ 	}
+ 
+@@ -633,7 +644,8 @@ a3xelte_wifi_init(void)
+  *  4-way handshake (this firmware has no in-dongle supplicant): PBKDF2 PMK, PRF PTK, EAPOL-Key
+  *  2/4 and 4/4 with HMAC-SHA1 MICs, GTK by AES key unwrap, keys by WLC_SET_KEY; then one
+  *  DHCPDISCOVER to show the encrypted data path (the OFFER is logged, no lease is kept).
+- * The passphrase is never logged. No ifnet yet: iOS does not see this interface.
++ * The passphrase is never logged. 0332: the scan/join/DHCP probe is gone; stage 3 below
++ * gives the running firmware to iOS (en0, Apple80211).
+  * ====================================================================================== */
+ 
+ extern void br_sha1_init(void *ctx);
+@@ -685,7 +697,7 @@ static unsigned w_ncores;
+ static uint32_t w_win = 0xffffffffu;
+ static uint32_t w_sdio_base;
+ static uint8_t w_rx[16384] __attribute__((aligned(8)));
+-static uint8_t w_tx[512] __attribute__((aligned(8)));
++static uint8_t w_tx[2048] __attribute__((aligned(8)));
+ static uint8_t w_nv[4096];
+ static uint8_t w_cmp[64];
+ static uint8_t w_txseq, w_txmax, w_rxfc;
+@@ -695,19 +707,13 @@ static uint8_t w_ssid[33];
+ static uint32_t w_ssid_len;
+ static char w_psk[64];
+ static uint8_t w_pmk[32], w_ptk[48], w_anonce[32], w_snonce[32];
+-static bool w_have_ptk, w_keys_done, w_linked, w_got_offer;
+-static uint32_t w_dhcp_xid;
++static bool w_have_ptk, w_keys_done, w_linked;
+ /* last ioctl response */
+ static uint8_t *w_resp_buf;
+ static uint32_t w_resp_max, w_resp_len, w_resp_id;
+ static int32_t w_resp_status;
+ static bool w_resp_done;
+ 
+-/* RSN IE for WPA2-PSK, CCMP pairwise and group, capabilities 0 (set as "wpaie" and sent in 2/4) */
+-static const uint8_t w_rsnie[22] = {
+-	0x30, 0x14, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04,
+-	0x01, 0x00, 0x00, 0x0f, 0xac, 0x02, 0x00, 0x00
+-};
+ 
+ static inline void
+ w_le16(uint8_t *p, uint32_t v)
+@@ -839,16 +845,20 @@ w_fill(const uint8_t *buf, uint32_t n, uint32_t *put)
+ 	}
+ }
+ 
+-/* CMD53 write, byte mode, n <= 512 (multiple of 4), incrementing address. */
++/* CMD53 write, incrementing address: byte mode for n <= 512 (multiple of 4); above that block
++ * mode with 512-byte blocks (F2's block size, FBR 0x210), n a multiple of 512 (0332: one SDPCM
++ * frame must be one transfer, as brcmf_sdiod_send_pkt sends it). */
+ static int
+ w_cmd53_wr(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n)
+ {
+ 	uint32_t put = 0, r = 0;
++	bool blk = n > 512u;
+ 	w_reset_fifo();
+-	w_wr(w_mmc, M_BLKSIZ, n);
++	w_wr(w_mmc, M_BLKSIZ, blk ? 512u : n);
+ 	w_wr(w_mmc, M_BYTCNT, n);
+ 	w_fill(buf, n, &put);
+-	uint32_t arg = (1u << 31) | ((fn & 7u) << 28) | (1u << 26) | ((addr & 0x1ffffu) << 9) | (n & 0x1ffu);
++	uint32_t arg = (1u << 31) | ((fn & 7u) << 28) | (1u << 26) | ((addr & 0x1ffffu) << 9) |
++	    (blk ? ((1u << 27) | ((n / 512u) & 0x1ffu)) : (n & 0x1ffu));
+ 	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (1u << 10), &r);
+ 	if (e) {
+ 		w_host_recover(fn);
+@@ -1346,7 +1356,11 @@ w_tx_frame(uint32_t chan, const uint8_t *pl, uint32_t n)
+ 			w_sleep_ms(2);
+ 		}
+ 	}
+-	memset(w_tx, 0, sizeof(w_tx));
++	uint32_t wlen = (len + 7u) & ~7u;
++	if (wlen > 512u) {
++		wlen = (wlen + 511u) & ~511u;
++	}
++	memset(w_tx, 0, wlen);
+ 	w_le16(w_tx, len);
+ 	w_le16(w_tx + 2, ~len & 0xffffu);
+ 	w_le32(w_tx + 4, (uint32_t)w_txseq | ((chan & 0xfu) << 8) | (12u << 24));
+@@ -1355,7 +1369,7 @@ w_tx_frame(uint32_t chan, const uint8_t *pl, uint32_t n)
+ 	if (w_setwin(0x18000000u)) {
+ 		return EIO;
+ 	}
+-	return w_cmd53_wr(2, 0x8000u, w_tx, (len + 7u) & ~7u);
++	return w_cmd53_wr(2, 0x8000u, w_tx, wlen);
+ }
+ 
+ /* ---- BCDC ioctls ---- */
+@@ -1562,39 +1576,173 @@ w_aes_unwrap(const uint8_t *in, uint32_t n, uint8_t *out)
+ 	return true;
+ }
+ 
+-/* ---- data path ---- */
++/* ======================================================================================
++ * Stage 3 (patch 0332): en0 and the station for iOS.
++ *
++ * bsd/dev/sweet_net.c makes en0 (Ethernet to the kernel, Wi-Fi by its subfamily and by the
++ * registry entries of iokit/Kernel/arm/SweetWLAN.cpp); bsd/dev/sweet_sta.c and
++ * bsd/dev/sweet_apple80211.c answer wifid's Apple80211 requests (power, scans, joins); all from
++ * the SWEET/herolte donor (xnu 0314, from HackiOS, APSL 2.0). What is here is this radio under
++ * them: the link behind en0 (hakios.net.h) and the station (hakios.sta.h).
++ *  - en0 is made in bsdinit_task before launchd (a3xelte_wifi_early), link down, with the
++ *    address of the ADT's /chosen mac-address-wifi0 (the phone's own, from EFS, put there by
++ *    tools/mkadt_a3xelte.py --wifi-mac); the firmware takes it as cur_etheraddr before UP.
++ *  - One mutex (w_lock) over everything that touches the chip. A service thread polls the SDIO
++ *    core every 2 ms while frames move, 10 ms when idle: received frames go up through en0,
++ *    EAPOL frames to the host 4-way and group-key handshakes, en0's frames out from a queue.
++ *  - Scans are escans (event 69 results kept for wifid); joins WPA2-PSK (CCMP pairwise, CCMP or
++ *    TKIP group) or open. A network in the payload's A3WiFiCfg is joined at once and whenever
++ *    the radio comes back on, until iOS asks for another (sweet_sta.c's standing network).
++ * The passphrase and the PMK are never logged.
++ * ====================================================================================== */
++
++#define WLC_DOWN            3u
++#define WLC_GET_BSSID      23u
++#define WLC_DISASSOC       52u
++#define WLC_GET_RSSI      127u
++#define E_ESCAN_RESULT     69u
++
++static LCK_GRP_DECLARE(w_lock_group, "a3xelte-wifi");
++static LCK_MTX_DECLARE(w_lock, &w_lock_group);
++static LCK_MTX_DECLARE(w_txq_lock, &w_lock_group);
++
++#define W_HEARD_MOST 32u
++static struct hakios_sta_bss w_heard[W_HEARD_MOST];
++static unsigned w_heard_count;
++static volatile bool w_scan_done;
++static enum hakios_sta_phase w_phase = HAKIOS_STA_OFF;
++static struct hakios_sta_bss w_target;
++static volatile unsigned w_mic_bad;
++static volatile int w_joined;                   /* SET_SSID event: 1 ok, -1 failed, 0 not yet */
++static bool w_open;
++static uint8_t w_rsn[22];
++static uint8_t w_group = 4;                     /* group cipher suite: 2 TKIP, 4 CCMP */
++static bool w_en0;
++static uint64_t w_rx_count, w_tx_count;
++
++#define W_EAPOL_SLOTS 4u
++struct w_eapol_frame {
++	uint8_t src[6];
++	uint16_t len;
++	uint8_t data[600];
++};
++static struct w_eapol_frame w_eapol_q[W_EAPOL_SLOTS];
++static unsigned w_eapol_in, w_eapol_out;
++
++#define W_TXQ 64u
++struct w_txq_frame {
++	uint16_t len;
++	uint8_t bytes[HAKIOS_NET_FRAME_MAX];
++};
++static struct w_txq_frame *w_txq;
++static volatile uint32_t w_txq_in, w_txq_out;
++
++static bool w_link_transmit(mbuf_t packet, size_t length);
++static struct hakios_net_link w_net_link = {
++	.name = "the BCM43430",
++	.unit = 0,
++	.wireless = true,
++	.up = false,
++	.transmit = w_link_transmit,
++	.poll = NULL,
++};
++
++static bool
++w_link_transmit(mbuf_t packet, size_t length)
++{
++	bool queued = false;
++	lck_mtx_lock(&w_txq_lock);
++	if (w_txq != NULL && length >= 14u && length <= HAKIOS_NET_FRAME_MAX && w_txq_in - w_txq_out < W_TXQ) {
++		struct w_txq_frame *f = &w_txq[w_txq_in % W_TXQ];
++		if (mbuf_copydata(packet, 0, length, f->bytes) == 0) {
++			f->len = (uint16_t)length;
++			w_txq_in++;
++			queued = true;
++		}
++	}
++	lck_mtx_unlock(&w_txq_lock);
++	return queued;
++}
++
++/* en0's address: the ADT's /chosen mac-address-wifi0, else a random locally administered one. */
++static bool
++w_link_address(void)
++{
++	static bool done, adt;
++	if (done) {
++		return adt;
++	}
++	DTEntry node;
++	void const *prop = NULL;
++	unsigned int size = 0;
++	adt = SecureDTLookupEntry(NULL, "/chosen", &node) == kSuccess &&
++	    SecureDTGetProperty(node, "mac-address-wifi0", &prop, &size) == kSuccess && size == 6u;
++	if (adt) {
++		memcpy(w_net_link.address, prop, 6);
++	} else {
++		read_random(w_net_link.address, 6);
++		w_net_link.address[0] = (uint8_t)((w_net_link.address[0] & 0xfeu) | 0x02u);
++	}
++	done = true;
++	return adt;
++}
++
++/* A whole Ethernet frame to the chip: BCDC header (version 2), then the frame (channel 2). */
++static int
++w_tx_raw(const uint8_t *frame, uint32_t len)
++{
++	static uint8_t f[4 + HAKIOS_NET_FRAME_MAX];
++	if (len > HAKIOS_NET_FRAME_MAX) {
++		return E2BIG;
++	}
++	f[0] = 0x20;
++	f[1] = 0;
++	f[2] = 0;
++	f[3] = 0;
++	memcpy(f + 4, frame, len);
++	return w_tx_frame(2, f, 4u + len);
++}
+ 
+ static int
+ w_tx_eth(const uint8_t *dst, uint32_t type, const uint8_t *pl, uint32_t n)
+ {
+-	uint8_t f[480];
+-	if (4u + 14u + n > sizeof(f)) {
++	uint8_t f[600];
++	if (14u + n > sizeof(f)) {
+ 		return E2BIG;
+ 	}
+-	memset(f, 0, sizeof(f));
+-	f[0] = 0x20;                                /* BCDC version 2 */
+-	memcpy(f + 4, dst, 6);
+-	memcpy(f + 10, w_mac, 6);
+-	w_be16(f + 16, type);
+-	memcpy(f + 18, pl, n);
+-	return w_tx_frame(2, f, 18u + n);
++	memcpy(f, dst, 6);
++	memcpy(f + 6, w_mac, 6);
++	w_be16(f + 12, type);
++	memcpy(f + 14, pl, n);
++	return w_tx_raw(f, 14u + n);
+ }
+ 
++/* struct brcmf_wsec_key_le: index, len, data[32], ..., algo at 112, flags at 116, ea at 158 */
+ static void
+-w_set_key(uint32_t index, const uint8_t *key, const uint8_t *ea, bool pairwise)
++w_set_key(uint32_t index, const uint8_t *key, uint32_t len, bool tkip, const uint8_t *ea, bool pairwise)
+ {
+ 	uint8_t k[164];
++	if (len > 32u) {
++		return;
++	}
+ 	memset(k, 0, sizeof(k));
+ 	w_le32(k, index);
+-	w_le32(k + 4, 16);
+-	memcpy(k + 8, key, 16);
+-	w_le32(k + 112, 4);                         /* CRYPTO_ALGO_AES_CCM */
++	w_le32(k + 4, len);
++	memcpy(k + 8, key, len);
++	if (tkip && len == 32u) {                   /* station: rx and tx MIC keys swapped (brcmfmac add_key) */
++		uint8_t t[8];
++		memcpy(t, k + 8 + 24, 8);
++		memcpy(k + 8 + 24, k + 8 + 16, 8);
++		memcpy(k + 8 + 16, t, 8);
++	}
++	w_le32(k + 112, tkip ? 2u : 4u);            /* CRYPTO_ALGO_TKIP / CRYPTO_ALGO_AES_CCM */
+ 	w_le32(k + 116, pairwise ? 2u : 0u);        /* BRCMF_PRIMARY_KEY */
+ 	if (ea) {
+ 		memcpy(k + 158, ea, 6);
+ 	}
+ 	int e = w_ioctl(WLC_SET_KEY, true, k, sizeof(k), 0);
+ 	printf("A3XELTE WIFI: %s key %u installed: %d\n", pairwise ? "pairwise" : "group", index, e);
++	memset(k, 0, sizeof(k));
+ }
+ 
+ static void
+@@ -1602,6 +1750,9 @@ w_eapol_send(const uint8_t *replay, uint32_t info, const uint8_t *nonce, const u
+ {
+ 	uint8_t p[256];
+ 	uint32_t body = 95u + kdlen;
++	if (4u + body > sizeof(p)) {
++		return;
++	}
+ 	memset(p, 0, sizeof(p));
+ 	p[0] = 1;                                   /* 802.1X-2001 */
+ 	p[1] = 3;                                   /* EAPOL-Key */
+@@ -1625,6 +1776,11 @@ w_eapol_send(const uint8_t *replay, uint32_t info, const uint8_t *nonce, const u
+ 	}
+ }
+ 
++/*
++ * EAPOL-Key from the access point (key descriptor version 2: HMAC-SHA1 MIC, AES key wrap):
++ * 4-way 1/4 -> 2/4 with our nonce and RSN element; 3/4 -> 4/4, pairwise and group keys;
++ * group-key 1/2 (renewals) -> 2/2, new group key. Under w_lock, outside the frame reader.
++ */
+ static void
+ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
+ {
+@@ -1635,22 +1791,22 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
+ 	if (99u + kdlen > n || 4u + w_rbe16(p + 2) > n) {
+ 		return;
+ 	}
+-	if (!(info & 0x8u) || !(info & 0x80u)) {
+-		printf("A3XELTE WIFI: EAPOL-Key info %#x ignored\n", info);
++	bool pairwise = (info & 0x8u) != 0;
++	if (!(info & 0x80u)) {
++		printf("A3XELTE WIFI: EAPOL-Key info %#x ignored (no Ack)\n", info);
+ 		return;
+ 	}
+-	if (!(info & 0x100u)) {                     /* 1/4 */
++	if (pairwise && !(info & 0x100u)) {         /* 1/4 */
+ 		memcpy(w_bssid, src, 6);
+ 		memcpy(w_anonce, p + 17, 32);
+ 		read_random(w_snonce, sizeof(w_snonce));
+ 		w_derive_ptk();
+ 		w_have_ptk = true;
+-		printf("A3XELTE WIFI: 4-way 1/4 from %02x:%02x:%02x:%02x:%02x:%02x, sending 2/4\n",
+-		    src[0], src[1], src[2], src[3], src[4], src[5]);
+-		w_eapol_send(p + 9, 0x010au, w_snonce, w_rsnie, sizeof(w_rsnie));
++		printf("A3XELTE WIFI: 4-way 1/4, sending 2/4\n");
++		w_eapol_send(p + 9, 0x010au, w_snonce, w_rsn, sizeof(w_rsn));
+ 		return;
+ 	}
+-	if (!w_have_ptk || !(info & 0x40u)) {       /* 3/4 carries Install */
++	if (!w_have_ptk || !(info & 0x100u) || (pairwise && !(info & 0x40u))) {
+ 		printf("A3XELTE WIFI: EAPOL-Key info %#x unexpected\n", info);
+ 		return;
+ 	}
+@@ -1662,14 +1818,15 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
+ 	memset(chk + 81, 0, 16);
+ 	w_hmac_sha1(w_ptk, 16, chk, 4u + w_rbe16(p + 2), NULL, 0, mic);
+ 	if (memcmp(mic, p + 81, 16) != 0) {
+-		printf("A3XELTE WIFI: 3/4 MIC mismatch: wrong passphrase?\n");
++		printf("A3XELTE WIFI: %s MIC mismatch: wrong passphrase?\n", pairwise ? "3/4" : "group 1/2");
++		w_mic_bad++;
+ 		return;
+ 	}
+ 	uint8_t kd[512];
+ 	uint32_t kdn = 0;
+ 	if (info & 0x1000u) {
+-		if (!w_aes_unwrap(p + 99, kdlen, kd)) {
+-			printf("A3XELTE WIFI: 3/4 key data unwrap failed\n");
++		if (kdlen < 24u || kdlen > sizeof(kd) || !w_aes_unwrap(p + 99, kdlen, kd)) {
++			printf("A3XELTE WIFI: key data unwrap failed\n");
+ 			return;
+ 		}
+ 		kdn = kdlen - 8u;
+@@ -1689,92 +1846,61 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
+ 		}
+ 		i += 2u + l;
+ 	}
+-	printf("A3XELTE WIFI: 4-way 3/4 ok (GTK %s, id %u), sending 4/4\n", gtk ? "found" : "missing", keyid);
+-	w_eapol_send(p + 9, 0x030au, NULL, NULL, 0);
+-	w_sleep_ms(20);
+-	w_set_key(0, w_ptk + 32, w_bssid, true);
+-	if (gtk && gtklen >= 16u) {
+-		w_set_key(keyid, gtk, NULL, false);
++	bool tkip = w_group == 2u;
++	if (pairwise) {
++		printf("A3XELTE WIFI: 4-way 3/4 ok (GTK %s, id %u), sending 4/4\n", gtk ? "found" : "missing", keyid);
++		w_eapol_send(p + 9, 0x030au, NULL, NULL, 0);
++		w_sleep_ms(20);
++		w_set_key(0, w_ptk + 32, 16, false, w_bssid, true);
++		if (gtk && gtklen >= (tkip ? 32u : 16u)) {
++			w_set_key(keyid, gtk, tkip ? 32u : 16u, tkip, NULL, false);
++		}
++		w_keys_done = true;
++	} else {
++		printf("A3XELTE WIFI: group key renewal (id %u), sending 2/2\n", keyid);
++		w_eapol_send(p + 9, 0x0302u, NULL, NULL, 0);
++		if (gtk && gtklen >= (tkip ? 32u : 16u)) {
++			w_set_key(keyid, gtk, tkip ? 32u : 16u, tkip, NULL, false);
++		}
+ 	}
+-	w_keys_done = true;
++	memset(kd, 0, sizeof(kd));
+ }
+ 
++/* One wl_bss_info_le of an escan result into the list of what the scan heard. */
+ static void
+-w_dhcp_discover(void)
++w_heard_one(const uint8_t *bss, uint32_t blen)
+ {
+-	uint8_t p[328];
+-	static const uint8_t bcast[6] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
+-	memset(p, 0, sizeof(p));
+-	read_random(&w_dhcp_xid, sizeof(w_dhcp_xid));
+-	uint8_t *ip = p, *udp = p + 20, *bp = p + 28;
+-	ip[0] = 0x45;
+-	w_be16(ip + 2, sizeof(p));
+-	ip[8] = 64;
+-	ip[9] = 17;
+-	memset(ip + 16, 0xff, 4);
+-	uint32_t s = 0;
+-	for (unsigned i = 0; i < 20; i += 2) {
+-		s += w_rbe16(ip + i);
+-	}
+-	s = (s & 0xffffu) + (s >> 16);
+-	s = (s & 0xffffu) + (s >> 16);
+-	w_be16(ip + 10, ~s & 0xffffu);
+-	w_be16(udp, 68);
+-	w_be16(udp + 2, 67);
+-	w_be16(udp + 4, sizeof(p) - 20u);
+-	bp[0] = 1;
+-	bp[1] = 1;
+-	bp[2] = 6;
+-	memcpy(bp + 4, &w_dhcp_xid, 4);
+-	w_be16(bp + 10, 0x8000u);                   /* broadcast reply */
+-	memcpy(bp + 28, w_mac, 6);
+-	uint8_t *o = bp + 236;
+-	o[0] = 0x63; o[1] = 0x82; o[2] = 0x53; o[3] = 0x63;
+-	o[4] = 53; o[5] = 1; o[6] = 1;              /* DHCPDISCOVER */
+-	o[7] = 55; o[8] = 3; o[9] = 1; o[10] = 3; o[11] = 6;
+-	o[12] = 255;
+-	int e = w_tx_eth(bcast, 0x0800u, p, sizeof(p));
+-	printf("A3XELTE WIFI: DHCPDISCOVER sent: %d\n", e);
+-}
+-
+-static void
+-w_ipv4(const uint8_t *p, uint32_t n)
+-{
+-	if (n < 28u + 240u || p[9] != 17u || w_rbe16(p + 22) != 68u) {
+-		return;
+-	}
+-	uint32_t ihl = (p[0] & 0xfu) * 4u;
+-	const uint8_t *bp = p + ihl + 8u;
+-	if (ihl + 8u + 240u > n || bp[0] != 2u || memcmp(bp + 4, &w_dhcp_xid, 4) != 0) {
++	struct hakios_sta_bss *b = NULL;
++	if (blen < 124u) {
+ 		return;
+ 	}
+-	uint8_t type = 0, sid[4] = { 0 }, router[4] = { 0 }, mask[4] = { 0 };
+-	const uint8_t *end = p + n;
+-	for (const uint8_t *o = bp + 240; o + 2 <= end && o[0] != 255u;) {
+-		if (o[0] == 0u) {
+-			o++;
+-			continue;
+-		}
+-		uint32_t l = o[1];
+-		if (o + 2 + l > end) {
++	for (unsigned i = 0; i < w_heard_count; i++) {
++		if (memcmp(w_heard[i].bssid, bss + 8, 6) == 0) {
++			b = &w_heard[i];
+ 			break;
+ 		}
+-		if (o[0] == 53u && l >= 1u) {
+-			type = o[2];
+-		} else if (o[0] == 54u && l >= 4u) {
+-			memcpy(sid, o + 2, 4);
+-		} else if (o[0] == 3u && l >= 4u) {
+-			memcpy(router, o + 2, 4);
+-		} else if (o[0] == 1u && l >= 4u) {
+-			memcpy(mask, o + 2, 4);
++	}
++	if (b == NULL) {
++		if (w_heard_count == W_HEARD_MOST) {
++			return;
+ 		}
+-		o += 2 + l;
++		b = &w_heard[w_heard_count++];
++	}
++	memset(b, 0, sizeof(*b));
++	memcpy(b->bssid, bss + 8, 6);
++	b->ssid_length = (uint8_t)(bss[18] > 32u ? 32u : bss[18]);
++	memcpy(b->ssid, bss + 19, b->ssid_length);
++	uint32_t ch = bss[88] ? bss[88] : (w_rle16(bss + 72) & 0xffu);
++	b->frequency = (uint16_t)(ch == 14u ? 2484u : ch <= 14u ? 2407u + 5u * ch : 5000u + 5u * ch);
++	b->rssi = (int16_t)w_rle16(bss + 78);
++	b->beacon_interval = (uint16_t)w_rle16(bss + 14);
++	b->capability = (uint16_t)w_rle16(bss + 16);
++	b->age_ms = 0;
++	uint32_t off = w_rle16(bss + 116), len = w_rle32(bss + 120);
++	if (off <= blen && len <= blen - off && len <= sizeof(b->elements)) {
++		memcpy(b->elements, bss + off, len);
++		b->elements_length = (uint16_t)len;
+ 	}
+-	printf("A3XELTE WIFI: DHCP %s: address %u.%u.%u.%u mask %u.%u.%u.%u router %u.%u.%u.%u "
+-	    "server %u.%u.%u.%u - Wi-Fi data path works\n", type == 2 ? "OFFER" : "reply",
+-	    bp[16], bp[17], bp[18], bp[19], mask[0], mask[1], mask[2], mask[3],
+-	    router[0], router[1], router[2], router[3], sid[0], sid[1], sid[2], sid[3]);
+-	w_got_offer = true;
+ }
+ 
+ static const char *
+@@ -1795,6 +1921,55 @@ w_event_name(uint32_t t)
+ 	}
+ }
+ 
++static void
++w_event(const uint8_t *ev, uint32_t evn)
++{
++	uint32_t et = w_rbe32(ev + 4), st = w_rbe32(ev + 8), rs = w_rbe32(ev + 12);
++	uint32_t fl = w_rbe16(ev + 2), dl = w_rbe32(ev + 20);
++	if (et == E_ESCAN_RESULT) {
++		const uint8_t *d = ev + 48;
++		uint32_t dn = evn - 48u;
++		if (dl < dn) {
++			dn = dl;
++		}
++		if (st != 8u) {                         /* 8: partial, more to come */
++			printf("A3XELTE WIFI: scan done, status %u, %u access points\n", st, w_heard_count);
++			w_scan_done = true;
++			return;
++		}
++		if (dn < 12u) {
++			return;
++		}
++		uint32_t count = w_rle16(d + 10), off = 12;
++		for (uint32_t i = 0; i < count && off + 8u <= dn; i++) {
++			uint32_t blen = w_rle32(d + off + 4);
++			if (blen < 124u || off + blen > dn) {
++				break;
++			}
++			w_heard_one(d + off, blen);
++			off += blen;
++		}
++		return;
++	}
++	printf("A3XELTE WIFI: event %s (%u) status %u reason %u flags %#x\n", w_event_name(et), et, st, rs, fl);
++	if (et == 16u) {
++		w_linked = (fl & 1u) != 0;
++		if (w_linked) {
++			memcpy(w_bssid, ev + 24, 6);
++		} else {
++			w_keys_done = false;
++		}
++	} else if (et == 6u || et == 12u) {
++		w_linked = false;
++		w_keys_done = false;
++	} else if (et == 0u) {
++		w_joined = st == 0u ? 1 : -1;
++		if (st == 0u) {
++			memcpy(w_bssid, ev + 24, 6);
++		}
++	}
++}
++
+ static void
+ w_dispatch(uint32_t len, uint32_t chan, uint32_t doff)
+ {
+@@ -1829,25 +2004,27 @@ w_dispatch(uint32_t len, uint32_t chan, uint32_t doff)
+ 	const uint8_t *eth = p + skip;
+ 	uint32_t en = n - skip, type = w_rbe16(eth + 12);
+ 	if (chan == 1u || type == 0x886cu) {
+-		if (en < 14u + 10u + 48u) {
+-			return;
+-		}
+-		const uint8_t *ev = eth + 24;
+-		uint32_t et = w_rbe32(ev + 4), st = w_rbe32(ev + 8), rs = w_rbe32(ev + 12);
+-		uint32_t fl = w_rbe16(ev + 2);
+-		printf("A3XELTE WIFI: event %s (%u) status %u reason %u flags %#x\n", w_event_name(et), et, st, rs, fl);
+-		if (et == 16u) {
+-			w_linked = (fl & 1u) != 0;
++		if (en >= 14u + 10u + 48u) {
++			w_event(eth + 24, en - 24u);
+ 		}
+-		if ((et == 0u && st == 0u) || (et == 16u && (fl & 1u))) {
+-			memcpy(w_bssid, ev + 24, 6);
++		return;
++	}
++	if (chan != 2u) {
++		return;
++	}
++	if (type == 0x888eu) {
++		if (w_eapol_in - w_eapol_out < W_EAPOL_SLOTS && en - 14u <= sizeof(w_eapol_q[0].data)) {
++			struct w_eapol_frame *q = &w_eapol_q[w_eapol_in % W_EAPOL_SLOTS];
++			memcpy(q->src, eth + 6, 6);
++			q->len = (uint16_t)(en - 14u);
++			memcpy(q->data, eth + 14, en - 14u);
++			w_eapol_in++;
+ 		}
+ 		return;
+ 	}
+-	if (chan == 2u && type == 0x888eu) {
+-		w_eapol(eth + 6, eth + 14, en - 14u);
+-	} else if (chan == 2u && type == 0x0800u) {
+-		w_ipv4(eth + 14, en - 14u);
++	if (w_en0 && w_linked && (w_keys_done || w_open) && en <= HAKIOS_NET_FRAME_MAX) {
++		w_rx_count++;
++		hakios_net_input(eth, en);
+ 	}
+ }
+ 
+@@ -1862,63 +2039,344 @@ w_wait(unsigned ms, bool *until)
+ 	}
+ }
+ 
++/* Off the network; keys forgotten. Under w_lock. */
+ static void
+-w_scan(void)
+-{
+-	uint8_t sp[68];
+-	memset(sp, 0, sizeof(sp));
+-	memset(sp + 36, 0xff, 6);                   /* any BSSID */
+-	sp[42] = 2;                                 /* DOT11_BSSTYPE_ANY */
+-	w_le32(sp + 44, 0xffffffffu);
+-	w_le32(sp + 48, 0xffffffffu);
+-	w_le32(sp + 52, 0xffffffffu);
+-	w_le32(sp + 56, 0xffffffffu);
+-	if (w_ioctl(WLC_SCAN, true, sp, sizeof(sp), 0)) {
+-		return;
++w_leave_locked(void)
++{
++	uint8_t scb[12];
++	memset(scb, 0, sizeof(scb));
++	w_le32(scb, 3);                             /* WLAN_REASON_DEAUTH_LEAVING */
++	if (w_phase >= HAKIOS_STA_JOINING) {
++		(void)w_ioctl(WLC_DISASSOC, true, scb, sizeof(scb), 0);
+ 	}
+-	printf("A3XELTE WIFI: scanning\n");
+-	w_wait(5000, NULL);
+-	static uint8_t res[8192];
+-	memset(res, 0, sizeof(res));
+-	w_le32(res, sizeof(res));
+-	if (w_ioctl(WLC_SCAN_RESULTS, false, res, 12, sizeof(res))) {
+-		return;
++	w_linked = w_keys_done = w_have_ptk = w_open = false;
++	memset(w_pmk, 0, sizeof(w_pmk));
++	memset(w_ptk, 0, sizeof(w_ptk));
++	if (w_phase != HAKIOS_STA_OFF) {
++		w_phase = HAKIOS_STA_IDLE;
+ 	}
+-	uint32_t total = w_resp_len < sizeof(res) ? w_resp_len : (uint32_t)sizeof(res);
+-	uint32_t count = w_rle32(res + 8);
+-	printf("A3XELTE WIFI: scan results: %u networks (%u bytes)\n", count, w_rle32(res));
+-	uint32_t off = 12;
+-	for (uint32_t i = 0; i < count && off + 82u <= total; i++) {
+-		const uint8_t *b = res + off;
+-		uint32_t blen = w_rle32(b + 4);
+-		if (blen < 82u || off + blen > total) {
+-			break;
++	if (w_en0) {
++		hakios_net_link_state(false);
++	}
++}
++
++/* One round of the chip: frames in, handshakes, en0's frames out. Under w_lock. True if anything moved. */
++static bool
++w_pump(void)
++{
++	bool moved = w_poll();
++	while (w_eapol_out != w_eapol_in) {
++		struct w_eapol_frame *q = &w_eapol_q[w_eapol_out % W_EAPOL_SLOTS];
++		w_eapol(q->src, q->data, q->len);
++		w_eapol_out++;
++		moved = true;
++	}
++	while (w_txq != NULL && w_txq_out != w_txq_in) {
++		struct w_txq_frame *f = &w_txq[w_txq_out % W_TXQ];
++		if (w_phase == HAKIOS_STA_JOINED && w_linked && (w_keys_done || w_open)) {
++			if (w_tx_raw(f->bytes, f->len) == 0) {
++				w_tx_count++;
++			}
+ 		}
+-		char name[33];
+-		uint32_t sl = b[18] < 32u ? b[18] : 32u;
+-		for (uint32_t k = 0; k < sl; k++) {
+-			name[k] = (b[19 + k] >= 0x20u && b[19 + k] < 0x7fu) ? (char)b[19 + k] : '?';
++		lck_mtx_lock(&w_txq_lock);
++		w_txq_out++;                            /* sent, or dropped while there is no network */
++		lck_mtx_unlock(&w_txq_lock);
++		moved = true;
++	}
++	return moved;
++}
++
++static int
++w_sta_power(bool on)
++{
++	lck_mtx_lock(&w_lock);
++	if (!on && w_phase >= HAKIOS_STA_JOINING) {
++		w_leave_locked();
++	}
++	int e = w_ioctl(on ? WLC_UP : WLC_DOWN, true, NULL, 0, 0);
++	if (e == 0) {
++		w_phase = on ? HAKIOS_STA_IDLE : HAKIOS_STA_OFF;
++	}
++	lck_mtx_unlock(&w_lock);
++	printf("A3XELTE WIFI: radio %s: %d\n", on ? "on" : "off", e);
++	return e == 0 ? 0 : EIO;
++}
++
++/* brcmf_escan_params_le version 1: every channel, the radio's own dwell times, a name if asked. */
++static int
++w_sta_scan(const struct hakios_sta_scan *what)
++{
++	uint8_t es[72];
++	uint32_t slen = what->ssid_length <= 32u ? what->ssid_length : 0u;
++	memset(es, 0, sizeof(es));
++	w_le32(es, 1);
++	w_le16(es + 4, 1);                          /* WL_ESCAN_ACTION_START */
++	w_le16(es + 6, 0x1234);
++	w_le32(es + 8, slen);
++	memcpy(es + 12, what->ssid, slen);
++	memset(es + 44, 0xff, 6);
++	es[50] = 2;                                 /* DOT11_BSSTYPE_ANY */
++	es[51] = what->passive ? 1 : 0;
++	w_le32(es + 52, 0xffffffffu);
++	w_le32(es + 56, 0xffffffffu);
++	w_le32(es + 60, 0xffffffffu);
++	w_le32(es + 64, 0xffffffffu);
++	lck_mtx_lock(&w_lock);
++	if (w_phase == HAKIOS_STA_OFF) {
++		lck_mtx_unlock(&w_lock);
++		return ENETDOWN;
++	}
++	w_heard_count = 0;
++	w_scan_done = false;
++	if (w_phase == HAKIOS_STA_IDLE) {
++		w_phase = HAKIOS_STA_SCANNING;
++	}
++	int e = w_iovar_set("escan", es, sizeof(es));
++	lck_mtx_unlock(&w_lock);
++	for (unsigned t = 0; e == 0 && t < 800 && !w_scan_done; t++) {
++		w_sleep_ms(10);
++	}
++	lck_mtx_lock(&w_lock);
++	if (w_phase == HAKIOS_STA_SCANNING) {
++		w_phase = HAKIOS_STA_IDLE;
++	}
++	lck_mtx_unlock(&w_lock);
++	return e == 0 ? 0 : EIO;
++}
++
++static void
++w_sta_heard(void (*each)(const struct hakios_sta_bss *bss, void *context), void *context)
++{
++	for (unsigned i = 0; i < w_heard_count; i++) {
++		each(&w_heard[i], context);
++	}
++}
++
++/* The group cipher in a network's RSN element (2 TKIP, 4 CCMP), 0xff if it has none. */
++static uint8_t
++w_bss_group(const struct hakios_sta_bss *b)
++{
++	const uint8_t *ie = b->elements;
++	uint32_t len = b->elements_length;
++	for (uint32_t i = 0; i + 2u <= len; i += 2u + ie[i + 1]) {
++		if (ie[i] == 0x30u && ie[i + 1] >= 6u && i + 8u <= len) {
++			return ie[i + 7];
+ 		}
+-		name[sl] = 0;
+-		int16_t rssi;
+-		memcpy(&rssi, b + 78, 2);
+-		printf("A3XELTE WIFI:   %-32s %02x:%02x:%02x:%02x:%02x:%02x ch %3u %4d dBm%s\n", name,
+-		    b[8], b[9], b[10], b[11], b[12], b[13], w_rle16(b + 72) & 0xffu, rssi,
+-		    (w_rle16(b + 16) & 0x10u) ? " secured" : " open");
+-		off += blen;
+ 	}
++	return 0xff;
+ }
+ 
+-static bool
+-w_load_cfg(void)
++/*
++ * brcmf_cfg80211_connect() with the handshake on the host (this firmware has no supplicant):
++ * returns when frames can pass (0), the passphrase is wrong (EAUTH), or after 20 s.
++ */
++static int
++w_sta_join(const struct hakios_sta_join *what)
++{
++	const struct hakios_sta_bss *found = NULL;
++	bool open = what->security == HAKIOS_STA_OPEN, any = true;
++	uint64_t t0 = mach_absolute_time(), ns = 0;
++	int error = 0;
++	if (what->ssid_length == 0u || what->ssid_length > 32u) {
++		return EINVAL;
++	}
++	for (unsigned k = 0; k < 6; k++) {
++		any = any && what->bssid[k] == 0;
++	}
++	lck_mtx_lock(&w_lock);
++	if (w_phase == HAKIOS_STA_OFF) {
++		lck_mtx_unlock(&w_lock);
++		return ENETDOWN;
++	}
++	if (w_phase >= HAKIOS_STA_JOINING) {
++		w_leave_locked();
++	}
++	for (unsigned i = 0; i < w_heard_count; i++) {
++		const struct hakios_sta_bss *b = &w_heard[i];
++		if (b->ssid_length == what->ssid_length && memcmp(b->ssid, what->ssid, what->ssid_length) == 0 &&
++		    (any || memcmp(b->bssid, what->bssid, 6) == 0) && (found == NULL || b->rssi > found->rssi)) {
++			found = b;
++		}
++	}
++	memset(&w_target, 0, sizeof(w_target));
++	if (found != NULL) {
++		w_target = *found;
++	} else {
++		w_target.ssid_length = what->ssid_length;
++		memcpy(w_target.ssid, what->ssid, what->ssid_length);
++	}
++	uint8_t group = found != NULL ? w_bss_group(found) : 0xff;
++	w_group = group == 2u ? 2u : 4u;
++	static const uint8_t rsn[22] = {
++		0x30, 0x14, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04, 0x01, 0x00, 0x00, 0x0f, 0xac, 0x04,
++		0x01, 0x00, 0x00, 0x0f, 0xac, 0x02, 0x00, 0x00
++	};
++	memcpy(w_rsn, rsn, sizeof(w_rsn));
++	w_rsn[7] = w_group;
++	memcpy(w_ssid, what->ssid, what->ssid_length);
++	w_ssid[what->ssid_length] = 0;
++	w_ssid_len = what->ssid_length;
++	if (!open) {
++		if (what->passphrase_length >= 8u && what->passphrase_length <= 63u) {
++			memcpy(w_psk, what->passphrase, what->passphrase_length);
++			w_psk[what->passphrase_length] = 0;
++			w_pbkdf2();
++			memset(w_psk, 0, sizeof(w_psk));
++		} else {
++			memcpy(w_pmk, what->pmk, sizeof(w_pmk));
++		}
++	}
++	(void)w_set_int(WLC_SET_INFRA, 1);
++	(void)w_set_int(WLC_SET_AUTH, 0);
++	(void)w_set_int(WLC_SET_WSEC, open ? 0u : (w_group == 2u ? 6u : 4u));
++	(void)w_set_int(WLC_SET_WPA_AUTH, open ? 0u : 0x80u);
++	if (!open) {
++		(void)w_iovar_set("wpaie", w_rsn, sizeof(w_rsn));
++	}
++	uint8_t s[36];
++	memset(s, 0, sizeof(s));
++	w_le32(s, what->ssid_length);
++	memcpy(s + 4, what->ssid, what->ssid_length);
++	w_linked = w_keys_done = w_have_ptk = false;
++	w_joined = 0;
++	w_mic_bad = 0;
++	w_open = open;
++	w_phase = HAKIOS_STA_JOINING;
++	int se = w_ioctl(WLC_SET_SSID, true, s, sizeof(s), 0);
++	printf("A3XELTE WIFI: joining \"%s\" (%s, %s, group cipher %u): set_ssid %d\n", (const char *)w_ssid,
++	    open ? "open" : "WPA2-PSK", found ? "heard by the last scan" : "not heard by the last scan", group, se);
++	lck_mtx_unlock(&w_lock);
++	for (unsigned t = 0; se == 0 && t < 2000 && !(w_linked && (open || w_keys_done)) && w_mic_bad < 2u &&
++	    w_joined >= 0; t++) {
++		w_sleep_ms(10);
++	}
++	absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
++	lck_mtx_lock(&w_lock);
++	if (se == 0 && w_linked && (open || w_keys_done)) {
++		uint8_t r[12], b[6];
++		memset(r, 0, sizeof(r));
++		w_phase = HAKIOS_STA_JOINED;
++		if (w_ioctl(WLC_GET_BSSID, false, b, 6, 6) == 0) {
++			memcpy(w_target.bssid, b, 6);
++		}
++		if (w_ioctl(WLC_GET_RSSI, false, r, sizeof(r), sizeof(r)) == 0 && (int32_t)w_rle32(r) < 0) {
++			w_target.rssi = (int16_t)(int32_t)w_rle32(r);
++		}
++		printf("A3XELTE WIFI: CONNECTED to \"%s\" in %llu ms, %d dBm; en0 link up\n", (const char *)w_ssid,
++		    ns / 1000000ull, w_target.rssi);
++		if (w_en0) {
++			hakios_net_link_state(true);
++		}
++	} else {
++		error = w_mic_bad >= 2u ? EAUTH : ETIMEDOUT;
++		printf("A3XELTE WIFI: not connected after %llu ms: link %d, keys %d, join %d, wrong MICs %u\n",
++		    ns / 1000000ull, w_linked, w_keys_done, w_joined, w_mic_bad);
++		w_leave_locked();
++	}
++	lck_mtx_unlock(&w_lock);
++	return error;
++}
++
++static int
++w_sta_leave(void)
++{
++	lck_mtx_lock(&w_lock);
++	if (w_phase >= HAKIOS_STA_JOINING) {
++		printf("A3XELTE WIFI: leaving \"%s\"\n", (const char *)w_ssid);
++	}
++	w_leave_locked();
++	lck_mtx_unlock(&w_lock);
++	return 0;
++}
++
++static void
++w_sta_state(struct hakios_sta_state *state)
++{
++	state->phase = w_phase;
++	state->bss = w_target;
++	state->last_error = 0;
++}
++
++/* BCM43430: 2.4 GHz only, channels 1-13. */
++static unsigned
++w_sta_channels(struct hakios_sta_channel *out, unsigned most)
++{
++	unsigned n = 0;
++	for (unsigned c = 1; c <= 13u && n < most; c++) {
++		out[n].frequency = (uint16_t)(2407u + 5u * c);
++		out[n++].flags = 0;
++	}
++	return n;
++}
++
++static struct hakios_sta_ops w_sta_ops = {
++	.power = w_sta_power,
++	.scan = w_sta_scan,
++	.heard = w_sta_heard,
++	.join = w_sta_join,
++	.leave = w_sta_leave,
++	.state = w_sta_state,
++	.channels = w_sta_channels,
++};
++
++/*
++ * The service thread: the chip every 2 ms while frames move, every 10 ms when not. A link that
++ * goes and does not come back in 10 s (the firmware roams/rejoins by itself) is lost: wifid joins again.
++ */
++static void
++w_service(__unused void *arg, __unused wait_result_t wr)
++{
++	uint64_t down_since = 0, last_report = mach_absolute_time();
++	for (;;) {
++		bool lost = false;
++		lck_mtx_lock(&w_lock);
++		bool moved = w_pump();
++		uint64_t now = mach_absolute_time(), ns = 0;
++		if (w_phase == HAKIOS_STA_JOINED) {
++			bool up = w_linked && (w_keys_done || w_open);
++			if (!up && down_since == 0) {
++				down_since = now;
++				printf("A3XELTE WIFI: link gone; the firmware tries again\n");
++				hakios_net_link_state(false);
++			} else if (up && down_since != 0) {
++				down_since = 0;
++				printf("A3XELTE WIFI: link back\n");
++				hakios_net_link_state(true);
++			} else if (!up) {
++				absolutetime_to_nanoseconds(now - down_since, &ns);
++				if (ns > 10000000000ull) {
++					printf("A3XELTE WIFI: link not back in 10 s: network lost\n");
++					w_leave_locked();
++					down_since = 0;
++					lost = true;
++				}
++			}
++		}
++		absolutetime_to_nanoseconds(now - last_report, &ns);
++		if (ns > 300000000000ull) {
++			last_report = now;
++			printf("A3XELTE WIFI: en0 so far %llu frames in, %llu out\n", w_rx_count, w_tx_count);
++		}
++		lck_mtx_unlock(&w_lock);
++		if (lost) {
++			hakios_sta_lost(ECONNRESET);
++		}
++		w_sleep_ms(moved ? 2u : 10u);
++	}
++}
++
++/* The payload's A3WiFiCfg network ("ssid=" / "psk=" lines; no psk: open), as the standing network. */
++static void
++w_standing(void)
+ {
+ 	const uint8_t *c;
+ 	uint32_t n;
++	static struct hakios_sta_join j;
+ 	if (!w_blob("A3WiFiCfg", &c, &n)) {
+-		return false;
++		printf("A3XELTE WIFI: no network in the boot payload: iOS chooses the network\n");
++		return;
+ 	}
+-	w_ssid_len = 0;
+-	w_psk[0] = 0;
++	memset(&j, 0, sizeof(j));
+ 	for (uint32_t i = 0; i < n;) {
+ 		uint32_t s = i;
+ 		while (i < n && c[i] != '\n' && c[i] != '\r') {
+@@ -1929,56 +2387,78 @@ w_load_cfg(void)
+ 			i++;
+ 		}
+ 		if (l > 5u && memcmp(c + s, "ssid=", 5) == 0 && l - 5u <= 32u) {
+-			w_ssid_len = l - 5u;
+-			memcpy(w_ssid, c + s + 5, w_ssid_len);
+-			w_ssid[w_ssid_len] = 0;
++			j.ssid_length = (uint8_t)(l - 5u);
++			memcpy(j.ssid, c + s + 5, l - 5u);
+ 		} else if (l > 4u && memcmp(c + s, "psk=", 4) == 0 && l - 4u >= 8u && l - 4u <= 63u) {
+-			memcpy(w_psk, c + s + 4, l - 4u);
+-			w_psk[l - 4u] = 0;
++			j.passphrase_length = (uint8_t)(l - 4u);
++			memcpy(j.passphrase, c + s + 4, l - 4u);
+ 		}
+ 	}
+-	return w_ssid_len && w_psk[0];
++	if (j.ssid_length) {
++		j.security = j.passphrase_length ? HAKIOS_STA_WPA2_PSK : HAKIOS_STA_OPEN;
++		int e = hakios_sta_ask_join_standing(&j);
++		printf("A3XELTE WIFI: standing network from the payload (%s): %d\n",
++		    j.passphrase_length ? "WPA2" : "open", e);
++	}
++	memset(&j, 0, sizeof(j));
+ }
+ 
++/* The firmware is up (stage 2 left it UP): service thread, first scan, the station to iOS. */
+ static void
+-w_join(void)
++w_station_start(void)
+ {
+-	printf("A3XELTE WIFI: joining \"%s\" (WPA2-PSK, CCMP)\n", (const char *)w_ssid);
+-	uint64_t t0 = mach_absolute_time();
+-	w_pbkdf2();
+-	uint64_t ns;
+-	absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
+-	printf("A3XELTE WIFI: PMK derived in %llu ms\n", ns / 1000000ull);
+-	(void)w_set_int(WLC_SET_INFRA, 1);
+-	(void)w_set_int(WLC_SET_AUTH, 0);
+-	(void)w_set_int(WLC_SET_WSEC, 4);           /* AES */
+-	(void)w_set_int(WLC_SET_WPA_AUTH, 0x80);    /* WPA2_AUTH_PSK */
+-	(void)w_iovar_set("wpaie", w_rsnie, sizeof(w_rsnie));
+-	uint8_t s[36];
+-	memset(s, 0, sizeof(s));
+-	w_le32(s, w_ssid_len);
+-	memcpy(s + 4, w_ssid, w_ssid_len);
+-	w_have_ptk = false;
+-	w_keys_done = false;
+-	if (w_ioctl(WLC_SET_SSID, true, s, sizeof(s), 0)) {
+-		return;
++	thread_t t;
++	for (unsigned i = 0; i < 600 && !w_en0; i++) {      /* en0 is made in bsdinit_task */
++		w_sleep_ms(100);
+ 	}
+-	w_wait(20000, &w_keys_done);
+-	if (!w_keys_done) {
+-		printf("A3XELTE WIFI: join did not complete (link %d, 4-way %s)\n", w_linked,
+-		    w_have_ptk ? "started" : "not started");
++	w_phase = HAKIOS_STA_IDLE;
++	if (kernel_thread_start(w_service, NULL, &t) != KERN_SUCCESS) {
++		printf("A3XELTE WIFI: no service thread: no station\n");
+ 		return;
+ 	}
+-	w_wait(500, NULL);
+-	printf("A3XELTE WIFI: connected to \"%s\" %02x:%02x:%02x:%02x:%02x:%02x\n", (const char *)w_ssid,
+-	    w_bssid[0], w_bssid[1], w_bssid[2], w_bssid[3], w_bssid[4], w_bssid[5]);
+-	for (unsigned i = 0; i < 3 && !w_got_offer; i++) {
+-		w_dhcp_discover();
+-		w_wait(4000, &w_got_offer);
++	thread_set_thread_name(t, "a3xelte-wifi");
++	thread_deallocate(t);
++	static struct hakios_sta_scan all;
++	int e = w_sta_scan(&all);
++	printf("A3XELTE WIFI: first scan: %d, %u access points\n", e, w_heard_count);
++	for (unsigned i = 0; i < w_heard_count; i++) {
++		char name[33];
++		const struct hakios_sta_bss *b = &w_heard[i];
++		for (unsigned k = 0; k < b->ssid_length; k++) {
++			name[k] = (b->ssid[k] >= 0x20u && b->ssid[k] < 0x7fu) ? (char)b->ssid[k] : '?';
++		}
++		name[b->ssid_length] = 0;
++		printf("A3XELTE WIFI:   %-32s %4u MHz %4d dBm%s\n", name, b->frequency, b->rssi,
++		    (b->capability & 0x10u) ? " secured" : " open");
++	}
++	memcpy(w_sta_ops.address, w_mac, 6);
++	hakios_sta_attach(&w_sta_ops);
++	printf("A3XELTE WIFI: station attached%s\n", w_en0 ? ", behind en0" : " (NO EN0)");
++	w_standing();
++}
++
++/*
++ * 0332: 4-bit SDIO bus (CCCR 0x07 bus width 2, host CTYPE 1; brcmfmac and the DTS run 4-bit).
++ * Checked with a CMD53 ChipID read through F1; falls back to 1-bit if that fails.
++ */
++static void
++w_bus_4bit(void)
++{
++	uint8_t bic = 0, b[4] = { 0 };
++	if (w_cmd52(false, 0, 0x07, 0, &bic) || w_cmd52(true, 0, 0x07, (uint8_t)((bic & ~3u) | 2u), NULL)) {
++		printf("A3XELTE WIFI: bus width write failed; staying 1-bit\n");
++		return;
+ 	}
+-	if (!w_got_offer) {
+-		printf("A3XELTE WIFI: no DHCP reply\n");
++	w_wr(w_mmc, M_CTYPE, 1);
++	if (w_setwin(0x18000000u) == 0 && w_cmd53_rd(1, 0x8000u, true, b, 4) == 0 &&
++	    (w_rle32(b) & 0xffffu) == 0xa9a6u) {
++		printf("A3XELTE WIFI: 4-bit bus\n");
++		return;
+ 	}
++	w_wr(w_mmc, M_CTYPE, 0);
++	(void)w_cmd52(true, 0, 0x07, (uint8_t)(bic & ~3u), NULL);
++	w_win = 0xffffffffu;
++	printf("A3XELTE WIFI: 4-bit check failed (id %#x); back to 1-bit\n", w_rle32(b));
+ }
+ 
+ /* Returns true when the firmware runs (the caller then keeps WLAN_EN high). */
+@@ -1993,6 +2473,7 @@ w_stage2(void)
+ 	}
+ 	printf("A3XELTE WIFI: stage 2 (0330): firmware %u bytes, NVRAM source %u bytes\n", fwlen, nvsrclen);
+ 	w_win = 0xffffffffu;
++	w_bus_4bit();
+ 	/* F1 block size 64, F2 512 (FBR 0x110/0x210) */
+ 	(void)w_cmd52(true, 0, 0x110, 64, NULL);
+ 	(void)w_cmd52(true, 0, 0x111, 0, NULL);
+@@ -2118,34 +2599,73 @@ w_stage2(void)
+ 		printf("A3XELTE WIFI: MAC %02x:%02x:%02x:%02x:%02x:%02x\n", w_mac[0], w_mac[1], w_mac[2],
+ 		    w_mac[3], w_mac[4], w_mac[5]);
+ 	}
++	/* en0's address (the phone's own from EFS, via the ADT), set while the interface is down */
++	(void)w_link_address();
++	if (w_iovar_set("cur_etheraddr", w_net_link.address, 6) == 0) {
++		memcpy(w_mac, w_net_link.address, 6);
++		printf("A3XELTE WIFI: firmware takes en0's address\n");
++	} else {
++		printf("A3XELTE WIFI: cur_etheraddr refused: EN0'S FRAMES WILL NOT REACH IT\n");
++	}
+ 	(void)w_set_int(WLC_SET_PM, 0);
+ 	(void)w_iovar_set_int("mpc", 0);
+ 	if (w_iovar_get("event_msgs", buf, 16) == 0) {
+-		static const uint8_t ev[] = { 0, 1, 3, 5, 6, 7, 11, 12, 16, 46 };
++		static const uint8_t ev[] = { 0, 1, 3, 5, 6, 7, 11, 12, 16, 46, E_ESCAN_RESULT };
+ 		for (unsigned i = 0; i < sizeof(ev); i++) {
+ 			buf[ev[i] / 8u] = (uint8_t)(buf[ev[i] / 8u] | (1u << (ev[i] % 8u)));
+ 		}
+ 		(void)w_iovar_set("event_msgs", buf, 16);
+ 	}
+ 	if (w_ioctl(WLC_UP, true, NULL, 0, 0)) {
+-		return true;
++		return false;
+ 	}
+ 	printf("A3XELTE WIFI: interface up\n");
+-	w_scan();
+-	if (w_load_cfg()) {
+-		w_join();
+-	} else {
+-		printf("A3XELTE WIFI: no network config in the boot payload; scan only\n");
+-	}
+ 	return true;
+ }
+ 
+-__attribute__((noreturn)) static void
+-w_service_forever(void)
++/* sweet_sta.c's and sweet_apple80211.c's lines (hakios.say.h). */
++int
++hakios_wifi_say(const char *format, ...)
+ {
+-	for (;;) {
+-		if (!w_poll()) {
+-			w_sleep_ms(100);
+-		}
++	char line[256];
++	va_list ap;
++	va_start(ap, format);
++	int n = vsnprintf(line, sizeof(line), format, ap);
++	va_end(ap);
++	printf("A3XELTE WIFI: %s", line);
++	return n;
++}
++
++int
++hakios_wifi_tell(const char *format, ...)
++{
++	char line[256];
++	va_list ap;
++	va_start(ap, format);
++	int n = vsnprintf(line, sizeof(line), format, ap);
++	va_end(ap);
++	printf("A3XELTE WIFI: %s", line);
++	return n;
++}
++
++/* bsdinit_task, before launchd: en0 and the registry entries wifid and configd look for. */
++void
++a3xelte_wifi_early(void)
++{
++	uint32_t on = 0, quiet = 1;
++	(void)PE_parse_boot_argn("a3wifi", &on, sizeof(on));
++	if (!on) {
++		return;
+ 	}
++	(void)PE_parse_boot_argn("a3wifiquiet", &quiet, sizeof(quiet));
++	if (quiet) {
++		SweetIOKitDaemonStandIn();
++	}
++	SweetNetworkStackStart();
++	hakios_net_init();
++	w_txq = kalloc_data(W_TXQ * sizeof(*w_txq), Z_WAITOK | Z_ZERO);
++	bool adt = w_link_address();
++	w_en0 = w_txq != NULL && hakios_net_attach(&w_net_link);
++	printf("A3XELTE WIFI: en0 %s, address %s; the radio comes later\n", w_en0 ? "made" : "NOT MADE",
++	    adt ? "from the ADT (mac-address-wifi0)" : "random");
+ }
+diff --git a/bsd/dev/hakios.net.h b/bsd/dev/hakios.net.h
+new file mode 100644
+index 0000000..9d49372
+--- /dev/null
++++ b/bsd/dev/hakios.net.h
+@@ -0,0 +1,70 @@
++/* From HackiOS (github.com/oosexgang/hackios-xnu-kernel, as github.com/JopangJovan/hackios-xnu-kernel-umi
++ * has it; APSL 2.0), for apollo's Wi-Fi (xnu 0128). Its bsd/dev/hakios.X.c are bsd/dev/sweet_X.c here
++ * (and iokit/Kernel/hakios.wlan.cpp is iokit/Kernel/arm/SweetWLAN.cpp). */
++/*
++ * en0, and what stands behind it.
++ *
++ * The network interface iOS uses here is made in bsd/dev/hakios.net.c with the kernel's own
++ * interface KPI: Ethernet as far as the rest of the kernel and user space can tell. What carries
++ * the frames is a "link", a driver of its own that knows nothing about interfaces: QEMU's virtio
++ * network device today (bsd/dev/hakios.virtio_net.c), the phone's radio or frames carried over
++ * the boot loader's USB channel tomorrow. This is all the two know of each other.
++ *
++ * A link driver
++ *   - fills in a struct hakios_net_link and calls hakios_net_attach() once, when it is ready
++ *     to carry frames (for a radio: when its firmware is up, not when it has joined a network);
++ *   - hands every frame that arrives to hakios_net_input(): from its own thread, or from
++ *     the poll function the interface's thread calls for it. Not from interrupt context;
++ *   - says with hakios_net_link_state() when frames can pass and when they no longer can
++ *     (the cable, or for a radio: associated and the keys set). configd starts DHCP on that.
++ * A frame is what goes over an Ethernet cable without the checksum at its end: destination,
++ * source, type, payload; at most HAKIOS_NET_FRAME_MAX bytes. A radio whose frames are 802.11
++ * converts in its driver (or has its firmware do it: "Ethernet decap/encap").
++ */
++#ifndef _SYS_HAKIOS_NET_H_
++#define _SYS_HAKIOS_NET_H_
++
++#ifdef KERNEL
++#include <sys/kpi_mbuf.h>
++
++#define HAKIOS_NET_FRAME_MAX   1514
++#define HAKIOS_NET_UNITS       2       /* en0: the radio (or virtio); en1: the modem's packets (hakios.cell.c) */
++
++struct hakios_net_link {
++	const char *    name;           /* for the log */
++	unsigned        unit;           /* which enN this is (0 unless said otherwise) */
++	uint8_t         address[6];     /* the interface's Ethernet address */
++	bool            wireless;       /* the interface is told to be Wi-Fi (its "subfamily"), which is how the
++	                                 * network stack and configd tell a radio from a cable */
++	bool            up;             /* frames can pass from the start (else: wait for hakios_net_link_state()) */
++	/*
++	 * Send one frame: a chain of mbufs, `length` bytes in all, the Ethernet header first. The
++	 * packet stays the caller's: copy it (mbuf_copydata()). Returns false if it had to be dropped.
++	 * Called by one thread at a time, never from interrupt context.
++	 */
++	bool            (*transmit)(mbuf_t packet, size_t length);
++	/*
++	 * Optional. Look whether frames have arrived and call hakios_net_input() for each; returns
++	 * how many there were. The interface's thread calls it every 2 ms while frames are coming and
++	 * every 10 ms when none has for a while. A link that has a thread or an interrupt of its own
++	 * leaves it NULL.
++	 */
++	unsigned        (*poll)(void);
++};
++
++/* Make en<unit> on top of that link (the structure must stay). One link per unit, once: false if there is one already. */
++bool hakios_net_attach(const struct hakios_net_link *link);
++/* A frame has arrived (on en0 / on en<unit>). Copied; the buffer is the caller's again on return. */
++void hakios_net_input(const uint8_t *frame, size_t length);
++void hakios_net_input_unit(unsigned unit, const uint8_t *frame, size_t length);
++/* Frames can pass now / can no longer pass (on en0 / on en<unit>). */
++void hakios_net_link_state(bool up);
++void hakios_net_link_state_unit(unsigned unit, bool up);
++
++void hakios_net_init(void);            /* the links there are: each looks for its hardware (or its boot-arg) */
++/* an Apple80211 request (SIOCGA80211, SIOCSA80211) for the interface of a radio: hakios.apple80211.c */
++errno_t hakios_apple80211_ioctl(u_long command, void *data);
++void hakios_virtio_net_init(void);     /* boot-arg virtio_net=1: QEMU's virtio network device */
++#endif /* KERNEL */
++
++#endif /* _SYS_HAKIOS_NET_H_ */
+diff --git a/bsd/dev/hakios.say.h b/bsd/dev/hakios.say.h
+new file mode 100644
+index 0000000..8c03be2
+--- /dev/null
++++ b/bsd/dev/hakios.say.h
+@@ -0,0 +1,6 @@
++/* The Wi-Fi log's two kinds of line (sweet_wifi.c): both go to the kernel log here. */
++#ifndef _HAKIOS_SAY_H_
++#define _HAKIOS_SAY_H_
++int hakios_wifi_say(const char *format, ...) __printflike(1, 2);      /* a line of the Wi-Fi log */
++int hakios_wifi_tell(const char *format, ...) __printflike(1, 2);     /* ... one always said */
++#endif
+diff --git a/bsd/dev/hakios.sta.h b/bsd/dev/hakios.sta.h
+new file mode 100644
+index 0000000..d2f89bd
+--- /dev/null
++++ b/bsd/dev/hakios.sta.h
+@@ -0,0 +1,125 @@
++/* From HackiOS (github.com/oosexgang/hackios-xnu-kernel, as github.com/JopangJovan/hackios-xnu-kernel-umi
++ * has it; APSL 2.0), for apollo's Wi-Fi (xnu 0128). Its bsd/dev/hakios.X.c are bsd/dev/sweet_X.c here
++ * (and iokit/Kernel/hakios.wlan.cpp is iokit/Kernel/arm/SweetWLAN.cpp). */
++/*
++ * Darwin-on-hakios: the station boundary.
++ *
++ * On one side whatever does the scanning and the joining with a radio: the station logic over
++ * ath11k on the phone (wifi/lx in the repository). On the other whoever wants a network: the
++ * Apple80211 requests of iOS's Wi-Fi side, answered in bsd/dev/hakios.apple80211.c, and the
++ * kernel's own join of the network it was given in a file (bsd/dev/hakios.wifi.c). Frames do
++ * not pass here, and neither does "the link is up": those go through bsd/sys/hakios.net.h,
++ * which the station side calls itself.
++ *
++ * Between the two stands bsd/dev/hakios.sta.c: one thread, on which every call into the station
++ * side is made, one at a time, and what the last scan heard, kept for whoever asks.
++ *
++ * Nothing but C's own types here: the station side is not compiled as XNU's code.
++ */
++#ifndef _SYS_HAKIOS_STA_H_
++#define _SYS_HAKIOS_STA_H_
++
++#include <stdbool.h>
++#include <stdint.h>
++
++#define HAKIOS_STA_ELEMENTS_MOST       1024
++
++/* One access point, as a scan heard it. */
++struct hakios_sta_bss {
++	uint8_t bssid[6];
++	uint8_t ssid[32], ssid_length;
++	uint16_t frequency;                     /* MHz */
++	int16_t rssi;                           /* dBm */
++	uint16_t beacon_interval;               /* in units of 1024 microseconds */
++	uint16_t capability;                    /* the beacon's capability field */
++	uint32_t age_ms;                        /* how long ago it was last heard */
++	uint16_t elements_length;               /* the beacon's information elements as received: who asks */
++	uint8_t elements[HAKIOS_STA_ELEMENTS_MOST];    /* reads the network's protection out of them itself */
++};
++
++/* What to scan for. All zero: every channel, the radio's own way. */
++struct hakios_sta_scan {
++	uint8_t ssid[32], ssid_length;          /* ask for this network by name (a hidden one answers only then) */
++	uint16_t frequencies[64], frequency_count;      /* only these channels */
++	bool passive;                           /* only listen */
++	uint16_t dwell_ms;                      /* on each channel; 0: the radio's own */
++};
++
++enum { HAKIOS_STA_OPEN, HAKIOS_STA_WPA2_PSK };
++
++struct hakios_sta_join {
++	uint8_t ssid[32], ssid_length;
++	uint8_t bssid[6];                       /* all zero: the access point of that name heard best */
++	int security;
++	uint8_t pmk[32];                        /* WPA2 with a passphrase: the key made of the passphrase and the name ... */
++	uint8_t passphrase[64], passphrase_length;      /* ... or, if this is not empty, the passphrase itself */
++};
++
++enum hakios_sta_phase { HAKIOS_STA_OFF, HAKIOS_STA_IDLE, HAKIOS_STA_SCANNING, HAKIOS_STA_JOINING, HAKIOS_STA_JOINED };
++
++struct hakios_sta_state {
++	enum hakios_sta_phase phase;
++	struct hakios_sta_bss bss;             /* the network joined or being joined */
++	int last_error;                         /* why the last join failed or the network was lost (an errno); 0: it was not */
++};
++
++#define HAKIOS_STA_CHANNEL_PASSIVE     1u      /* the radio may only listen there */
++#define HAKIOS_STA_CHANNEL_RADAR       2u      /* ... and has to look out for radar */
++
++struct hakios_sta_channel {
++	uint16_t frequency;                     /* MHz */
++	uint16_t flags;
++};
++
++/*
++ * What the station side supplies. All but state() are called on one thread, one at a time, and
++ * may take as long as the thing takes: scan() returns when the scan is over, join() when frames
++ * can pass or it is known why not. Each gives 0 or an errno.
++ */
++struct hakios_sta_ops {
++	int (*power)(bool on);                  /* off: leave the network, stop the radio; on: start it */
++	int (*scan)(const struct hakios_sta_scan *what);
++	void (*heard)(void (*each)(const struct hakios_sta_bss *bss, void *context), void *context);   /* by the last scan */
++	int (*join)(const struct hakios_sta_join *what);
++	int (*leave)(void);
++	void (*state)(struct hakios_sta_state *state);         /* on any thread; does not sleep */
++	unsigned (*channels)(struct hakios_sta_channel *channels, unsigned most);      /* what the radio may tune to */
++	uint8_t address[6];
++};
++
++/* What happens, said to whoever listens (the Apple80211 side). */
++enum hakios_sta_event {
++	HAKIOS_STA_POWER,                      /* status: 1 on, 0 off */
++	HAKIOS_STA_SCAN_DONE,                  /* status: 0, or the scan's errno */
++	HAKIOS_STA_JOIN_DONE,                  /* status: 0, or the join's errno */
++	HAKIOS_STA_LINK,                       /* status: 1 a network is joined, 0 it has been left when asked,
++	                                         * an errno: it was lost (the access point showed us the door) */
++};
++
++#ifdef KERNEL
++/* ---- the station side ---- */
++void     hakios_sta_attach(const struct hakios_sta_ops *ops);         /* NULL: it is going away (waits for a call under way) */
++void     hakios_sta_lost(int error);                                   /* the network joined is gone by itself */
++
++/* ---- who wants a network: each asks and returns; the outcome is an event. 0, or an errno ---- */
++bool     hakios_sta_present(void);
++int      hakios_sta_ask_power(bool on);
++int      hakios_sta_ask_scan(const struct hakios_sta_scan *what);
++int      hakios_sta_ask_join(const struct hakios_sta_join *what);
++/* ... and joined again whenever the radio is turned on, until some other network is asked for */
++int      hakios_sta_ask_join_standing(const struct hakios_sta_join *what);
++int      hakios_sta_ask_leave(void);
++bool     hakios_sta_busy(void);                                        /* something asked for is not over yet */
++bool     hakios_sta_powered(void);
++/* the `index`th access point the last scan heard: true, or false when there are not that many */
++bool     hakios_sta_heard(unsigned index, struct hakios_sta_bss *bss);
++void     hakios_sta_state(struct hakios_sta_state *state);
++unsigned hakios_sta_channels(struct hakios_sta_channel *channels, unsigned most);
++bool     hakios_sta_address(uint8_t *address);
++
++/* ---- the listener: bsd/dev/hakios.apple80211.c ---- */
++void     hakios_apple80211_event(enum hakios_sta_event event, int status);
++void     hakios_apple80211_summary(void);                              /* what was asked in this run, to the log */
++#endif
++
++#endif
+diff --git a/bsd/dev/sweet_apple80211.c b/bsd/dev/sweet_apple80211.c
+new file mode 100644
+index 0000000..fcaba68
+--- /dev/null
++++ b/bsd/dev/sweet_apple80211.c
+@@ -0,0 +1,848 @@
++/* From HackiOS's bsd/dev/hakios.apple80211.c (the Mi 10 port's) (github.com/oosexgang/hackios-xnu-kernel, as
++ * github.com/JopangJovan/hackios-xnu-kernel-umi has it; APSL 2.0), for apollo's Wi-Fi (xnu 0128).
++ * Imported as it is: it was written for a build without -Werror, so its warnings are not
++ * looked at here (this kernel builds with -Weverything -Werror). */
++#if defined(ARM64_BOARD_CONFIG_SWEET) || defined(ARM64_BOARD_CONFIG_HEROLTE) || defined(ARM64_BOARD_CONFIG_A5XELTE)
++#pragma clang diagnostic ignored "-Weverything"
++/*
++ * Darwin-on-hakios: Apple80211, answered in the kernel.
++ *
++ * iOS's Wi-Fi side -- wifid, and through it Settings and the status bar -- talks to a Wi-Fi
++ * driver in requests that were once ioctls and are, where the driver offers no user client,
++ * ioctls still: SIOCGA80211 and SIOCSA80211 on any socket, with a struct apple80211req that
++ * names the interface, a request type, a value, and a buffer in the caller's memory
++ * (IO80211.framework: Apple80211Get/Set and their kin all end there). XNU hands an interface
++ * ioctl it does not know to the interface, so they arrive in bsd/dev/hakios.net.c, which
++ * passes them here when its link is a radio.
++ *
++ * What is asked is answered from the station boundary (sys/hakios.sta.h): the radio's power,
++ * its channels, a scan and what it heard, the network joined. What happens there by itself is
++ * told to iOS the way a driver tells it: kernel events of class 6 (IEEE 802.11), subclass 1,
++ * whose code is Apple80211's own event number and whose data begins with the interface's name
++ * in 16 bytes (IO80211.framework reads them from a PF_SYSTEM socket and compares the name).
++ *
++ * Every request is still written to the log -- who asks, get or set, the type, the value, the
++ * length -- because which of them wifid needs is found that way. Never what a request carries:
++ * a network's name or its key may be in there.
++ *
++ * The request types and the layouts are Apple's. The old ones are as the headers of its open
++ * IO80211 sources once described them (apple80211_ioctl.h, apple80211_var.h); where iOS 16.5
++ * differs the layout was read out of IO80211.framework of 16.5, which fills and reads the same
++ * structures on the other side (Apple80211GetWithIOCTL, _getScanData, _addScanResultToList,
++ * _performAssociation, _dispatchAsyncAssocEvent, _dispatchLinkChangedEvent).
++ *
++ * A join: ASSOCIATE (20) carries the network's name, perhaps its access point, and the
++ * passphrase as typed (the framework does not make the key of it), and is answered at once;
++ * when the station has joined or failed, event 9 says so, and ASSOCIATE_RESULT (21) gives the
++ * outcome as one of Apple80211's result numbers, which the framework turns into its errors:
++ * 1 success, 21 "invalid PMK" (a wrong passphrase), 9 a timeout, 2 anything else.
++ */
++#include <kern/kalloc.h>
++#include <kern/locks.h>
++#include <libkern/libkern.h>
++#include <sys/errno.h>
++#include <sys/kern_event.h>
++#include <sys/kernel.h>
++#include <sys/proc.h>
++#include "hakios.say.h"
++#include "hakios.net.h"
++#include "hakios.sta.h"
++#include <sys/sockio.h>
++#include <sys/systm.h>
++
++#define SIOCSA80211             0x802869c8u     /* _IOW('i', 200, struct apple80211req) */
++#define SIOCGA80211             0xc02869c9u     /* _IOWR('i', 201, struct apple80211req) */
++
++struct apple80211req {
++	char req_if_name[16];
++	int32_t req_type;
++	int32_t req_val;
++	uint32_t req_len;
++	user_addr_t req_data __attribute__((aligned(8)));
++};
++
++/* (as far as they have come by: the names help reading the log) */
++static const char *
++type_name(int32_t type)
++{
++	static const struct {
++		int32_t type;
++		const char *name;
++	} names[] = {
++		{ 1, "SSID" }, { 2, "AUTH_TYPE" }, { 3, "CIPHER_KEY" }, { 4, "CHANNEL" }, { 5, "POWERSAVE" }, { 6, "PROTMODE" },
++		{ 7, "TXPOWER" }, { 8, "RATE" }, { 9, "BSSID" }, { 10, "SCAN_REQ" }, { 11, "SCAN_RESULT" }, { 12, "CARD_CAPABILITIES" },
++		{ 13, "STATE" }, { 14, "PHY_MODE" }, { 15, "OP_MODE" }, { 16, "RSSI" }, { 17, "NOISE" }, { 18, "INT_MIT" }, { 19, "POWER" },
++		{ 20, "ASSOCIATE" }, { 21, "ASSOCIATE_RESULT" }, { 22, "DISASSOCIATE" }, { 23, "STATUS_DEV_NAME" }, { 24, "IBSS_MODE" },
++		{ 25, "HOST_AP_MODE" }, { 26, "AP_MODE" }, { 27, "SUPPORTED_CHANNELS" }, { 28, "LOCALE" }, { 29, "DEAUTH" },
++		{ 30, "COUNTERMEASURES" }, { 32, "RATE_SET" }, { 42, "STATION_LIST" }, { 43, "DRIVER_VERSION" },
++		{ 44, "HARDWARE_VERSION" }, { 46, "RSN_IE" }, { 47, "BACKGROUND_SCAN" }, { 48, "AP_IE_LIST" }, { 49, "STATS" },
++		{ 50, "ASSOCIATION_STATUS" }, { 51, "COUNTRY_CODE" }, { 54, "RADIO_INFO" }, { 57, "MCS" }, { 66, "MCS_INDEX_SET" },
++		{ 79, "STA_STATS" }, { 80, "ROAM_THRESH" }, { 85, "IE" }, { 86, "SCAN_REQ_MULTIPLE" }, { 87, "BTCOEX_MODE" },
++		{ 90, "SCANCACHE_CLEAR" }, { 94, "VIRTUAL_IF_CREATE" }, { 95, "VIRTUAL_IF_DELETE" }, { 103, "CURRENT_NETWORK" },
++		{ 106, "RSSI_BOUNDS" }, { 107, "ROAM" }, { 207, "CHANNELS_INFO" }, { 254, "HW_SUPPORTED_CHANNELS" },
++	};
++
++	for (unsigned i = 0; i < sizeof(names) / sizeof(names[0]); i++) {
++		if (names[i].type == type) {
++			return names[i].name;
++		}
++	}
++	return "?";
++}
++
++/* ---- the layouts ------------------------------------------------------------------------------------------ */
++
++/*
++ * The noise floor told with every signal (xnu 0131): ath11k's own figure (ATH11K_DEFAULT_NOISE_FLOOR, the value
++ * it reckons signal strengths against); the firmware is not asked. Without a noise floor (0) iOS's signal-to-noise
++ * is the signal itself, -41 dBm, and the status bar showed a weak signal next to the access point (boot 56).
++ */
++#define NOISE_FLOOR             (-95)
++/*
++ * RSSI_BOUNDS (106): wifid asks it while it sets the device up (and tries again only on an error); the
++ * layout {version 1, the weakest, the strongest, a threshold} (dBm) and these values are iOSPlus10's
++ * (patches/xnu/README-wifi.md "0345", from the 20H392 binaries; the values are its guess, min < threshold
++ * < max). Refused, wifid had no range to put a signal in (boot 57: the status bar weak at -41 dBm).
++ */
++#define RSSI_BOUND_MIN          (-90)
++#define RSSI_BOUND_MAX          (-40)
++#define RSSI_BOUND_THRESHOLD    (-80)
++#define PHY_11A                 0x2u
++#define PHY_11B                 0x4u
++#define PHY_11G                 0x8u
++#define CHANNEL_20MHZ           0x2u
++#define CHANNEL_2GHZ            0x8u
++#define CHANNEL_5GHZ            0x10u
++#define CHANNEL_ACTIVE          0x80u           /* the radio may send there */
++#define CHANNEL_DFS             0x100u
++
++struct apple80211_channel {
++	uint32_t version, channel, flags;
++};
++
++/* SUPPORTED_CHANNELS (27) and HW_SUPPORTED_CHANNELS (254): 4824 bytes */
++struct apple80211_channels {
++	uint32_t version, count;
++	struct apple80211_channel channels[401];
++	uint32_t unused;
++};
++
++/* CHANNELS_INFO (207): 10016 bytes; of each channel a byte in each of several rows, and a word of flags */
++struct apple80211_channels_info {
++	uint8_t unknown_0[12];
++	uint16_t count;
++	uint8_t unknown_1[800];
++	uint8_t number[400], indoor[400], dfs[400], passive[400], wide_40[400], wide_80[400];
++	uint8_t unknown_2[1602];
++	uint32_t flags[400];
++	uint8_t unknown_3[3600];
++} __attribute__((packed));
++
++/* SCAN_REQ (10): 5456 bytes */
++struct apple80211_scan_request {
++	uint32_t version, bss_type;
++	uint8_t bssid[6], unused_0[2];
++	uint32_t ssid_length;
++	uint8_t ssid[32];
++	uint32_t scan_type;                     /* 1: asking, 2: listening only */
++	uint32_t phy_mode;
++	uint16_t dwell_ms, unused_1;
++	uint32_t rest_ms;
++	uint32_t channel_count;
++	struct apple80211_channel channels[400];
++	uint64_t flags;
++	uint32_t unused_2;
++	uint32_t name_count;                    /* networks asked for by name, each in 56 bytes */
++	uint8_t names[10][56];
++	uint32_t short_ssid, unused_3;
++};
++
++/* SCAN_RESULT (11) and CURRENT_NETWORK (103): 1164 bytes */
++struct apple80211_scan_result {
++	uint32_t version;
++	struct apple80211_channel channel;
++	uint16_t noise_known;
++	int16_t noise, snr, rssi;
++	uint16_t beacon_interval, capability;
++	uint8_t bssid[6];
++	uint8_t rate_count, unused_0;
++	uint32_t rates[15];                     /* Mbit/s */
++	uint8_t ssid_length, ssid[32], unused_1[3];
++	uint32_t age_ms;
++	uint8_t flags, unused_2;
++	uint16_t elements_length;               /* comes in as the room there is */
++	uint8_t elements[1024];
++};
++
++/* ASSOCIATE (20): 592 bytes; of what follows the key (the RSN element wifid built, flags) nothing is used */
++struct apple80211_assoc {
++	uint32_t version;
++	uint16_t mode, auth_lower, auth_upper, unused_0;
++	uint32_t ssid_length;
++	uint8_t ssid[32];
++	uint8_t bssid[6], unused_1[2];
++	uint32_t key_version, key_length, key_cipher;   /* cipher 10: a passphrase as typed; 6: the key (from 64 hex digits) */
++	uint16_t key_flags, key_index;
++	uint8_t key[64];
++	uint8_t rest[0x250 - 0x88];
++};
++
++#define CIPHER_PMK              6
++#define CIPHER_PASSPHRASE       10
++
++/* the link event's data (at least 32 bytes, or the framework drops the event) */
++struct apple80211_link_changed {
++	uint8_t down, unused_0[3];
++	int32_t rssi;
++	uint16_t snr, noise;
++	uint8_t unused_1[4];
++	uint8_t involuntary, unused_2[3];
++	uint32_t reason, subreason;
++	uint8_t unused_3[4];
++};
++
++_Static_assert(sizeof(struct apple80211_assoc) == 592 && offsetof(struct apple80211_assoc, key) == 0x48,
++    "the association request as iOS 16.5 has it");
++_Static_assert(sizeof(struct apple80211_link_changed) == 32 && offsetof(struct apple80211_link_changed, reason) == 0x14,
++    "the link event as iOS 16.5 reads it");
++_Static_assert(sizeof(struct apple80211_channels) == 4824, "the channel list as iOS 16.5 has it");
++_Static_assert(sizeof(struct apple80211_channels_info) == 10016 && offsetof(struct apple80211_channels_info, number) == 0x32e &&
++    offsetof(struct apple80211_channels_info, flags) == 0x12d0, "the channels' description as iOS 16.5 has it");
++_Static_assert(sizeof(struct apple80211_scan_request) == 5456 && offsetof(struct apple80211_scan_request, channels) == 0x48 &&
++    offsetof(struct apple80211_scan_request, flags) == 0x1308 && offsetof(struct apple80211_scan_request, names) == 0x1318,
++    "the scan request as iOS 16.5 has it");
++_Static_assert(sizeof(struct apple80211_scan_result) == 1164 && offsetof(struct apple80211_scan_result, ssid_length) == 0x60 &&
++    offsetof(struct apple80211_scan_result, age_ms) == 0x84 && offsetof(struct apple80211_scan_result, elements) == 0x8c,
++    "a scan's result as iOS 16.5 has it");
++
++/* Apple80211's events (APPLE80211_M_...) */
++enum { EVENT_POWER_CHANGED = 1, EVENT_SSID_CHANGED = 2, EVENT_BSSID_CHANGED = 3, EVENT_LINK_CHANGED = 4, EVENT_ASSOC_DONE = 9,
++       EVENT_SCAN_DONE = 10 };
++
++static const char interface_name[16] = "en0";   /* (bsd/dev/hakios.net.c makes one interface, and that is its name) */
++
++static LCK_GRP_DECLARE(apple80211_lock_group, "hakios-apple80211");
++static LCK_MTX_DECLARE(apple80211_lock, &apple80211_lock_group);
++static unsigned result_next;                    /* which of what the last scan heard a SCAN_RESULT request gets next */
++static uint32_t join_result;                    /* of the last join asked for: 0 while it runs, then Apple80211's number */
++
++/* ---- channels ---------------------------------------------------------------------------------------- */
++
++static unsigned
++channel_number(unsigned frequency)
++{
++	return frequency == 2484 ? 14 : frequency < 4000 ? (frequency - 2407) / 5 : (frequency - 5000) / 5;
++}
++
++static unsigned
++channel_frequency(const struct apple80211_channel *channel)
++{
++	bool low = channel->flags & CHANNEL_2GHZ ? true : channel->flags & CHANNEL_5GHZ ? false : channel->channel <= 14;
++
++	if (channel->channel == 0 || channel->channel > 196 || (channel->flags & 0x2000)) {     /* (0x2000: 6 GHz) */
++		return 0;
++	}
++	return low ? (channel->channel == 14 ? 2484 : 2407 + 5 * channel->channel) : 5000 + 5 * channel->channel;
++}
++
++static void
++channel_fill(struct apple80211_channel *channel, unsigned frequency, unsigned flags)
++{
++	channel->version = 1;
++	channel->channel = channel_number(frequency);
++	channel->flags = CHANNEL_20MHZ | (frequency < 4000 ? CHANNEL_2GHZ : CHANNEL_5GHZ) | (flags & HAKIOS_STA_CHANNEL_PASSIVE ?
++	    0 : CHANNEL_ACTIVE) | (flags & HAKIOS_STA_CHANNEL_RADAR ? CHANNEL_DFS : 0);
++}
++
++/* ---- what the caller is given back ------------------------------------------------------------------- */
++
++/* At most as many bytes as it has room for. */
++static int
++give(const struct apple80211req *request, const void *data, size_t length)
++{
++	return request->req_data == USER_ADDR_NULL ? 0 : copyout(data, request->req_data, length < request->req_len ? length :
++	       request->req_len);
++}
++
++/* An access point in the form a scan's result has; the caller has said how much room for elements there is. */
++static int
++give_network(const struct apple80211req *request, const struct hakios_sta_bss *bss)
++{
++	struct apple80211_scan_result *result = kalloc_data(sizeof(*result), Z_WAITOK | Z_ZERO);
++	unsigned room = sizeof(result->elements);
++	int error;
++
++	if (result == NULL) {
++		return ENOMEM;
++	}
++	if (request->req_len >= sizeof(*result) && copyin(request->req_data, result, offsetof(struct apple80211_scan_result,
++	    elements)) == 0 && result->elements_length < room) {
++		room = result->elements_length;
++	}
++	bzero(result, sizeof(*result));
++	result->version = 1;
++	channel_fill(&result->channel, bss->frequency, 0);
++	result->rssi = bss->rssi;
++	result->noise_known = 1;
++	result->noise = NOISE_FLOOR;
++	result->snr = (int16_t)(bss->rssi - NOISE_FLOOR);
++	result->beacon_interval = bss->beacon_interval;
++	result->capability = bss->capability;
++	memcpy(result->bssid, bss->bssid, sizeof(result->bssid));
++	result->ssid_length = bss->ssid_length;
++	memcpy(result->ssid, bss->ssid, bss->ssid_length);
++	result->age_ms = bss->age_ms;
++	result->elements_length = (uint16_t)(bss->elements_length <= room ? bss->elements_length : 0);
++	memcpy(result->elements, bss->elements, result->elements_length);
++	/* the rates it says it has (elements 1 and 50: units of 500 kbit/s, the top bit marks the ones everybody must have) */
++	for (unsigned at = 0; at + 2 <= bss->elements_length && at + 2 + bss->elements[at + 1] <= bss->elements_length;
++	    at += 2 + bss->elements[at + 1]) {
++		for (unsigned i = 0; (bss->elements[at] == 1 || bss->elements[at] == 50) && i < bss->elements[at + 1]; i++) {
++			unsigned rate = (bss->elements[at + 2 + i] & 0x7f) / 2;
++
++			if (rate != 0 && rate <= 54 && result->rate_count < 15) {
++				result->rates[result->rate_count++] = rate;
++			}
++		}
++	}
++	error = give(request, result, sizeof(*result));
++	kfree_data(result, sizeof(*result));
++	return error;
++}
++
++/* ---- get ---------------------------------------------------------------------------------------------- */
++
++static int
++get(struct apple80211req *request)
++{
++	struct hakios_sta_state *state;
++	int error = 0;
++
++	switch (request->req_type) {
++	case 43:
++	case 44: {                              /* the driver's and the hardware's name: the text alone, in 256 bytes */
++		static const char name[256] =
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++		    "a3xelte: BCM43430A1 (7.119.13)";
++#elif defined(ARM64_BOARD_CONFIG_HEROLTE)
++		    "herolte: BCM4359 (bcmdhd 9.96.17)";
++#else
++		    "hakios: ath11k for the WCN6750";
++#endif
++
++		return give(request, name, sizeof(name));
++	}
++	case 12: {
++		/*
++		 * What the card can do, a bit each (apple80211_var.h: APPLE80211_CAP_*): the 13 bytes are the
++		 * bits alone, from the first (the framework hands in a buffer that begins after the old
++		 * header's version word). TKIP with Michael MIC, AES, AES-CCM, power management, short slot and preamble, WPA2, WME,
++		 * short guard interval at 20 MHz. Read wrong, the framework sees no WPA2 and builds no join
++		 * for a WPA2 network ("Unable to join").
++		 */
++		uint8_t bits[13] = { 0 };
++		static const uint8_t has[] = { 1, 2, 3, 6, 9, 10, 12, 14, 17, 19 };
++
++		for (unsigned i = 0; i < sizeof(has); i++) {
++			bits[has[i] / 8] |= (uint8_t)(1u << (has[i] % 8));
++		}
++		return give(request, bits, sizeof(bits));
++	}
++	case 19: {                              /* the radio's power: one radio, as last asked for (on until then). Also */
++		struct {                        /* before the driver is up (0135): iOS asks this once, early */
++			uint32_t version, radios, state[4];
++		} answer = { .version = 1, .radios = 1, .state = { hakios_sta_powered() } };
++
++		return give(request, &answer, sizeof(answer));
++	}
++	case 15:                                /* the mode: a station (APPLE80211_M_STA) */
++		request->req_val = 1;
++		return 0;
++	case 106: {                             /* (xnu 0132) the range a signal is put in, see RSSI_BOUND_MIN */
++		struct {
++			uint32_t version;
++			int32_t min, max, threshold;
++		} answer = { .version = 1, .min = RSSI_BOUND_MIN, .max = RSSI_BOUND_MAX, .threshold = RSSI_BOUND_THRESHOLD };
++
++		return give(request, &answer, sizeof(answer));
++	}
++	case 5:                                 /* (0132) power save: off (value) */
++	case 18:                                /* (0132) interference mitigation: off (value) */
++		request->req_val = 0;
++		return 0;
++	case 6: {                               /* (0132) protection mode {version, mode: off, threshold} */
++		struct {
++			uint32_t version, mode, threshold;
++		} answer = { .version = 1 };
++
++		return give(request, &answer, sizeof(answer));
++	}
++	case 27:
++	case 254: {                             /* the channels the radio may tune to */
++		struct apple80211_channels *answer;
++		struct hakios_sta_channel channels[96];
++		unsigned count = hakios_sta_channels(channels, 96);
++
++		if (count == 0 || (answer = kalloc_data(sizeof(*answer), Z_WAITOK | Z_ZERO)) == NULL) {
++			return count == 0 ? ENXIO : ENOMEM;
++		}
++		answer->version = 1;
++		answer->count = count;
++		for (unsigned i = 0; i < count; i++) {
++			channel_fill(&answer->channels[i], channels[i].frequency, channels[i].flags);
++		}
++		error = give(request, answer, sizeof(*answer));
++		kfree_data(answer, sizeof(*answer));
++		return error;
++	}
++	case 207: {                             /* ... and more of each */
++		struct apple80211_channels_info *answer;
++		struct hakios_sta_channel channels[96];
++		unsigned count = hakios_sta_channels(channels, 96);
++
++		if (count == 0 || (answer = kalloc_data(sizeof(*answer), Z_WAITOK | Z_ZERO)) == NULL) {
++			return count == 0 ? ENXIO : ENOMEM;
++		}
++		answer->count = (uint16_t)count;
++		for (unsigned i = 0; i < count; i++) {
++			struct apple80211_channel channel;
++
++			channel_fill(&channel, channels[i].frequency, channels[i].flags);
++			answer->number[i] = (uint8_t)channel.channel;
++			answer->dfs[i] = (channels[i].flags & HAKIOS_STA_CHANNEL_RADAR) != 0;
++			answer->passive[i] = (channels[i].flags & HAKIOS_STA_CHANNEL_PASSIVE) != 0;
++			answer->flags[i] = channel.flags;
++		}
++		error = give(request, answer, sizeof(*answer));
++		kfree_data(answer, sizeof(*answer));
++		return error;
++	}
++	case 21:                                /* how the last join went (0: not over yet) */
++		lck_mtx_lock(&apple80211_lock);
++		request->req_val = (int32_t)join_result;
++		lck_mtx_unlock(&apple80211_lock);
++		return 0;
++	case 11: {                              /* what the last scan heard, one access point a request; EIO: that was all */
++		struct hakios_sta_bss *bss = kalloc_data(sizeof(*bss), Z_WAITOK);
++		unsigned index;
++		bool there;
++
++		if (bss == NULL) {
++			return ENOMEM;
++		}
++		lck_mtx_lock(&apple80211_lock);
++		index = result_next++;
++		lck_mtx_unlock(&apple80211_lock);
++		there = hakios_sta_heard(index, bss);
++		error = there ? give_network(request, bss) : EIO;
++		kfree_data(bss, sizeof(*bss));
++		return error;
++	}
++	default:
++		break;
++	}
++
++	/* the rest is about the network joined, and there is none unless the station says so */
++	if ((state = kalloc_data(sizeof(*state), Z_WAITOK)) == NULL) {
++		return ENOMEM;
++	}
++	hakios_sta_state(state);
++	switch (request->req_type) {
++	case 13:                                /* the state: APPLE80211_S_INIT 0, _SCAN 1, _AUTH 2, _ASSOC 3, _RUN 4 */
++		request->req_val = state->phase == HAKIOS_STA_JOINED ? 4 : state->phase == HAKIOS_STA_JOINING ? 2 :
++		    state->phase == HAKIOS_STA_SCANNING ? 1 : 0;
++		break;
++	case 1:                                 /* its name; the length goes back in the request */
++		if (state->phase != HAKIOS_STA_JOINED) {
++			error = ENXIO;
++		} else if ((error = give(request, state->bss.ssid, state->bss.ssid_length)) == 0) {
++			request->req_len = state->bss.ssid_length;
++		}
++		break;
++	case 9:                                 /* its access point's address */
++		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give(request, state->bss.bssid, 6);
++		break;
++	case 4: {                               /* its channel */
++		struct {
++			uint32_t version;
++			struct apple80211_channel channel;
++		} answer = { .version = 1 };
++
++		if (state->phase != HAKIOS_STA_JOINED) {
++			error = ENXIO;
++		} else {
++			channel_fill(&answer.channel, state->bss.frequency, 0);
++			error = give(request, &answer, sizeof(answer));
++		}
++		break;
++	}
++	case 16: {                              /* how strongly it is heard: dBm, per radio and all together, twice over */
++		struct {
++			uint32_t version, radios, unit;
++			int32_t each[4], all, each_ext[4], all_ext;
++		} answer = { .version = 1, .radios = 1, .each = { state->bss.rssi }, .all = state->bss.rssi,
++			     .each_ext = { state->bss.rssi }, .all_ext = state->bss.rssi };
++
++		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give(request, &answer, sizeof(answer));
++		break;
++	}
++	case 14: {                              /* (0132) PHY mode {version, supported, active}: a/b/g; active 0 when not joined */
++		struct {
++			uint32_t version, supported, active;
++		} answer = { .version = 1, .supported = PHY_11A | PHY_11B | PHY_11G };
++
++		if (state->phase == HAKIOS_STA_JOINED) {
++			answer.active = state->bss.frequency != 0 && state->bss.frequency < 4000 ? PHY_11G : PHY_11A;
++		}
++		error = give(request, &answer, sizeof(answer));
++		break;
++	}
++	case 8:                                 /* (0132) the rate (value, Mbit/s): not measured; 54, the best legacy one */
++		if (state->phase != HAKIOS_STA_JOINED) {
++			error = ENXIO;
++		} else {
++			request->req_val = 54;
++		}
++		break;
++	case 17: {                              /* the noise floor, as the signal above */
++		struct {
++			uint32_t version, radios, unit;
++			int32_t each[4], all, each_ext[4], all_ext;
++		} answer = { .version = 1, .radios = 1, .each = { NOISE_FLOOR }, .all = NOISE_FLOOR,
++			     .each_ext = { NOISE_FLOOR }, .all_ext = NOISE_FLOOR };
++
++		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give(request, &answer, sizeof(answer));
++		break;
++	}
++	case 103:                               /* all of it, as a scan's result */
++		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give_network(request, &state->bss);
++		break;
++	case 2: {                               /* how it was joined: open system, then WPA2 with a passphrase */
++		struct {
++			uint32_t version, lower, upper, extended;
++		} answer = { .version = 1, .lower = 1, .upper = 8 };
++
++		error = state->phase != HAKIOS_STA_JOINED ? ENXIO : give(request, &answer, sizeof(answer));
++		break;
++	}
++	default:
++		error = EOPNOTSUPP;
++		break;
++	}
++	kfree_data(state, sizeof(*state));
++	return error;
++}
++
++/* ---- set ---------------------------------------------------------------------------------------------- */
++
++static int
++set_scan(const struct apple80211req *request, char *said, size_t said_size)
++{
++	struct apple80211_scan_request *asked;
++	struct hakios_sta_scan *what;
++	unsigned unknown = 0;
++	int error;
++
++	if (request->req_len != sizeof(*asked)) {
++		return EINVAL;
++	}
++	if (!hakios_sta_present()) {
++		return EBUSY;                   /* (the radio is still being brought up: the framework tries again) */
++	}
++	asked = kalloc_data(sizeof(*asked), Z_WAITOK);
++	what = kalloc_data(sizeof(*what), Z_WAITOK | Z_ZERO);
++	if (asked == NULL || what == NULL || (error = copyin(request->req_data, asked, sizeof(*asked))) != 0) {
++		error = asked == NULL || what == NULL ? ENOMEM : error;
++		goto out;
++	}
++	if (asked->ssid_length <= sizeof(what->ssid)) {
++		what->ssid_length = (uint8_t)asked->ssid_length;
++		memcpy(what->ssid, asked->ssid, asked->ssid_length);
++	}
++	what->passive = asked->scan_type == 2;
++	what->dwell_ms = asked->dwell_ms;
++	/* (more channels than there is room to name: every channel) */
++	for (unsigned i = 0; i < asked->channel_count && i < 400 && asked->channel_count <= 64; i++) {
++		unsigned frequency = channel_frequency(&asked->channels[i]);
++
++		if (frequency != 0) {
++			what->frequencies[what->frequency_count++] = (uint16_t)frequency;
++		} else {
++			unknown++;
++		}
++	}
++	snprintf(said, said_size, " (a scan: type %u, %u channels of which %u are not the radio's, %u ms on each, a name of %u bytes, "
++	    "%u more names, flags %#llx)", asked->scan_type, asked->channel_count, unknown, asked->dwell_ms, asked->ssid_length,
++	    asked->name_count, asked->flags);
++	if (asked->channel_count != 0 && asked->channel_count <= 64 && what->frequency_count == 0) {
++		error = EINVAL;                 /* (nothing of what is asked for is a channel of this radio's) */
++	} else {
++		lck_mtx_lock(&apple80211_lock);
++		result_next = 0;
++		lck_mtx_unlock(&apple80211_lock);
++		error = hakios_sta_ask_scan(what);
++	}
++out:
++	if (asked != NULL) {
++		kfree_data(asked, sizeof(*asked));
++	}
++	if (what != NULL) {
++		kfree_data(what, sizeof(*what));
++	}
++	return error;
++}
++
++static int
++set_join(const struct apple80211req *request, char *said, size_t said_size)
++{
++	struct apple80211_assoc *asked;
++	struct hakios_sta_join *what;
++	int error;
++
++	if (request->req_len < offsetof(struct apple80211_assoc, rest)) {
++		return EINVAL;
++	}
++	asked = kalloc_data(sizeof(*asked), Z_WAITOK | Z_ZERO);
++	what = kalloc_data(sizeof(*what), Z_WAITOK | Z_ZERO);
++	if (asked == NULL || what == NULL || (error = copyin(request->req_data, asked, offsetof(struct apple80211_assoc, rest))) != 0) {
++		error = asked == NULL || what == NULL ? ENOMEM : error;
++		goto out;
++	}
++	/* (lengths and kinds only: the name, the access point and the key stay out of the log) */
++	snprintf(said, said_size, " (a join: a name of %u bytes, %s access point, authentication %#x/%#x, a key of %u bytes of kind %u)",
++	    asked->ssid_length, asked->bssid[0] | asked->bssid[1] | asked->bssid[2] | asked->bssid[3] | asked->bssid[4] |
++	    asked->bssid[5] ? "a given" : "any", asked->auth_lower, asked->auth_upper, asked->key_length, asked->key_cipher);
++	printf("apple80211: join request: SSID length %u, authentication %#x/%#x, key cipher %u, key length %u\n",
++	    asked->ssid_length, asked->auth_lower, asked->auth_upper, asked->key_cipher, asked->key_length);
++	if (asked->ssid_length == 0 || asked->ssid_length > sizeof(what->ssid)) {
++		error = EINVAL;
++		goto out;
++	}
++	what->ssid_length = (uint8_t)asked->ssid_length;
++	memcpy(what->ssid, asked->ssid, asked->ssid_length);
++	memcpy(what->bssid, asked->bssid, sizeof(what->bssid));
++	if (asked->key_length == 0) {
++		what->security = HAKIOS_STA_OPEN;
++	} else if (asked->key_cipher == CIPHER_PASSPHRASE && asked->key_length >= 8 && asked->key_length <= 63) {
++		what->security = HAKIOS_STA_WPA2_PSK;
++		what->passphrase_length = (uint8_t)asked->key_length;
++		memcpy(what->passphrase, asked->key, asked->key_length);
++	} else if (asked->key_cipher == CIPHER_PMK && asked->key_length == sizeof(what->pmk)) {
++		what->security = HAKIOS_STA_WPA2_PSK;
++		memcpy(what->pmk, asked->key, sizeof(what->pmk));
++	} else {
++		error = EINVAL;
++		goto out;
++	}
++	lck_mtx_lock(&apple80211_lock);
++	join_result = 0;
++	lck_mtx_unlock(&apple80211_lock);
++	error = hakios_sta_ask_join(what);
++out:
++	if (asked != NULL) {
++		memset_s(asked, sizeof(*asked), 0, sizeof(*asked));
++		kfree_data(asked, sizeof(*asked));
++	}
++	if (what != NULL) {
++		memset_s(what, sizeof(*what), 0, sizeof(*what));
++		kfree_data(what, sizeof(*what));
++	}
++	return error;
++}
++
++static int
++set(const struct apple80211req *request, char *said, size_t said_size)
++{
++	switch (request->req_type) {
++	case 20:
++		return set_join(request, said, said_size);
++	case 22:                                /* leave the network */
++		return hakios_sta_ask_leave();
++	case 19: {                              /* the radio's power */
++		struct {
++			uint32_t version, radios, state[4];
++		} asked;
++		int error;
++
++		if (request->req_len < sizeof(asked) || (error = copyin(request->req_data, &asked, sizeof(asked))) != 0) {
++			return request->req_len < sizeof(asked) ? EINVAL : error;
++		}
++		snprintf(said, said_size, " (power: %s)", asked.state[0] ? "on" : "off");
++		return hakios_sta_ask_power(asked.state[0] != 0);
++	}
++	case 10:
++		return set_scan(request, said, said_size);
++	case 5:                                 /* (0132) power save: the driver has none */
++	case 365:                               /* (0132) the display on or off: nothing to do */
++	case 382:                               /* (0132) abort a scan: ours end by themselves (a scan is over) */
++		snprintf(said, said_size, " (accepted, nothing to do)");
++		return 0;
++	default:
++		return EOPNOTSUPP;
++	}
++}
++
++/* ---- events -------------------------------------------------------------------------------------------- */
++
++static void
++post(uint32_t code, const void *data, uint32_t length)
++{
++	struct kev_msg message = { .vendor_code = KEV_VENDOR_APPLE, .kev_class = KEV_IEEE80211_CLASS, .kev_subclass = 1,
++		                   .event_code = code };
++	char name[16];
++
++	memcpy(name, interface_name, sizeof(name));
++	message.dv[0].data_length = sizeof(name);
++	message.dv[0].data_ptr = name;
++	if (length != 0) {
++		message.dv[1].data_length = length;
++		message.dv[1].data_ptr = __DECONST(void *, data);
++	}
++	kev_post_msg(&message);
++}
++
++/* What the station side says has happened (bsd/dev/hakios.sta.c calls this, on its thread or the station's). */
++void
++hakios_apple80211_event(enum hakios_sta_event event, int status)
++{
++	static unsigned said;
++
++	if (said < 200) {
++		said++;
++		printf("apple80211: the station says: %s, %d\n", event == HAKIOS_STA_POWER ? "power" : event == HAKIOS_STA_SCAN_DONE ?
++		    "a scan is over" : event == HAKIOS_STA_JOIN_DONE ? "a join is over" : "the link", status);
++	}
++	switch (event) {
++	case HAKIOS_STA_POWER:
++		post(EVENT_POWER_CHANGED, NULL, 0);
++		break;
++	case HAKIOS_STA_SCAN_DONE:
++		lck_mtx_lock(&apple80211_lock);
++		result_next = 0;
++		lck_mtx_unlock(&apple80211_lock);
++		post(EVENT_SCAN_DONE, NULL, 0);
++		break;
++	case HAKIOS_STA_JOIN_DONE:
++		lck_mtx_lock(&apple80211_lock);
++		join_result = status == 0 ? 1 : status == EAUTH ? 21 : status == ETIMEDOUT ? 9 : 2;
++		lck_mtx_unlock(&apple80211_lock);
++		post(EVENT_ASSOC_DONE, NULL, 0);
++		break;
++	case HAKIOS_STA_LINK: {
++		struct apple80211_link_changed link = { .down = status != 1, .involuntary = status != 1 && status != 0,
++			                                .reason = status != 1 && status != 0 ? 4 : 0 };      /* (4: gone, not asked) */
++		struct hakios_sta_state *state = kalloc_data(sizeof(*state), Z_WAITOK | Z_ZERO);
++
++		if (state != NULL) {
++			hakios_sta_state(state);
++			link.rssi = status == 1 ? state->bss.rssi : 0;
++			if (status == 1) {
++				link.snr = (uint16_t)(state->bss.rssi - NOISE_FLOOR);
++				link.noise = (uint16_t)NOISE_FLOOR;
++			}
++			kfree_data(state, sizeof(*state));
++		}
++		post(EVENT_SSID_CHANGED, NULL, 0);
++		post(EVENT_BSSID_CHANGED, NULL, 0);
++		post(EVENT_LINK_CHANGED, &link, sizeof(link));
++		break;
++	}
++	}
++}
++
++/* ---- the requests as they arrive --------------------------------------------------------------------- */
++
++/*
++ * How often each kind of request came and how it fared: said when the run ends, because the
++ * lines said along the way can be lost with the middle of a long log.
++ */
++static struct {
++	int32_t type;
++	bool set;
++	unsigned times, answered;
++	int last_error;
++} kinds[96];
++static unsigned kind_count;
++
++static void
++note(const struct apple80211req *request, bool is_set, int error)
++{
++	unsigned i;
++
++	lck_mtx_lock(&apple80211_lock);
++	for (i = 0; i < kind_count && !(kinds[i].type == request->req_type && kinds[i].set == is_set); i++) {
++	}
++	if (i < sizeof(kinds) / sizeof(kinds[0])) {
++		if (i == kind_count) {
++			kinds[kind_count++] = (typeof(kinds[0])) { .type = request->req_type, .set = is_set };
++		}
++		kinds[i].times++;
++		kinds[i].answered += error == 0;
++		kinds[i].last_error = error != 0 ? error : kinds[i].last_error;
++	}
++	lck_mtx_unlock(&apple80211_lock);
++}
++
++void
++hakios_apple80211_summary(void)
++{
++	static bool said;
++
++	if (said) {
++		return;
++	}
++	said = true;
++	for (unsigned i = 0; i < kind_count; i++) {
++		printf("apple80211: in this run: %s %d (%s) %u times, answered %u times%s", kinds[i].set ? "set" : "get", kinds[i].type,
++		    type_name(kinds[i].type), kinds[i].times, kinds[i].answered, kinds[i].last_error == 0 ? "\n" : "");
++		if (kinds[i].last_error != 0) {
++			printf("; the last refusal: %d%s\n", kinds[i].last_error, kinds[i].last_error == EOPNOTSUPP ? " (not built)" : "");
++		}
++	}
++}
++
++/* An Apple80211 request for the radio's interface, from the process that is running now. */
++errno_t
++hakios_apple80211_ioctl(u_long command, void *data)
++{
++	/*
++	 * (xnu 0133) Said: each kind of request (its number, get or set) its first 12 times; scans, joins,
++	 * leaves, power and the join's result (10, 19, 20, 21, 22) up to 600 times in all; a kind's answer
++	 * when it differs from the last one said. One count for all of them (800 lines) used to run out
++	 * before the first join (boot 57: nothing said after the ASSOCIATE).
++	 */
++	static uint16_t said[512][2];
++	static int said_error[512][2];
++	static unsigned said_important;
++	struct apple80211req *request = data;
++	char who[32] = "?", what[200] = "";
++	bool is_set = command == SIOCSA80211;
++	int error;
++
++	if (command != SIOCSA80211 && command != SIOCGA80211) {
++		return EOPNOTSUPP;
++	}
++	proc_selfname(who, sizeof(who));
++	error = is_set ? set(request, what, sizeof(what)) : get(request);
++	note(request, is_set, error);
++	unsigned kind = request->req_type < 512 ? request->req_type : 511;
++	bool important = kind == 10 || kind == 19 || kind == 20 || kind == 21 || kind == 22;
++	bool changed = said[kind][is_set] != 0 && said_error[kind][is_set] != error;
++	if (said[kind][is_set] < 12 || (important && said_important < 600) || (changed && said_important < 600)) {
++		if (said[kind][is_set] >= 12) {
++			said_important++;
++		}
++		if (said[kind][is_set] < UINT16_MAX) {
++			said[kind][is_set]++;
++		}
++		said_error[kind][is_set] = error;
++		printf("apple80211: %s %s %d (%s), value %d, %u bytes%s: %s", who, is_set ? "sets" : "gets", request->req_type,
++		    type_name(request->req_type), request->req_val, request->req_len, what, error == 0 ? "answered\n" : error ==
++		    EOPNOTSUPP ? "REFUSED\n" : "");
++		if (error != 0 && error != EOPNOTSUPP) {
++			printf("error %d\n", error);
++		}
++	}
++	return error;
++}
++#endif /* ARM64_BOARD_CONFIG_SWEET || ARM64_BOARD_CONFIG_HEROLTE */
+diff --git a/bsd/dev/sweet_net.c b/bsd/dev/sweet_net.c
+new file mode 100644
+index 0000000..49a9c8a
+--- /dev/null
++++ b/bsd/dev/sweet_net.c
+@@ -0,0 +1,434 @@
++/* From HackiOS's bsd/dev/hakios.net.c (github.com/oosexgang/hackios-xnu-kernel, as
++ * github.com/JopangJovan/hackios-xnu-kernel-umi has it; APSL 2.0), for apollo's Wi-Fi (xnu 0128).
++ * Imported as it is: it was written for a build without -Werror, so its warnings are not
++ * looked at here (this kernel builds with -Weverything -Werror). */
++#if defined(ARM64_BOARD_CONFIG_SWEET) || defined(ARM64_BOARD_CONFIG_HEROLTE) || defined(ARM64_BOARD_CONFIG_A5XELTE)
++#pragma clang diagnostic ignored "-Weverything"
++/*
++ * en0: a network interface that is Ethernet as far as the rest of the kernel and iOS can tell.
++ *
++ * iOS expects its interfaces from IONetworkingFamily, which this kernel does not have; the BSD
++ * half of the kernel does not need it. The interface is made with the kernel's own interface
++ * KPI, the way bsd/net/if_fake.c makes its "feth": family Ethernet, the stock Ethernet framing
++ * and demultiplexing, one function that is given a frame to send and one call to hand a frame
++ * that has arrived to the stack. What iOS's user space makes of an interface that has no
++ * IOKit object behind it is another matter: see userland/src/net_test.m.
++ *
++ * What carries the frames is a link driver's business; sys/hakios.net.h is all that the two
++ * know of each other. The first link is QEMU's virtio network device (hakios.virtio_net.c).
++ * There can be two interfaces: en0 for the Wi-Fi (or virtio), en1 for the modem's packets
++ * through the IPA (hakios.cell.c); each has its link, its state and its thread.
++ */
++#include <kern/clock.h>
++#include <kern/locks.h>
++#include <kern/thread.h>
++#include <libkern/libkern.h>
++#include <mach/mach_types.h>
++#include <net/bpf.h>
++#include <net/ethernet.h>
++#include <net/if.h>
++#include <net/if_ether.h>
++#include <net/if_media.h>
++#include <net/if_types.h>
++#include <net/kpi_interface.h>
++#include <netinet/in.h>
++#include <pexpert/pexpert.h>
++#include <sys/kern_event.h>
++#include <sys/kpi_mbuf.h>
++#include <sys/proc.h>
++#include "hakios.net.h"
++#include <sys/sockio.h>
++#include <sys/systm.h>
++
++extern void HakiosWLANStart(const char *interface, const uint8_t *address);  /* iokit/Kernel/hakios.wlan.cpp */
++
++static LCK_GRP_DECLARE(net_lck_grp, "hakios-net");
++
++/* One interface: enN on its link. */
++struct net_if {
++	unsigned        unit;
++	const struct hakios_net_link *link;
++	bool            up;             /* the link says frames can pass */
++	ifnet_t         ifp;
++	lck_mtx_t       tx_lock;        /* one frame at a time to the link */
++	/* What has gone through: said once a minute while anything moves. */
++	struct {
++		uint64_t sent, received, sent_bytes, received_bytes, dropped_out, dropped_in;
++	} count;
++};
++static struct net_if net_ifs[HAKIOS_NET_UNITS];
++
++static inline struct net_if *
++net_if_of(ifnet_t ifp)
++{
++	return ifnet_softc(ifp);
++}
++
++/* The interface on unit `unit`, once attached; NULL before. */
++static struct net_if *
++net_if_unit(unsigned unit)
++{
++	return unit < HAKIOS_NET_UNITS && net_ifs[unit].ifp != NULL ? &net_ifs[unit] : NULL;
++}
++
++/*
++ * Boot-arg net_trace=N: a line in the log for each of the first N frames, either way.
++ * Boot-arg net_names=1: a line for every name asked of a DNS server and for every TCP connection
++ * begun from here -- which is how to see what a system that has just been given a network does
++ * with it (up to NAMES_MAX lines).
++ */
++#define NAMES_MAX       3000
++static uint32_t net_trace, net_names;
++
++static void
++trace_frame(const char *way, const uint8_t *frame, size_t length, size_t whole)
++{
++	static uint32_t said, names;
++	const uint8_t *end = frame + length, *ip = frame + ETHER_HDR_LEN, *l4;
++	uint16_t type;
++	bool ports;
++
++	if (length < ETHER_HDR_LEN + 28 || (said >= net_trace && (!net_names || names >= NAMES_MAX))) {
++		return;
++	}
++	type = (uint16_t)(frame[12] << 8 | frame[13]);
++	l4 = ip + 4 * (ip[0] & 0xf);
++	ports = type == ETHERTYPE_IP && (ip[9] == IPPROTO_TCP || ip[9] == IPPROTO_UDP) && l4 + 4 <= end;
++	if (net_names && names < NAMES_MAX && ports && way[0] == 'o') {
++		if (ip[9] == IPPROTO_UDP && (l4[2] << 8 | l4[3]) == 53 && l4 + 8 + 12 < end) {
++			char name[128];
++			const uint8_t *label = l4 + 8 + 12;
++			size_t n = 0;
++
++			/* the question: lengths and labels, up to a zero */
++			while (label < end && *label != 0 && *label < 64 && label + 1 + *label < end && n + *label + 2 < sizeof(name)) {
++				memcpy(name + n, label + 1, *label);
++				n += *label;
++				name[n++] = '.';
++				label += 1 + *label;
++			}
++			name[n ? n - 1 : 0] = 0;
++			names++;
++			printf("net: asks for the name %s (type %u)\n", name, label + 2 < end ? label[1] << 8 | label[2] : 0);
++		} else if (ip[9] == IPPROTO_TCP && l4 + 14 <= end && (l4[13] & 0x12) == 0x02) {
++			names++;
++			printf("net: connects to %u.%u.%u.%u port %u\n", ip[16], ip[17], ip[18], ip[19], l4[2] << 8 | l4[3]);
++		}
++	}
++	if (said >= net_trace) {
++		return;
++	}
++	said++;
++	if (type == ETHERTYPE_IP) {
++		printf("net: %s %zu bytes: IPv4 %s %u.%u.%u.%u:%u -> %u.%u.%u.%u:%u%s\n", way, whole, ip[9] == IPPROTO_TCP ? "TCP" :
++		    ip[9] == IPPROTO_UDP ? "UDP" : ip[9] == IPPROTO_ICMP ? "ICMP" : "protocol?", ip[12], ip[13], ip[14], ip[15],
++		    ports ? l4[0] << 8 | l4[1] : 0, ip[16], ip[17], ip[18], ip[19], ports ? l4[2] << 8 | l4[3] : 0,
++		    ip[9] == IPPROTO_TCP && ports && l4 + 14 <= end ? (l4[13] & 2 ? " SYN" : l4[13] & 1 ? " FIN" : l4[13] & 4 ? " RST" : "") : "");
++	} else {
++		printf("net: %s %zu bytes: %s (type %#x) to %02x:%02x:%02x:%02x:%02x:%02x\n", way, whole, type == ETHERTYPE_ARP ? "ARP" :
++		    type == ETHERTYPE_IPV6 ? "IPv6" : "?", type, frame[0], frame[1], frame[2], frame[3], frame[4], frame[5]);
++	}
++}
++
++/* ... of a frame on its way out: the start of it is enough */
++static void
++trace_packet(mbuf_t packet, size_t length)
++{
++	uint8_t start[192];
++	size_t have = length < sizeof(start) ? length : sizeof(start);
++
++	if ((net_trace || net_names) && mbuf_copydata(packet, 0, have, start) == 0) {
++		trace_frame("out", start, have, length);
++	}
++}
++
++/* ---- the interface -------------------------------------------------------------------------------- */
++
++/* The stack has a frame to send (a chain of mbufs that starts with the Ethernet header). */
++static errno_t
++net_output(ifnet_t ifp, mbuf_t packet)
++{
++	struct net_if *n = net_if_of(ifp);
++	size_t length = mbuf_pkthdr_len(packet);
++	bool sent = false;
++
++	if (length <= HAKIOS_NET_FRAME_MAX && n->up) {
++		bpf_tap_out(ifp, DLT_EN10MB, packet, NULL, 0);
++		trace_packet(packet, length);
++		lck_mtx_lock(&n->tx_lock);
++		sent = n->link->transmit(packet, length);
++		lck_mtx_unlock(&n->tx_lock);
++	}
++	if (sent) {
++		n->count.sent++;
++		n->count.sent_bytes += length;
++		ifnet_stat_increment_out(ifp, 1, (uint32_t)length, 0);
++	} else {
++		n->count.dropped_out++;
++		ifnet_stat_increment_out(ifp, 0, 0, 1);
++	}
++	mbuf_freem(packet);
++	return 0;
++}
++
++/* A frame has arrived on unit `unit`. */
++void
++hakios_net_input_unit(unsigned unit, const uint8_t *frame, size_t length)
++{
++	struct net_if *n = net_if_unit(unit);
++	struct ifnet_stat_increment_param stats = { .packets_in = 1, .bytes_in = (uint32_t)length };
++	unsigned int chunks = 1;
++	mbuf_t packet = NULL;
++	char *header;
++
++	if (n == NULL) {
++		return;
++	}
++	trace_frame("in ", frame, length, length);
++	if (length < ETHER_HDR_LEN || length > HAKIOS_NET_FRAME_MAX || mbuf_allocpacket(MBUF_DONTWAIT, length, &chunks, &packet) != 0) {
++		n->count.dropped_in++;
++		return;
++	}
++	if (mbuf_copyback(packet, 0, length, frame, MBUF_DONTWAIT) != 0) {
++		mbuf_freem(packet);
++		n->count.dropped_in++;
++		return;
++	}
++	/* as every Ethernet driver hands a frame up: the header noted and stepped over */
++	header = mbuf_data(packet);
++	mbuf_pkthdr_setrcvif(packet, n->ifp);
++	mbuf_pkthdr_setheader(packet, header);
++	mbuf_pkthdr_adjustlen(packet, -ETHER_HDR_LEN);
++	mbuf_setdata(packet, header + ETHER_HDR_LEN, length - ETHER_HDR_LEN);
++	bpf_tap_in(n->ifp, DLT_EN10MB, packet, header, ETHER_HDR_LEN);
++	n->count.received++;
++	n->count.received_bytes += length;
++	ifnet_input(n->ifp, packet, &stats);
++}
++
++void
++hakios_net_input(const uint8_t *frame, size_t length)
++{
++	hakios_net_input_unit(0, frame, length);
++}
++
++static unsigned net_ioctls_said;
++
++static errno_t
++net_ioctl(ifnet_t ifp, u_long command, void *data)
++{
++	struct net_if *n = net_if_of(ifp);
++	/* (a radio says it is one here too: IO80211.framework lists the interfaces whose media is 802.11) */
++	const int media[] = { (n->link->wireless ? IFM_IEEE80211 : IFM_ETHER) | IFM_AUTO };
++	struct ifreq *request = data;
++	struct ifmediareq *media_request = data;
++	user_addr_t list;
++	errno_t error = 0;
++
++	if (n->link->wireless && net_ioctls_said < 80) {
++		char who[32] = "?";
++
++		/* (while iOS's Wi-Fi side is being got to talk to this: who asks the interface what) */
++		proc_selfname(who, sizeof(who));
++		if (strcmp(who, "configd") != 0) {
++			net_ioctls_said++;
++			printf("net: en0 is asked %#lx by %s\n", command, who);
++		}
++	}
++	switch (command) {
++	case SIOCSIFADDR:
++		ifnet_set_flags(ifp, IFF_UP, IFF_UP);
++		break;
++	case SIOCSIFFLAGS:
++		/* running whenever it is up: the link is there or it is not, nothing is switched on */
++		ifnet_set_flags(ifp, (ifnet_flags(ifp) & IFF_UP) ? IFF_RUNNING : 0, IFF_RUNNING);
++		break;
++	case SIOCGIFMEDIA32:
++	case SIOCGIFMEDIA64:
++		/* what configd asks to learn whether the cable is in */
++		list = command == SIOCGIFMEDIA64 ? ((struct ifmediareq64 *)media_request)->ifmu_ulist :
++		    CAST_USER_ADDR_T(((struct ifmediareq32 *)media_request)->ifmu_ulist);
++		media_request->ifm_active = media_request->ifm_current = media[0];
++		media_request->ifm_mask = 0;
++		media_request->ifm_status = IFM_AVALID | (n->up ? IFM_ACTIVE : 0);
++		if (list != USER_ADDR_NULL && media_request->ifm_count > 0) {
++			error = copyout(media, list, sizeof(media));
++		}
++		media_request->ifm_count = 1;
++		break;
++	case SIOCGIFDEVMTU:
++		request->ifr_devmtu.ifdm_current = ifnet_mtu(ifp);
++		request->ifr_devmtu.ifdm_max = ETHERMTU;
++		request->ifr_devmtu.ifdm_min = IF_MINMTU;
++		break;
++	case SIOCSIFMTU:
++		error = request->ifr_mtu > ETHERMTU || request->ifr_mtu < IF_MINMTU ? EINVAL : ifnet_set_mtu(ifp, request->ifr_mtu);
++		break;
++	case SIOCADDMULTI:
++	case SIOCDELMULTI:
++		break;                          /* the link hands us everything anyway */
++	default:
++		/* what iOS's Wi-Fi side asks of a radio's interface: bsd/dev/hakios.apple80211.c */
++		error = n->link->wireless ? hakios_apple80211_ioctl(command, data) : EOPNOTSUPP;
++		break;
++	}
++	return error;
++}
++
++/* Tell whoever listens for kernel events (configd does) that the link is up, or down. */
++static void
++net_link_event(ifnet_t ifp, uint32_t code)
++{
++	_Alignas(struct kern_event_msg) char message[sizeof(struct kern_event_msg) + sizeof(struct net_event_data)] = { 0 };
++	struct kern_event_msg *header = (struct kern_event_msg *)message;
++	struct net_event_data *about = (struct net_event_data *)(header + 1);
++
++	header->total_size = sizeof(message);
++	header->vendor_code = KEV_VENDOR_APPLE;
++	header->kev_class = KEV_NETWORK_CLASS;
++	header->kev_subclass = KEV_DL_SUBCLASS;
++	header->event_code = code;
++	about->if_family = ifnet_family(ifp);
++	about->if_unit = ifnet_unit(ifp);
++	strlcpy(about->if_name, ifnet_name(ifp), IFNAMSIZ);
++	ifnet_event(ifp, header);
++}
++
++void
++hakios_net_link_state_unit(unsigned unit, bool up)
++{
++	struct net_if *n = net_if_unit(unit);
++
++	if (n == NULL || up == n->up) {
++		return;
++	}
++	n->up = up;
++	printf("net: en%u's link (%s) is %s\n", n->unit, n->link->name, up ? "up" : "down");
++	net_link_event(n->ifp, up ? KEV_DL_LINK_ON : KEV_DL_LINK_OFF);
++}
++
++void
++hakios_net_link_state(bool up)
++{
++	hakios_net_link_state_unit(0, up);
++}
++
++/* The interface's own thread: for a link that wants to be asked, and for the minute's line in the log. */
++static void
++net_thread(void *parameter, __unused wait_result_t result)
++{
++	struct net_if *n = parameter;
++	uint64_t said = 0, total;
++	unsigned quiet = 0;
++
++	for (unsigned tick = 1;; tick++) {
++		quiet = n->link->poll != NULL && n->link->poll() ? 0 : quiet + 1;
++		/* about once a minute, if anything has moved since */
++		total = n->count.sent + n->count.received + n->count.dropped_out + n->count.dropped_in;
++		if (tick % 8192 == 0 && total != said) {
++			said = total;
++			printf("net: en%u so far %llu frames sent (%llu bytes), %llu received (%llu bytes); dropped: %llu out, %llu in\n",
++			    n->unit, n->count.sent, n->count.sent_bytes, n->count.received, n->count.received_bytes,
++			    n->count.dropped_out, n->count.dropped_in);
++		}
++		delay_for_interval(quiet < 100 ? 2 : 10, NSEC_PER_MSEC);
++	}
++}
++
++bool
++hakios_net_attach(const struct hakios_net_link *link)
++{
++	unsigned unit = link->unit;
++	struct net_if *n = unit < HAKIOS_NET_UNITS ? &net_ifs[unit] : NULL;
++	char uniqueid[16];
++	struct ifnet_init_eparams init = {
++		.ver = IFNET_INIT_CURRENT_VERSION,
++		.len = sizeof(init),
++		/*
++		 * The simple model: every frame straight to net_output(). And no Skywalk "nexus" made for
++		 * the interface by itself: sockets are all that is asked of it so far.
++		 */
++		.flags = IFNET_INIT_LEGACY | IFNET_INIT_NX_NOAUTO,
++		.uniqueid = uniqueid,
++		.uniqueid_len = 11,
++		.name = "en",
++		.unit = unit,
++		.softc = n,
++		.family = IFNET_FAMILY_ETHERNET,
++		.subfamily = link->wireless ? IFNET_SUBFAMILY_WIFI : IFNET_SUBFAMILY_ANY,
++		.type = IFT_ETHER,
++		.output = net_output,
++		.demux = ether_demux,
++		.add_proto = ether_add_proto,
++		.del_proto = ether_del_proto,
++		.check_multi = ether_check_multi,
++		.framer_extended = ether_frameout_extended,
++		.ioctl = net_ioctl,
++		.broadcast_addr = etherbroadcastaddr,
++		.broadcast_len = ETHER_ADDR_LEN,
++	};
++	const uint8_t *address = link->address;
++	ifnet_t ifp = NULL;
++	thread_t thread;
++	errno_t error;
++
++	if (n == NULL) {
++		printf("net: there is no unit %u for %s\n", unit, link->name);
++		return false;
++	}
++	if (n->link != NULL) {
++		printf("net: en%u is on %s already; %s is not attached\n", unit, n->link->name, link->name);
++		return false;
++	}
++	snprintf(uniqueid, sizeof(uniqueid), "hakios-en%u", unit);
++	n->unit = unit;
++	n->link = link;
++	n->up = link->up;
++	lck_mtx_init(&n->tx_lock, &net_lck_grp, LCK_ATTR_NULL);
++	error = ifnet_allocate_extended(&init, &ifp);
++	if (error != 0) {
++		printf("net: the interface en%u cannot be made: error %d\n", unit, error);
++		n->link = NULL;
++		return false;
++	}
++	ifnet_set_capabilities_enabled(ifp, 0, -1);
++	ifnet_set_addrlen(ifp, ETHER_ADDR_LEN);
++	ifnet_set_baudrate(ifp, 100 * 1000 * 1000);
++	ifnet_set_mtu(ifp, ETHERMTU);
++	ifnet_set_flags(ifp, IFF_BROADCAST | IFF_MULTICAST | IFF_SIMPLEX, 0xffff);
++	ifnet_set_hdrlen(ifp, ETHER_HDR_LEN);
++	ifnet_set_offload(ifp, 0);
++	error = ifnet_attach(ifp, NULL);
++	if (error != 0) {
++		printf("net: the interface en%u cannot be attached: error %d\n", unit, error);
++		ifnet_release(ifp);
++		n->link = NULL;
++		return false;
++	}
++	ifnet_set_lladdr(ifp, address, ETHER_ADDR_LEN);
++	bpfattach(ifp, DLT_EN10MB, ETHER_HDR_LEN);
++	n->ifp = ifp;
++	if (n->up) {
++		net_link_event(ifp, KEV_DL_LINK_ON);
++	}
++	if (link->wireless) {
++		/* (a radio's address is the phone's own: not for the log; and iOS's Wi-Fi side finds the interface by a service) */
++		printf("net: en%u attached on %s (a radio), link %s\n", unit, link->name, n->up ? "up" : "down");
++		HakiosWLANStart(uniqueid + 7, address);
++	} else {
++		printf("net: en%u attached on %s, address %02x:%02x:%02x:%02x:%02x:%02x, link %s\n", unit, link->name, address[0],
++		    address[1], address[2], address[3], address[4], address[5], n->up ? "up" : "down");
++	}
++	if (kernel_thread_start(net_thread, n, &thread) == KERN_SUCCESS) {
++		thread_deallocate(thread);
++	}
++	return true;
++}
++
++void
++hakios_net_init(void)
++{
++	PE_parse_boot_argn("net_trace", &net_trace, sizeof(net_trace));
++	PE_parse_boot_argn("net_names", &net_names, sizeof(net_names));
++}
++#endif /* ARM64_BOARD_CONFIG_SWEET || ARM64_BOARD_CONFIG_HEROLTE */
+diff --git a/bsd/dev/sweet_sta.c b/bsd/dev/sweet_sta.c
+new file mode 100644
+index 0000000..2322b81
+--- /dev/null
++++ b/bsd/dev/sweet_sta.c
+@@ -0,0 +1,409 @@
++/* From HackiOS's bsd/dev/hakios.sta.c (github.com/oosexgang/hackios-xnu-kernel, as
++ * github.com/JopangJovan/hackios-xnu-kernel-umi has it; APSL 2.0), for apollo's Wi-Fi (xnu 0128).
++ * Imported as it is: it was written for a build without -Werror, so its warnings are not
++ * looked at here (this kernel builds with -Weverything -Werror). */
++#if defined(ARM64_BOARD_CONFIG_SWEET) || defined(ARM64_BOARD_CONFIG_HEROLTE) || defined(ARM64_BOARD_CONFIG_A5XELTE)
++#pragma clang diagnostic ignored "-Weverything"
++/*
++ * Darwin-on-hakios: what stands between the two sides of the station boundary
++ * (sys/hakios.sta.h).
++ *
++ * Whoever wants a network asks from wherever it happens to be: an ioctl of wifid's, the thread
++ * that brings the radio up. The station side wants to be called by one thread, one call at a
++ * time, and a scan or a join takes seconds. So what is asked for is noted here and done by a
++ * thread of this file's; the asker returns at once and hears the outcome as an event. One
++ * request of each kind can wait: a second scan asked for while the first has not begun
++ * replaces it, as does a second join.
++ *
++ * What the last scan heard is kept here, so that it can be read without entering the station
++ * side, and so is the list of channels.
++ *
++ * The network the kernel was given in a file is a standing request: joined at the start, and
++ * again whenever the radio is turned back on (Settings' switch), until somebody asks for
++ * another network -- as iOS itself rejoins the networks it knows. If that other network cannot
++ * be joined (a wrong passphrase), the standing one is joined again.
++ */
++#include <kern/kalloc.h>
++#include <kern/locks.h>
++#include <kern/sched_prim.h>
++#include <kern/thread.h>
++#include <libkern/libkern.h>
++#include <mach/mach_types.h>
++#include <sys/errno.h>
++#include "hakios.say.h"
++#include "hakios.sta.h"
++#include <sys/systm.h>
++
++extern void thread_set_thread_name(thread_t thread, const char *name);
++
++#define HEARD_MOST      128
++#define CHANNELS_MOST   96
++
++static LCK_GRP_DECLARE(sta_lock_group, "hakios-sta");
++static LCK_MTX_DECLARE(sta_lock, &sta_lock_group);
++
++static const struct hakios_sta_ops *sta_ops;   /* the station side, while there is one */
++static bool sta_thread_made;
++static bool sta_calls;                          /* the thread is in a call of the station side's */
++static unsigned sta_reads;                      /* ... and so many others are in its state() */
++static bool sta_on = true;                      /* the radio's power, as last asked for (on until then; also when */
++                                                /* asked before the station side is there: xnu 0135) */
++
++/* what has been asked for and not begun */
++static bool asked_power, asked_power_on, asked_scan, asked_join, asked_leave;
++static struct hakios_sta_scan asked_scan_what;
++static struct hakios_sta_join asked_join_what;
++static struct hakios_sta_join standing;        /* the network joined whenever the radio comes on (ssid_length 0: none) */
++static struct hakios_sta_join fallback;        /* ... as it was before a join that has not come through yet */
++
++static struct hakios_sta_bss *heard;           /* by the last scan that came to an end */
++static unsigned heard_count;
++static struct hakios_sta_channel channels[CHANNELS_MOST];
++static unsigned channel_count;
++
++static void
++heard_one(const struct hakios_sta_bss *bss, __unused void *context)
++{
++	/* (only the thread writes the list, and it reads the count without the lock) */
++	if (heard_count < HEARD_MOST) {
++		lck_mtx_lock(&sta_lock);
++		heard[heard_count++] = *bss;
++		lck_mtx_unlock(&sta_lock);
++	}
++}
++
++static void
++sta_runs(__unused void *parameter, __unused wait_result_t result)
++{
++	static struct hakios_sta_scan scan;
++	static struct hakios_sta_join join;
++
++	for (;;) {
++		const struct hakios_sta_ops *ops;
++		bool power = false, power_on = false, leave = false, do_join = false, do_scan = false;
++		int error = 0;
++
++		lck_mtx_lock(&sta_lock);
++		while (sta_ops == NULL || !(asked_power || asked_leave || asked_join || asked_scan)) {
++			lck_mtx_sleep(&sta_lock, LCK_SLEEP_DEFAULT, (event_t)&sta_ops, THREAD_UNINT);
++		}
++		ops = sta_ops;
++		/* one thing at a time, in the order that makes sense when several wait */
++		if (asked_power) {
++			power = true;
++			power_on = asked_power_on;
++			asked_power = false;
++		} else if (asked_leave) {
++			leave = true;
++			asked_leave = false;
++		} else if (asked_join) {
++			do_join = true;
++			join = asked_join_what;
++			bzero(&asked_join_what, sizeof(asked_join_what));
++			asked_join = false;
++		} else {
++			do_scan = true;
++			scan = asked_scan_what;
++			asked_scan = false;
++		}
++		sta_calls = true;
++		lck_mtx_unlock(&sta_lock);
++
++		if (power) {
++			struct hakios_sta_state *state = kalloc_data(sizeof(*state), Z_WAITOK | Z_ZERO);
++			bool was_joined = false;
++
++			if (state != NULL) {
++				ops->state(state);
++				was_joined = state->phase == HAKIOS_STA_JOINED;
++				kfree_data(state, sizeof(*state));
++			}
++			error = ops->power(power_on);
++			if (!power_on && was_joined) {
++				hakios_apple80211_event(HAKIOS_STA_LINK, 0);
++			}
++			hakios_apple80211_event(HAKIOS_STA_POWER, error == 0 ? power_on : !power_on);
++			lck_mtx_lock(&sta_lock);
++			if (error == 0 && power_on && standing.ssid_length != 0 && !asked_join) {
++				asked_join_what = standing;
++				asked_join = true;
++			}
++			lck_mtx_unlock(&sta_lock);
++		} else if (leave) {
++			/*
++			 * (xnu 0133) The link is said to be gone only if there was one (as when the power goes off,
++			 * above): wifid leaves before every join, twice, joined or not, and a "link down" that reaches
++			 * it after its join has begun reads as the join failing (boot 57: the saved network's join came
++			 * through in the kernel, and Settings asked for the password again).
++			 */
++			struct hakios_sta_state *state = kalloc_data(sizeof(*state), Z_WAITOK | Z_ZERO);
++			bool was_joined = false;
++
++			if (state != NULL) {
++				ops->state(state);
++				was_joined = state->phase == HAKIOS_STA_JOINED || state->phase == HAKIOS_STA_JOINING;
++				kfree_data(state, sizeof(*state));
++			}
++			ops->leave();
++			if (was_joined) {
++				hakios_apple80211_event(HAKIOS_STA_LINK, 0);
++			}
++		} else if (do_join) {
++			error = ops->join(&join);
++			bzero(&join, sizeof(join));
++			hakios_apple80211_event(HAKIOS_STA_JOIN_DONE, error);
++			if (error == 0) {
++				hakios_apple80211_event(HAKIOS_STA_LINK, 1);
++			}
++			/* a join that did not come through (a wrong passphrase) leaves things as they were: the standing network again */
++			lck_mtx_lock(&sta_lock);
++			if (error != 0 && fallback.ssid_length != 0 && !asked_join && !asked_leave && !asked_power) {
++				standing = asked_join_what = fallback;
++				asked_join = true;
++			}
++			bzero(&fallback, sizeof(fallback));
++			lck_mtx_unlock(&sta_lock);
++		} else if (do_scan) {
++			error = ops->scan(&scan);
++			lck_mtx_lock(&sta_lock);
++			heard_count = 0;
++			lck_mtx_unlock(&sta_lock);
++			ops->heard(heard_one, NULL);
++			hakios_apple80211_event(HAKIOS_STA_SCAN_DONE, error);
++		}
++
++		lck_mtx_lock(&sta_lock);
++		sta_calls = false;
++		lck_mtx_unlock(&sta_lock);
++		thread_wakeup((event_t)&sta_calls);
++	}
++}
++
++/* ---- the station side ---------------------------------------------------------------------------------- */
++
++void
++hakios_sta_attach(const struct hakios_sta_ops *ops)
++{
++	thread_t thread;
++	bool on;
++
++	if (ops == NULL) {
++		lck_mtx_lock(&sta_lock);
++		sta_ops = NULL;
++		asked_power = asked_scan = asked_join = asked_leave = false;
++		while (sta_calls || sta_reads != 0) {
++			lck_mtx_sleep(&sta_lock, LCK_SLEEP_DEFAULT, (event_t)&sta_calls, THREAD_UNINT);
++		}
++		heard_count = channel_count = 0;
++		lck_mtx_unlock(&sta_lock);
++		return;
++	}
++	if (heard == NULL) {
++		heard = kalloc_data(HEARD_MOST * sizeof(*heard), Z_WAITOK | Z_ZERO);
++	}
++	if (heard == NULL) {
++		hakios_wifi_tell("wifi: no memory for what a scan hears: nobody can ask the radio for a network\n");
++		return;
++	}
++	if (!sta_thread_made) {
++		if (kernel_thread_start(sta_runs, NULL, &thread) != KERN_SUCCESS) {
++			hakios_wifi_tell("wifi: no thread for the station: nobody can ask the radio for a network\n");
++			return;
++		}
++		thread_set_thread_name(thread, "wifi-station");
++		thread_deallocate(thread);
++		sta_thread_made = true;
++	}
++	channel_count = ops->channels(channels, CHANNELS_MOST);
++	lck_mtx_lock(&sta_lock);
++	sta_ops = ops;
++	on = sta_on;
++	if (!on) {
++		/* (xnu 0135) off was asked for before the station side was there: it is put down now */
++		asked_power = true;
++		asked_power_on = false;
++	}
++	lck_mtx_unlock(&sta_lock);
++	thread_wakeup((event_t)&sta_ops);
++	hakios_apple80211_event(HAKIOS_STA_POWER, on);
++}
++
++void
++hakios_sta_lost(int error)
++{
++	hakios_apple80211_event(HAKIOS_STA_LINK, error != 0 ? error : ECONNRESET);
++}
++
++/* ---- who wants a network ------------------------------------------------------------------------------- */
++
++bool
++hakios_sta_present(void)
++{
++	return sta_ops != NULL;
++}
++
++bool
++hakios_sta_powered(void)
++{
++	return sta_on;
++}
++
++bool
++hakios_sta_busy(void)
++{
++	bool busy;
++
++	lck_mtx_lock(&sta_lock);
++	busy = sta_ops != NULL && (sta_calls || asked_power || asked_leave || asked_join || asked_scan);
++	lck_mtx_unlock(&sta_lock);
++	return busy;
++}
++
++int
++hakios_sta_ask_power(bool on)
++{
++	lck_mtx_lock(&sta_lock);
++	sta_on = on;
++	if (sta_ops == NULL) {
++		/*
++		 * (xnu 0135) The station side is not there yet (the driver is still coming up) or is
++		 * being restarted: what is asked for is kept and done when it comes (hakios_sta_attach).
++		 * Refused, wifid's idea of the power and ours parted: boot 59, wifid asked for off as it
++		 * started, before the driver was up (ENXIO); the radio came on all the same, and then
++		 * the Settings switch could not be turned off -- no other power request reached us.
++		 */
++		lck_mtx_unlock(&sta_lock);
++		hakios_apple80211_event(HAKIOS_STA_POWER, on);
++		return 0;
++	}
++	asked_power = true;
++	asked_power_on = on;
++	if (!on) {
++		asked_scan = asked_join = asked_leave = false;
++	}
++	lck_mtx_unlock(&sta_lock);
++	thread_wakeup((event_t)&sta_ops);
++	return 0;
++}
++
++int
++hakios_sta_ask_scan(const struct hakios_sta_scan *what)
++{
++	lck_mtx_lock(&sta_lock);
++	if (sta_ops == NULL || !sta_on) {
++		lck_mtx_unlock(&sta_lock);
++		return sta_ops == NULL ? ENXIO : ENETDOWN;
++	}
++	asked_scan_what = *what;
++	asked_scan = true;
++	lck_mtx_unlock(&sta_lock);
++	thread_wakeup((event_t)&sta_ops);
++	return 0;
++}
++
++int
++hakios_sta_ask_join_standing(const struct hakios_sta_join *what)
++{
++	int error = hakios_sta_ask_join(what);
++
++	lck_mtx_lock(&sta_lock);
++	if (error == 0) {
++		standing = *what;
++	}
++	lck_mtx_unlock(&sta_lock);
++	return error;
++}
++
++int
++hakios_sta_ask_join(const struct hakios_sta_join *what)
++{
++	lck_mtx_lock(&sta_lock);
++	if (sta_ops == NULL || !sta_on) {
++		lck_mtx_unlock(&sta_lock);
++		return sta_ops == NULL ? ENXIO : ENETDOWN;
++	}
++	if (standing.ssid_length != 0) {
++		fallback = standing;
++	}
++	bzero(&standing, sizeof(standing));     /* (whoever asks for a network now has the say) */
++	asked_join_what = *what;
++	asked_join = true;
++	asked_leave = false;
++	lck_mtx_unlock(&sta_lock);
++	thread_wakeup((event_t)&sta_ops);
++	return 0;
++}
++
++int
++hakios_sta_ask_leave(void)
++{
++	lck_mtx_lock(&sta_lock);
++	if (sta_ops == NULL) {
++		lck_mtx_unlock(&sta_lock);
++		return ENXIO;
++	}
++	asked_leave = true;
++	asked_join = false;
++	bzero(&asked_join_what, sizeof(asked_join_what));
++	bzero(&fallback, sizeof(fallback));
++	lck_mtx_unlock(&sta_lock);
++	thread_wakeup((event_t)&sta_ops);
++	return 0;
++}
++
++bool
++hakios_sta_heard(unsigned index, struct hakios_sta_bss *bss)
++{
++	bool there;
++
++	lck_mtx_lock(&sta_lock);
++	if ((there = index < heard_count)) {
++		*bss = heard[index];
++	}
++	lck_mtx_unlock(&sta_lock);
++	return there;
++}
++
++void
++hakios_sta_state(struct hakios_sta_state *state)
++{
++	const struct hakios_sta_ops *ops;
++
++	bzero(state, sizeof(*state));
++	lck_mtx_lock(&sta_lock);
++	if ((ops = sta_ops) != NULL) {
++		sta_reads++;
++	}
++	lck_mtx_unlock(&sta_lock);
++	if (ops != NULL) {
++		ops->state(state);
++		lck_mtx_lock(&sta_lock);
++		sta_reads--;
++		lck_mtx_unlock(&sta_lock);
++		thread_wakeup((event_t)&sta_calls);
++	}
++}
++
++unsigned
++hakios_sta_channels(struct hakios_sta_channel *out, unsigned most)
++{
++	unsigned count;
++
++	lck_mtx_lock(&sta_lock);
++	count = channel_count < most ? channel_count : most;
++	memcpy(out, channels, count * sizeof(*out));
++	lck_mtx_unlock(&sta_lock);
++	return count;
++}
++
++bool
++hakios_sta_address(uint8_t *address)
++{
++	const struct hakios_sta_ops *ops = sta_ops;
++
++	if (ops != NULL) {
++		memcpy(address, ops->address, 6);
++	}
++	return ops != NULL;
++}
++#endif /* ARM64_BOARD_CONFIG_SWEET || ARM64_BOARD_CONFIG_HEROLTE */
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+index d26e1ee..75f09a4 100644
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -1103,6 +1103,16 @@ bsdinit_task(void)
+ 
+ 	bsd_init_kprintf("bsd_do_post - done");
+ 
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	{
++		/* en0 before wifid and configd look for it (bsd/dev/a3xelte_wifi.c, a3wifi=1);
++		 * the staged apps' DataMigration (bsd/dev/a3xelte_apps.c, a3apps=1) */
++		extern void a3xelte_wifi_early(void);
++		extern void a3xelte_apps_early(void);
++		a3xelte_wifi_early();
++		a3xelte_apps_early();
++	}
++#endif
+ 	load_init_program(p);
+ 	lock_trace = 1;
+ }
+diff --git a/iokit/Kernel/arm/SweetNetworkStack.cpp b/iokit/Kernel/arm/SweetNetworkStack.cpp
+new file mode 100644
+index 0000000..470673f
+--- /dev/null
++++ b/iokit/Kernel/arm/SweetNetworkStack.cpp
+@@ -0,0 +1,215 @@
++/* From HackiOS's iokit/Kernel/MiniIONetworkStack.cpp (github.com/oosexgang/hackios-xnu-kernel; APSL 2.0), for
++ * apollo's Wi-Fi (xnu 0129); its warnings are not looked at (written for a build without -Werror). */
++#pragma clang diagnostic ignored "-Weverything"
++/*
++ * IONetworkStack: a stand-in for IONetworkStack of Apple's IONetworkingFamily, as seen by
++ * configd's interface namer.
++ *
++ * The real one gives the BSD names (en0, en1, ...) to the IONetworkInterface objects of the
++ * drivers, when the interface namer asks. Here interfaces are made with the BSD interface KPI
++ * (bsd/dev/sweet_net.c) and are born with their names, so there is never anything to name.
++ * But the namer wants this object all the same: until it has opened it, it does not say in
++ * configd's store that the registry has gone quiet (the key Plugin:InterfaceNamer, "*QUIET*"),
++ * and gives up only after five minutes ("*TIMEOUT*"). SystemConfiguration's
++ * SCNetworkInterfaceCopyAll() waits for one of the two, and with it whoever asks for the list of
++ * interfaces: wifid as soon as it has a device, and behind wifid Settings (boot 54: Settings hung
++ * on its Wi-Fi and About pages; the cause as iOSPlus10 traced it, patches/xnu/README-wifi.md).
++ *
++ * So: the service, a user client that can be opened, and a refusal of the naming request.
++ * Started by sweet_wifi_init() for sweetwifi=11 and 12, before launchd.
++ */
++
++#if defined(ARM64_BOARD_CONFIG_SWEET) || defined(ARM64_BOARD_CONFIG_HEROLTE) || defined(ARM64_BOARD_CONFIG_A5XELTE)
++#include <IOKit/IOLib.h>
++#include <IOKit/IOKitKeys.h>
++#include <IOKit/IOService.h>
++#include <IOKit/IOUserClient.h>
++#include <IOKit/IORegistryEntry.h>
++#include <libkern/c++/OSKext.h>
++#include <sys/systm.h>
++#include <sys/proc.h>
++
++extern "C" void SweetNetworkStackStart(void);
++extern "C" void SweetIOKitDaemonStandIn(void);
++
++class IONetworkStack : public IOService
++{
++	OSDeclareDefaultStructors(IONetworkStack);
++
++public:
++	virtual bool start(IOService * provider) APPLE_KEXT_OVERRIDE;
++};
++
++OSDefineMetaClassAndStructors(IONetworkStack, IOService);
++
++bool
++IONetworkStack::start(IOService * provider)
++{
++	if (!IOService::start(provider)) {
++		return false;
++	}
++	setProperty(kIOUserClientClassKey, "IONetworkStackUserClient");
++	setName("IONetworkStack");
++	registerService();
++	return true;
++}
++
++class IONetworkStackUserClient : public IOUserClient
++{
++	OSDeclareDefaultStructors(IONetworkStackUserClient);
++
++public:
++	virtual bool start(IOService * provider) APPLE_KEXT_OVERRIDE;
++	virtual IOReturn clientClose(void) APPLE_KEXT_OVERRIDE;
++	virtual IOReturn setProperties(OSObject * properties) APPLE_KEXT_OVERRIDE;
++};
++
++OSDefineMetaClassAndStructors(IONetworkStackUserClient, IOUserClient);
++
++/*
++ * Boot 55: configd opened this with the registry busy (1), and still waited its 300 s: the
++ * namer publishes "*QUIET*" only when the whole registry is idle, so something stays busy. Which
++ * services are busy (the busiest leaves: busy, with no busy child) is said 20, 60 and 120 s after
++ * configd opened the stack.
++ */
++static void
++sayBusy(unsigned seconds)
++{
++	IOService * root = IOService::getServiceRoot();
++	unsigned shown = 0;
++
++	IOLog("SweetNetworkStack: %u s after configd: the registry's busy state is %u\n", seconds,
++	    (unsigned) root->getBusyState());
++	if (root->getBusyState() == 0) {
++		return;
++	}
++	IORegistryIterator * all = IORegistryIterator::iterateOver(root, gIOServicePlane, kIORegistryIterateRecursively);
++	if (all == NULL) {
++		return;
++	}
++	IORegistryEntry * entry;
++	while ((entry = all->getNextObject()) != NULL && shown < 12) {
++		IOService * service = OSDynamicCast(IOService, entry);
++		if (service == NULL || service->getBusyState() == 0) {
++			continue;
++		}
++		bool busyChild = false;
++		OSIterator * children = service->getChildIterator(gIOServicePlane);
++		if (children != NULL) {
++			OSObject * child;
++			while (!busyChild && (child = children->getNextObject()) != NULL) {
++				IOService * other = OSDynamicCast(IOService, child);
++				busyChild = other != NULL && other->getBusyState() != 0;
++			}
++			children->release();
++		}
++		if (!busyChild) {
++			IOLog("SweetNetworkStack: %u s after configd: BUSY: %s (class %s, busy %u)\n", seconds, service->getName(),
++			    service->getMetaClass()->getClassName(), (unsigned) service->getBusyState());
++			shown++;
++		}
++	}
++	all->release();
++}
++
++static void
++watchBusy(void * argument)
++{
++	static const unsigned at[] = { 20, 60, 120 };
++	unsigned waited = 0;
++
++	for (unsigned i = 0; i < sizeof(at) / sizeof(at[0]); i++) {
++		IOSleep((at[i] - waited) * 1000);
++		waited = at[i];
++		sayBusy(at[i]);
++	}
++	IOExitThread();
++}
++
++bool
++IONetworkStackUserClient::start(IOService * provider)
++{
++	char who[32] = "?";
++
++	if (!IOUserClient::start(provider)) {
++		return false;
++	}
++	/* whether the registry is quiet at this moment is what the namer goes on to ask */
++	proc_selfname(who, sizeof(who));
++	IOLog("SweetNetworkStack: opened by %s; the registry's busy state is %u\n", who,
++	    (unsigned) IOService::getServiceRoot()->getBusyState());
++	static bool watching;
++	if (!watching) {
++		watching = true;
++		(void) IOCreateThread(watchBusy, NULL);
++	}
++	return true;
++}
++
++IOReturn
++IONetworkStackUserClient::clientClose(void)
++{
++	if (!isInactive()) {
++		terminate();
++	}
++	return kIOReturnSuccess;
++}
++
++/* "Name this interface" (a dictionary: IONetworkStackUserCommand, IOPathMatch, IOInterfaceUnit). */
++IOReturn
++IONetworkStackUserClient::setProperties(OSObject * properties)
++{
++	static unsigned said;
++
++	if (said++ < 4) {
++		IOLog("SweetNetworkStack: asked to name an interface: there are none of that kind\n");
++	}
++	return kIOReturnUnsupported;
++}
++
++/* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
++
++/*
++ * Boot 56: the registry stayed busy (1) with no busy service under its root. That is the count
++ * StartIOKitMatching() adds to the root "until the IOKit daemon has completely finished launching"
++ * (IOStartIOKit.cpp): this kernel is built with the macOS SDK (!NO_KEXTD), so it waits for
++ * kernelmanagerd, which an iOS root does not have (an iOS kernel, NO_KEXTD, never adds the count).
++ * The registry never went quiet, so configd's interface namer never said "*QUIET*" and everything
++ * behind SCNetworkInterfaceCopyAll() waited its 300 s (wifid, Settings). So the daemon's arrival is
++ * stood in for, once, as early as sweet_wifi_init() runs (bsd_init, after PE_init_iokit's
++ * StartIOKitMatching): the deferred matches start, the root's count goes, IOUserResources gets
++ * "IOKit", as when kernelmanagerd checks in. (Not when the kernel has no daemon to wait for:
++ * boot-arg -restore.)
++ */
++void
++SweetIOKitDaemonStandIn(void)
++{
++	static bool done;
++
++	if (done || !OSKext::iokitDaemonAvailable()) {
++		return;
++	}
++	done = true;
++	IOLog("SweetNetworkStack: no IOKit daemon on iOS: its arrival is stood in for (the registry's busy state %u)\n",
++	    (unsigned) IOService::getServiceRoot()->getBusyState());
++	IOService::iokitDaemonLaunched();
++}
++
++void
++SweetNetworkStackStart(void)
++{
++	/* where the real one is: IOService:/IOResources/IONetworkStack */
++	IOService * resources = IOService::getResourceService();
++	IONetworkStack * stack = OSTypeAlloc(IONetworkStack);
++
++	if (resources == NULL || stack == NULL || !stack->init() || !stack->attach(resources)) {
++		OSSafeReleaseNULL(stack);
++		IOLog("SweetNetworkStack: cannot create the service\n");
++		return;
++	}
++	if (!stack->start(resources)) {
++		stack->detach(resources);
++	}
++	stack->release();
++}
++#endif /* ARM64_BOARD_CONFIG_SWEET || ARM64_BOARD_CONFIG_HEROLTE */
+diff --git a/iokit/Kernel/arm/SweetWLAN.cpp b/iokit/Kernel/arm/SweetWLAN.cpp
+new file mode 100644
+index 0000000..3c241c1
+--- /dev/null
++++ b/iokit/Kernel/arm/SweetWLAN.cpp
+@@ -0,0 +1,142 @@
++/* From HackiOS's iokit/Kernel/hakios.wlan.cpp (github.com/oosexgang/hackios-xnu-kernel; APSL 2.0), for
++ * apollo's Wi-Fi (xnu 0128); its warnings are not looked at (written for a build without -Werror). */
++#pragma clang diagnostic ignored "-Weverything"
++/*
++ * HakiosWLAN: the registry entries by which iOS finds the Wi-Fi interface.
++ *
++ * en0 is made with the BSD interface KPI (bsd/dev/hakios.net.c) and has no IOKit object behind
++ * it of its own; iOS looks for two, as IO80211Family would have made them:
++ *
++ *   - wifid's device is whatever service has the property IO80211InterfaceRole =
++ *     "Infrastructure", and IO80211.framework binds to an interface through a service whose
++ *     IOInterfaceName is the interface's name. The service has no user client, on purpose:
++ *     the framework's attempt to open one fails, it says "Falling back to IOCTL path", and
++ *     from then on every request is an ioctl on a socket, which bsd/dev/hakios.apple80211.c
++ *     answers.
++ *   - SystemConfiguration (SCNetworkInterfaceCopyAll) lists the network interfaces it finds as
++ *     objects of the class IONetworkInterface, and calls one a Wi-Fi interface when its parent
++ *     is of the class IO80211Controller; type, unit, name and built-in-ness are properties of
++ *     the interface, the hardware address one of the controller. configd makes a network
++ *     service (DHCP and the rest) for an interface it has listed, and only an interface with a
++ *     service can be the one the system routes through -- which wifid waits for after a join
++ *     ("failed to become routable interface") before Settings ticks the network.
++ *
++ * So: a controller of the class IO80211Controller under the platform, and below it one object
++ * that is both, an IONetworkInterface with wifid's properties. Both classes are ours, named as
++ * IO80211Family and IONetworkingFamily name theirs; neither has anything but properties.
++ */
++
++#if defined(ARM64_BOARD_CONFIG_SWEET) || defined(ARM64_BOARD_CONFIG_HEROLTE) || defined(ARM64_BOARD_CONFIG_A5XELTE)
++#include <IOKit/IOLib.h>
++#include <IOKit/IOPlatformExpert.h>
++#include <IOKit/IOService.h>
++#include <IOKit/IOUserClient.h>
++#include <libkern/c++/OSData.h>
++#include <libkern/c++/OSNumber.h>
++
++extern "C" void HakiosWLANStart(const char * interface, const uint8_t * address);
++
++class IO80211Controller : public IOService
++{
++	OSDeclareDefaultStructors(IO80211Controller);
++};
++
++OSDefineMetaClassAndStructors(IO80211Controller, IOService);
++
++class IONetworkInterface : public IOService
++{
++	OSDeclareDefaultStructors(IONetworkInterface);
++};
++
++OSDefineMetaClassAndStructors(IONetworkInterface, IOService);
++
++class HakiosWLAN : public IONetworkInterface
++{
++	OSDeclareDefaultStructors(HakiosWLAN);
++
++public:
++	virtual IOReturn newUserClient(task_t owningTask, void * securityID, UInt32 type, OSDictionary * properties,
++	    IOUserClient ** handler) APPLE_KEXT_OVERRIDE;
++};
++
++OSDefineMetaClassAndStructors(HakiosWLAN, IONetworkInterface);
++
++/* There is none (see the top); that somebody asked shows that the service was found. */
++IOReturn
++HakiosWLAN::newUserClient(task_t owningTask, void * securityID, UInt32 type, OSDictionary * properties, IOUserClient ** handler)
++{
++	static unsigned said;
++
++	if (said++ < 8) {
++		IOLog("HakiosWLAN: a user client of type %u is asked for: there is none\n", (unsigned) type);
++	}
++	return kIOReturnUnsupported;
++}
++
++/* attach, start, register: the service, or NULL */
++static IOService *
++publish(IOService * service, IOService * provider, const char * name)
++{
++	if (service == NULL || !service->attach(provider)) {
++		OSSafeReleaseNULL(service);
++		return NULL;
++	}
++	service->setName(name);
++	if (!service->start(provider)) {
++		service->detach(provider);
++		service->release();
++		return NULL;
++	}
++	service->registerService();
++	return service;
++}
++
++/* Once, when the interface of a radio exists. */
++void
++HakiosWLANStart(const char * interface, const uint8_t * address)
++{
++	IOService * platform = IOService::getPlatform();
++	IO80211Controller * controller = OSTypeAlloc(IO80211Controller);
++	HakiosWLAN * wlan = OSTypeAlloc(HakiosWLAN);
++	OSData * mac;
++	OSNumber * number;
++
++	if (platform == NULL || controller == NULL || wlan == NULL || !controller->init() || !wlan->init()) {
++		OSSafeReleaseNULL(controller);
++		OSSafeReleaseNULL(wlan);
++		IOLog("HakiosWLAN: cannot create the services\n");
++		return;
++	}
++	if ((mac = OSData::withBytes(address, 6)) != NULL) {
++		controller->setProperty("IOMACAddress", mac);
++		mac->release();
++	}
++	controller->setProperty("IOBuiltin", true);
++	if ((controller = (IO80211Controller *) publish(controller, platform, "HakiosWLANController")) == NULL) {
++		wlan->release();
++		IOLog("HakiosWLAN: the controller did not start\n");
++		return;
++	}
++
++	wlan->setProperty("IOInterfaceName", interface);
++	wlan->setProperty("BSD Name", interface);
++	wlan->setProperty("IOInterfaceNamePrefix", "en");
++	if ((number = OSNumber::withNumber(6ULL, 32)) != NULL) {        /* IFT_ETHER */
++		wlan->setProperty("IOInterfaceType", number);
++		number->release();
++	}
++	if ((number = OSNumber::withNumber((unsigned long long) (interface[2] - '0'), 32)) != NULL) {
++		wlan->setProperty("IOInterfaceUnit", number);
++		number->release();
++	}
++	wlan->setProperty("IOBuiltin", true);
++	wlan->setProperty("IOPrimaryInterface", true);
++	wlan->setProperty("IO80211InterfaceRole", "Infrastructure");
++	if (publish(wlan, controller, "HakiosWLAN") == NULL) {
++		IOLog("HakiosWLAN: the service did not start\n");
++	} else {
++		wlan->release();
++	}
++	controller->release();
++}
++#endif /* ARM64_BOARD_CONFIG_SWEET || ARM64_BOARD_CONFIG_HEROLTE */
+diff --git a/iokit/conf/files.arm64 b/iokit/conf/files.arm64
+index 60bae49..02cfbf0 100644
+--- a/iokit/conf/files.arm64
++++ b/iokit/conf/files.arm64
+@@ -21,6 +21,8 @@ iokit/Kernel/arm/A5XELTEGPUTransfer.cpp                         optional iokitcp
+ iokit/Kernel/arm/A5XELTEGPUFrameMap.cpp                         optional iokitcpp
+ iokit/Kernel/arm/A5XELTEGPUFramePresent.cpp                     optional iokitcpp
+ iokit/Kernel/arm/SweetBattery.cpp                                optional iokitcpp
++iokit/Kernel/arm/SweetWLAN.cpp                                   optional iokitcpp
++iokit/Kernel/arm/SweetNetworkStack.cpp                           optional iokitcpp
+ iokit/Kernel/arm/hid/SweetHID.cpp                                optional iokitcpp
+ iokit/Kernel/arm/hid/IOHIDEvent.cpp                              optional iokitcpp
+ iokit/Kernel/arm/hid/IOHIDEventServiceQueue.cpp                  optional iokitcpp

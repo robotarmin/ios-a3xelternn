@@ -10,6 +10,10 @@ changes what differs on the SM-A310F (dev/a3xelte-hardware.md):
     A2-A3 used 0x80000000 + 256 MiB. --dram BASE:SIZE overrides.
   * four Cortex-A53 cores, MPIDR 0..3, cluster 0 only (section 1, QDTSI:96-145).
   * 720x1280 display and early framebuffer, stride 2880 (section 10); display-scale 2.
+  * /arm-io/wlan: launchd starts com.apple.wifid only if the device tree has a node named "wlan"
+    (its _LimitLoadToDeviceTree); without wifid no Wi-Fi in Settings (herolte donor, apollo boot 53).
+  * --wifi-mac: /chosen mac-address-wifi0 (en0's address, kernel 0332; MobileGestalt's WifiAddress).
+    The phone's own address is private: read it from EFS into an ignored file, never into git.
   * the A5 stage-1 `gpu` nub is kept (patch 0318): same Mali-T720 at 0x11400000, G3D CMU
     and PMU (exynos7580.dtsi mali node); the service stays off unless a5gpu=N.
 The `a5xelte-fbcon` / `a5xelte-emmc` node names stay: the kernel looks them up
@@ -28,6 +32,9 @@ DRAM_SIZE = 0x28000000
 WIDTH, HEIGHT = 720, 1280
 STRIDE = WIDTH * 4
 FB_BASE = 0x67000000
+
+
+WIFI_MAC = None
 
 
 def build():
@@ -53,6 +60,12 @@ def build():
              mkadt.cstr('samsung,a5xelte-display'))
     set_prop(disp0, 'canvas-width', mkadt.u32(WIDTH))
     set_prop(disp0, 'canvas-height', mkadt.u32(HEIGHT))
+    arm_io.children.append(mkadt.node('wlan', [
+        ('device_type', mkadt.cstr('wlan')),
+        ('compatible', mkadt.cstr('a3xelte,bcm43430')),
+    ]))
+    if WIFI_MAC:
+        set_prop(chosen, 'mac-address-wifi0', WIFI_MAC)
     fbcon = child(root, 'a5xelte-fbcon')
     set_prop(fbcon, 'reg', mkadt.u64(FB_BASE, WIDTH * HEIGHT * 4))
     set_prop(fbcon, 'width', mkadt.u32(WIDTH))
@@ -72,7 +85,7 @@ def check(root):
     assert regs == [0, 1, 2, 3], regs
     arm_io = child(root, 'arm-io')
     names = {n.prop('name') for n in arm_io.children}
-    assert mkadt.cstr('gpu') in names and mkadt.cstr('gic') in names
+    assert mkadt.cstr('gpu') in names and mkadt.cstr('gic') in names and mkadt.cstr('wlan') in names
     assert child(root, 'a5xelte-fbcon').prop('stride') == mkadt.u32(STRIDE)
 
 
@@ -80,7 +93,11 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('output', type=Path)
     parser.add_argument('--dram', help='BASE:SIZE (hex) instead of the default window')
+    parser.add_argument('--wifi-mac', type=Path, help='file holding the Wi-Fi MAC (aa:bb:cc:dd:ee:ff)')
     args = parser.parse_args()
+    if args.wifi_mac:
+        WIFI_MAC = bytes(int(x, 16) for x in args.wifi_mac.read_text().strip().split(':'))
+        assert len(WIFI_MAC) == 6, "bad MAC file"
     if args.dram:
         DRAM_BASE, DRAM_SIZE = (int(x, 16) for x in args.dram.split(':'))
     root = build()
