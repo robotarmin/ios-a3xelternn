@@ -51,14 +51,20 @@ jobs:
         run: |
           git clone -q https://github.com/steelbrain/metal2vulkan "$RUNNER_TEMP/m2v"
           git -C "$RUNNER_TEMP/m2v" checkout -q a2c440b8bcdcf20d34aa1694b61ae22c2a7ea68b
-          rustup target add aarch64-apple-ios
+          # Upstream commits no Cargo.lock; resolve one honouring the declared rust-version (1.98).
+          rustup toolchain install 1.98 --profile minimal --target aarch64-apple-ios
+          echo RUSTUP_TOOLCHAIN=1.98 >> "$GITHUB_ENV"
+          export RUSTUP_TOOLCHAIN=1.98 CARGO_RESOLVER_INCOMPATIBLE_RUST_VERSIONS=fallback
+          cargo generate-lockfile --manifest-path "$RUNNER_TEMP/m2v/Cargo.toml"
           cargo fetch --locked --manifest-path "$RUNNER_TEMP/m2v/Cargo.toml"
+          cp "$RUNNER_TEMP/m2v/Cargo.lock" "$RUNNER_TEMP/metal2vulkan-Cargo.lock"
       - name: Build no-timeout translator (iOS arm64)
         run: |
           set -o pipefail
           python3 userland/a5xelte-air-translation/ios/build_air_no_timeout.py "$RUNNER_TEMP/m2v" "$RUNNER_TEMP/air" 2>&1 | tail -60
           mkdir -p out && find "$RUNNER_TEMP/air" -maxdepth 1 -type f -exec cp {} out/ \;
           cp "$RUNNER_TEMP/m2v/crates/metal2vulkan-validation/profiles/vk12-floor.json" out/ || true
+          cp "$RUNNER_TEMP/metal2vulkan-Cargo.lock" out/
           (cd out && shasum -a 256 * > SHA256SUMS); ls -la out
       - uses: actions/upload-artifact@v4
         if: always()
@@ -74,7 +80,7 @@ jobs:
         run: |
           set -o pipefail
           brew list ninja >/dev/null 2>&1 || brew install ninja
-          py=$(ls /opt/homebrew/bin/python3.1[2-9] /usr/local/bin/python3.1[2-9] 2>/dev/null | sort -V | tail -1); py=${py:-python3}
+          py=$( (ls /opt/homebrew/bin/python3.1[2-9] /usr/local/bin/python3.1[2-9] 2>/dev/null || true) | sort -V | tail -1); py=${py:-python3}; $py -V
           $py userland/a5xelte-air-translation/ios/build_spirv_tools_ios.py --fetch --work-dir "$RUNNER_TEMP/spv" --jobs 4 2>&1 | tail -40
           mkdir -p out && cp "$RUNNER_TEMP/spv/spirv-val" out/ && cp -R "$RUNNER_TEMP/spv/licenses" out/ || true
           find "$RUNNER_TEMP/spv" -maxdepth 1 -name '*.json' -exec cp {} out/ \;
@@ -99,10 +105,35 @@ jobs:
           set -o pipefail
           curl -sSfL -o "$RUNNER_TEMP/mesa-26.2.4.tar.xz" https://archive.mesa3d.org/mesa-26.2.4.tar.xz
           python3 userland/a5xelte-air-translation/ios/build_midgard_ios.py "$RUNNER_TEMP/mesa-26.2.4.tar.xz" "$RUNNER_TEMP/midgard" --jobs 4 2>&1 | tail -60
+      # The A5 tools take compiler flags from a host (macOS) Mesa build's a5_t720_copy_shader target
+      # and run a host preload compiler; that target was a local A5 addition to
+      # src/panfrost/meson.build (dev/donor/a5xelte-panfrost-release-audit.md). Recreate it.
+      - name: Host Mesa 26.2.4 build with the a5_t720_copy_shader target
+        run: |
+          set -o pipefail
+          W="$RUNNER_TEMP/mesa-host"; mkdir -p "$W"; tar -xf "$RUNNER_TEMP/mesa-26.2.4.tar.xz" -C "$W"
+          M="$W/mesa-26.2.4"
+          printf 'int main(void) { return 0; }\n' > "$M/src/panfrost/a5_t720_copy_shader.c"
+          cat >> "$M/src/panfrost/meson.build" <<'MESON'
+
+          # A5 local tool target (flags/libraries template for the A5 userland builders)
+          executable('a5_t720_copy_shader', files('a5_t720_copy_shader.c'),
+            include_directories: [inc_include, inc_src, inc_panfrost],
+            dependencies: [idep_vtn, idep_nir, idep_mesautil, idep_pan_packers],
+            link_with: [libpanfrost_compiler, libpanfrost_midgard_disasm],
+            build_by_default: false, install: false)
+          MESON
+          grep -q "^subdir('src/panfrost')" "$M/meson.build" || printf "\nsubdir('src/panfrost')\n" >> "$M/meson.build"
+          cd "$W" && meson setup build mesa-26.2.4 -Dbuildtype=debugoptimized -Db_ndebug=false \
+            -Ddefault_library=static -Dgallium-drivers= -Dvulkan-drivers= -Dtools= -Dplatforms= \
+            -Dllvm=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dglx=disabled \
+            -Dzstd=disabled -Dshader-cache=disabled -Dlibunwind=disabled -Dvalgrind=disabled \
+            -Dxmlconfig=disabled -Dexpat=disabled -Dspirv-tools=disabled -Dbuild-tests=false 2>&1 | tail -30
+          ninja -C build src/panfrost/a5_t720_copy_shader src/compiler/spirv/libvtn.a 2>&1 | tail -20
       - name: Build A5MaliMetal plugin bundle with the Mesa runtime encoders
         run: |
           set -o pipefail
-          sh userland/a5mali-metal/StockMetalPlugin/build_local.sh "$RUNNER_TEMP/plugin" --mesa-build "$RUNNER_TEMP/midgard/build" 2>&1 | tail -60
+          sh userland/a5mali-metal/StockMetalPlugin/build_local.sh "$RUNNER_TEMP/plugin" --mesa-build "$RUNNER_TEMP/mesa-host/build" 2>&1 | tail -60
       - name: Collect
         if: always()
         run: |
