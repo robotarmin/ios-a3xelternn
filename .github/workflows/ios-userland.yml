@@ -1,0 +1,35 @@
+name: ios-userland
+# Builds the iOS arm64 userland pieces of the Metal port (userland/a5mali-metal: Mali Metal
+# provider libA5MaliBridge.dylib + host tests) with the runner's Xcode iPhoneOS SDK.
+# No Apple binaries are committed; the artifact holds only our compiled code.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: GitHub runner label (macos-15 = Apple silicon, macos-15-intel = Intel)
+        default: macos-15
+jobs:
+  metal-provider:
+    runs-on: ${{ inputs.runner || 'macos-15' }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: SDK info
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Build Metal provider (iphoneos arm64) and run host tests
+        run: |
+          sh userland/a5mali-metal/build.sh "$RUNNER_TEMP/a5mali" 2>&1 | tee "$RUNNER_TEMP/build.log"
+      - name: Collect
+        if: always()
+        run: |
+          mkdir -p out
+          cp "$RUNNER_TEMP/build.log" out/ || true
+          find "$RUNNER_TEMP/a5mali" -maxdepth 1 -type f \( -name '*.dylib' -o -perm -u+x \) -exec cp {} out/ \; || true
+          (cd out && shasum -a 256 * > SHA256SUMS) || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-metal-provider
+          path: out/
