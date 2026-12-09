@@ -105,6 +105,19 @@ Storage is the app-launch bottleneck: next is IDMAC DMA (64-bit descriptors, dw_
 read self-test (PIO vs DMA byte compare) and write self-test (SYSTEM log ring tail, restored by PIO) before
 use; any DMA error falls back to PIO for the rest of the boot. Boot 18 plan: boot 17 cmdline + `emmcdma=1`;
 look for `A3XELTE eMMC DMA: read self-test ok (... DMA .. us, PIO .. us)` and `write self-test ok`.
+Boot 18 written 2026-12-09 15:16 (readback `8902f820…`); owner testing.
+Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
+(dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
+TheMuppets/proprietary_vendor_samsung lineage-18.1 `a3xelte/proprietary/vendor/etc/wifi/`, git blob
+hashes match: `bcmdhd_sta.bin` (sha256 `905563f5…`, "43430a1-roml/sdio … 7.119.13 (A1 Station/P2P)",
+no internal supplicant) and `nvram_net.txt` (`11407e58…`, devid 0x43e2, xtal 37.4 MHz) in
+`out/wifi-fw/` (not in git). Donor: Xsoleils herolte 0308-0315 (BCM4359 PCIe msgbuf; reusable: host
+WPA2 supplicant 0313, en0 + Apple80211 + IONetworkStack 0314, ADT `/arm-io/wlan` so wifid starts).
+New for us: SDIO host + Broadcom SDPCM/BCDC bus. Stages: 1 SDIO bring-up + ChipID; 2 firmware/NVRAM
+download, F2 frames, BCDC ioctls, scan; 3 WPA2 join + DHCP; 4 en0/Apple80211/wifid.
+Stage 1 = `0325` **code written** (commit 02270ef, CI run 48323270708, opt-in `a3wifi=1`): MMC1 clock
+from the 26 MHz oscillator, pins, WLAN_EN, SDIO CMD5/3/7, CCCR/CIS, F1, ALP, ChipID. Expect
+`A3XELTE WIFI: chip 0xa9a6 … rev 1`.
 TWRP a3x2 (Material 3 theme, `tools/a3xelte-twrp-m3.py`) written to RECOVERY (owner-approved 2026-12-09),
 readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, theme + includes load, startup restore/reload ran (`/tmp/recovery.log`).
 
