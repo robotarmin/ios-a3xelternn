@@ -1,0 +1,823 @@
+a3xelte: USB live log (opt-in a3usb=1): DWC2 device, CDC-ECM, console as UDP broadcast
+
+Every log so far needs a reboot into TWRP. This makes the phone a USB Ethernet
+(CDC-ECM, 1209:0002) device and streams the kernel console ring (the text a5log
+writes to SYSTEM) every 50 ms as UDP to 255.255.255.255:5140 from 192.168.7.2,
+starting with the last 64 KiB. Frames are built in the driver (no ifnet, no IP
+stack), so it runs from early boot and while userland hangs. PC side:
+tools/a3xelte-usblog.sh. Received frames are counted and dropped.
+
+Hardware from the A3 kernel: DWC2 "samsung,exynos_udc" @ 0x13580000 driven like
+s3c_udc_otg (buffer DMA, FIFO sizes, reset_usbd/reconfig_usbd order, EP0 setup
+with SUPCNT 3); PHY @ 0x135c0000 with the 7580 CAL enable/tune/reset sequence,
+PMU isolation 0x10460738, SYSREG 0x13721020 device mode; CMU_FSYS gates, USB_PLL
+(kept if S-Boot left it locked, else 50 MHz) and the OTG PHY clock user mux.
+If no bus reset arrives within 3 s and GOTGCTL shows no B-session, the PHY's
+OTGLINKCTL VBUSDETECT|BVALID|AVALID are forced once (logged). Descriptors and
+the ECM flow follow the SWEET fork's 0075-0077 (DWC3 there).
+a5xelte_emmc.c gains a3xelte_log_position()/a3xelte_log_copy() (ring readers).
+
+diff --git a/bsd/conf/files b/bsd/conf/files
+index 201a50a..f7f7ab6 100644
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -110,6 +110,7 @@ bsd/dev/a3xelte_wdt.c			standard
+ bsd/dev/a5xelte_keys.c			standard
+ bsd/dev/a3xelte_touch.c			standard
+ bsd/dev/a3xelte_wifi.c			standard
++bsd/dev/a3xelte_usb.c			standard
+ bsd/dev/sweet_sample.c			standard
+ bsd/dev/sweet_keys.c			standard
+ bsd/dev/sweet_touch.c			standard
+diff --git a/bsd/dev/a3xelte_usb.c b/bsd/dev/a3xelte_usb.c
+new file mode 100644
+index 0000000..37e8f7d
+--- /dev/null
++++ b/bsd/dev/a3xelte_usb.c
+@@ -0,0 +1,733 @@
++/*
++ * a3xelte (SM-A310F) USB live log (patch 0328), opt-in a3usb=1.
++ *
++ * The phone becomes a USB Ethernet (CDC-ECM) device; the kernel streams its console ring
++ * (a5xelte_emmc.c, the text a5log also writes to SYSTEM) as UDP to 255.255.255.255:5140,
++ * source 192.168.7.2, every 50 ms, starting with the last 64 KiB. No IP stack, no ifnet:
++ * frames are built here, so it works from early boot and while userland hangs.
++ * PC: tools/a3xelte-usblog.sh. Received frames are counted and dropped.
++ *
++ * Hardware (Samsung A3 kernel, lineage-18.1):
++ *  - USB 2.0 OTG = Synopsys DWC2 "samsung,exynos_udc" @ 0x13580000 (exynos7580-q.dtsi:739-748),
++ *    driven as drivers/usb/gadget/s3c_udc_otg.c + s3c_udc_otg_xfer_dma.c do: buffer DMA,
++ *    RX FIFO 1024 words, NP TX FIFO 1024 words, dedicated TX FIFOs 256 words (samsung_otg_regs.h).
++ *  - PHY "samsung,exynos7580-dwc-usb2phy" @ 0x135c0000, PMU isolation 0x10460738 bit 0,
++ *    SYSREG USB20PHY_CFG 0x13721020 bit 0 (0 = device) (q.dtsi:774-791;
++ *    phy-samsung-dwc-usb2.c init; phy-samsung-usb2-cal.c enable/reset/tune).
++ *  - Clocks, CMU_FSYS 0x13730000 (clk-exynos7580.c): EN_ACLK_FSYS0 0x800 bits 16-18 (otg aclk,
++ *    ahb2axi, upsizer), EN_ACLK_FSYS1 0x804 bit 1 (xiu_d_fsys1), EN_ACLK_FSYS2 0x808 bits 4,10,
++ *    EN_SCLK_FSYS 0xa00 bit 1 (usb20 phy clkcore = USB_PLL) and bit 22 (otg phyclock);
++ *    USB_PLL CON0 0x100 (pll_2551x: M 12, P 4, S 0, enable 31, locked 29; 26 MHz in;
++ *    table 50 MHz = 13/400/4, 24 MHz = 13/384/5), USB_PLL mux MUX_SEL_FSYS0 bit 0;
++ *    OTG PHY clock user mux MUX_SEL_FSYS2 bit 12, set after the PHY init (phy driver comment).
++ * VBUS session: GOTGCTL B-session valid comes from the PHY. If no bus reset arrives within 3 s
++ * of connecting and GOTGCTL shows no B-session, OTGLINKCTL (PHY +0x8c) VBUSDETECT|BVALID|
++ * AVALID are forced once (logged; the SWEET fork needed the same VBUS override on its DWC3).
++ */
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <sys/errno.h>
++#include <libkern/libkern.h>
++#include <kern/clock.h>
++#include <kern/thread.h>
++#include <kern/sched_prim.h>
++#include <machine/machine_routines.h>
++#include <arm/caches_internal.h>
++#include <vm/pmap.h>
++#include <vm/vm_kern.h>
++#include <pexpert/pexpert.h>
++#include <mach/mach_time.h>
++
++extern vm_offset_t ml_io_map(vm_offset_t, vm_size_t);
++extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
++extern void thread_deallocate(thread_t);
++extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
++extern uint32_t a3xelte_log_copy(uint64_t *pos, char *out, uint32_t max);
++extern uint64_t a3xelte_log_position(void);
++void a3xelte_usb_init(void);
++
++#define U_OTG_PA     0x13580000u
++#define U_PHY_PA     0x135c0000u
++#define U_FSYS_PA    0x13730000u
++#define U_PMU_PA     0x10460000u   /* +0x738 USB PHY control */
++#define U_SYSREG_PA  0x13721000u   /* +0x020 USB20PHY_CFG */
++
++/* PHY (phy-samsung-dwc-usb2.h) */
++#define PHY_UTMI      0x08u
++#define PHY_CLKRST    0x10u
++#define PHY_PARAM0    0x1cu
++#define PHY_RESUME    0x34u
++#define PHY_STDCTRL   0x54u
++#define PHY_PLLTUNE   0x70u
++#define PHY_OTGLINK   0x8cu
++
++/* DWC2 */
++#define G_OTGCTL   0x000u
++#define G_AHBCFG   0x008u
++#define G_USBCFG   0x00cu
++#define G_RSTCTL   0x010u
++#define G_INTSTS   0x014u
++#define G_INTMSK   0x018u
++#define G_RXFSIZ   0x024u
++#define G_NPTXFSIZ 0x028u
++#define G_SNPSID   0x040u
++#define G_HWCFG2   0x048u
++#define G_DIEPTXF(n) (0x104u + ((n) - 1u) * 4u)
++#define D_CFG      0x800u
++#define D_CTL      0x804u
++#define D_STS      0x808u
++#define D_IEPMSK   0x810u
++#define D_OEPMSK   0x814u
++#define D_AINT     0x818u
++#define D_AINTMSK  0x81cu
++#define DIEPCTL(n)  (0x900u + (n) * 0x20u)
++#define DIEPINT(n)  (0x908u + (n) * 0x20u)
++#define DIEPTSIZ(n) (0x910u + (n) * 0x20u)
++#define DIEPDMA(n)  (0x914u + (n) * 0x20u)
++#define DOEPCTL(n)  (0xb00u + (n) * 0x20u)
++#define DOEPINT(n)  (0xb08u + (n) * 0x20u)
++#define DOEPTSIZ(n) (0xb10u + (n) * 0x20u)
++#define DOEPDMA(n)  (0xb14u + (n) * 0x20u)
++
++#define EPENA  (1u << 31)
++#define EPDIS  (1u << 30)
++#define SETD0  (1u << 28)
++#define SNAK   (1u << 27)
++#define CNAK   (1u << 26)
++#define STALL  (1u << 21)
++#define ACTEP  (1u << 15)
++
++#define GI_USBRST   (1u << 12)
++#define GI_ENUMDONE (1u << 13)
++#define GI_IEP      (1u << 18)
++#define GI_OEP      (1u << 19)
++#define GI_SUSP     (1u << 11)
++
++/* DMA area */
++#define B_SETUP   0x0000u   /* 3 x 8 bytes */
++#define B_CTRL    0x0100u   /* control IN data, <= 128 */
++#define B_NOTIFY  0x0200u
++#define B_RX      0x1000u   /* 2048 */
++#define B_TX      0x2000u   /* 2048 */
++#define B_SIZE    0x4000u
++#define RX_LEN    2048u
++
++static vm_offset_t u_otg, u_phy, u_fsys, u_pmu, u_sysreg;
++static vm_offset_t u_dma;
++static uint64_t u_dma_pa;
++static int u_sleep_ev;
++
++static struct {
++	bool configured, alt1, notified, tx_busy, vbus_forced, reset_seen;
++	uint8_t addr;
++	uint32_t resets, setups, rx_frames, tx_frames;
++	uint64_t log_pos;
++	uint32_t ip_id;
++} u;
++
++static inline uint32_t
++rd(vm_offset_t b, uint32_t o)
++{
++	uint32_t v = *(volatile uint32_t *)(b + o);
++	__asm__ volatile("dsb osh" ::: "memory");
++	return v;
++}
++
++static inline void
++wr(vm_offset_t b, uint32_t o, uint32_t v)
++{
++	__asm__ volatile("dmb oshst" ::: "memory");
++	*(volatile uint32_t *)(b + o) = v;
++	__asm__ volatile("dsb osh" ::: "memory");
++}
++
++static void
++u_sleep_ms(unsigned ms)
++{
++	uint64_t d;
++	clock_interval_to_deadline(ms, NSEC_PER_MSEC, &d);
++	(void)assert_wait_deadline(&u_sleep_ev, THREAD_UNINT, d);
++	thread_block(THREAD_CONTINUE_NULL);
++}
++
++static bool
++u_wait(vm_offset_t b, uint32_t o, uint32_t mask, uint32_t want, unsigned us)
++{
++	for (unsigned i = 0; i < us; i++) {
++		if ((rd(b, o) & mask) == want) {
++			return true;
++		}
++		delay(1);
++	}
++	return false;
++}
++
++static void
++u_clean(uint32_t off, uint32_t len)
++{
++	clean_dcache64((addr64_t)(u_dma_pa + off), len, TRUE);
++}
++
++static void
++u_inval(uint32_t off, uint32_t len)
++{
++	flush_dcache64((addr64_t)(u_dma_pa + off), len, TRUE);
++}
++
++static uint32_t
++pa32(uint32_t off)
++{
++	return (uint32_t)(u_dma_pa + off);
++}
++
++/* ---------------- clocks and PHY ---------------- */
++
++static void
++u_log_state(const char *when)
++{
++	printf("A3XELTE USB: %s: FSYS pll_con0=%#x pll_lock=%#x mux0=%#x mux1=%#x mux2=%#x "
++	    "muxst0=%#x muxst2=%#x aclk0=%#x aclk1=%#x aclk2=%#x sclk=%#x | PMU usbphy=%#x "
++	    "SYSREG cfg=%#x\n", when,
++	    rd(u_fsys, 0x100), rd(u_fsys, 0x000), rd(u_fsys, 0x200), rd(u_fsys, 0x204), rd(u_fsys, 0x208),
++	    rd(u_fsys, 0x400), rd(u_fsys, 0x408), rd(u_fsys, 0x800), rd(u_fsys, 0x804), rd(u_fsys, 0x808),
++	    rd(u_fsys, 0xa00), rd(u_pmu, 0x738), rd(u_sysreg, 0x020));
++}
++
++static void
++u_log_phy(const char *when)
++{
++	printf("A3XELTE USB: PHY %s: utmi=%#x clkrst=%#x param0=%#x resume=%#x stdctrl=%#x "
++	    "plltune=%#x otglink=%#x\n", when,
++	    rd(u_phy, PHY_UTMI), rd(u_phy, PHY_CLKRST), rd(u_phy, PHY_PARAM0), rd(u_phy, PHY_RESUME),
++	    rd(u_phy, PHY_STDCTRL), rd(u_phy, PHY_PLLTUNE), rd(u_phy, PHY_OTGLINK));
++}
++
++/* Returns the PHY FSEL code for the USB_PLL rate, or -1. */
++static int
++u_clocks(void)
++{
++	/* Bus clocks of the OTG block first: the controller and PHY registers need them. */
++	wr(u_fsys, 0x800, rd(u_fsys, 0x800) | (7u << 16));
++	wr(u_fsys, 0x804, rd(u_fsys, 0x804) | (1u << 1));
++	wr(u_fsys, 0x808, rd(u_fsys, 0x808) | (1u << 4) | (1u << 10));
++
++	uint32_t con = rd(u_fsys, 0x100);
++	if (!(con & (1u << 31)) || !(con & (1u << 29))) {
++		/* Not running: program 50 MHz (table_usb: p 13, m 400, s 4) as clk-pll does. */
++		printf("A3XELTE USB: USB_PLL off (%#x); programming 50 MHz\n", con);
++		wr(u_fsys, 0x000, 13u * 200u);
++		con &= ~((0x3ffu << 12) | (0x3fu << 4) | 7u | (1u << 31));
++		con |= (400u << 12) | (13u << 4) | 4u;
++		wr(u_fsys, 0x100, con);
++		wr(u_fsys, 0x100, con | (1u << 31));
++		if (!u_wait(u_fsys, 0x100, 1u << 29, 1u << 29, 20000)) {
++			printf("A3XELTE USB: USB_PLL did not lock (%#x)\n", rd(u_fsys, 0x100));
++			return -1;
++		}
++	}
++	/* PLL mux: select the PLL output (MUX_SEL_FSYS0 bit 0). */
++	wr(u_fsys, 0x200, rd(u_fsys, 0x200) | 1u);
++	con = rd(u_fsys, 0x100);
++	uint32_t m = (con >> 12) & 0x3ffu, p = (con >> 4) & 0x3fu, s = con & 7u;
++	uint64_t hz = p ? (26000000ull * m) / ((uint64_t)p << s) : 0;
++	/* Gates: usb20 phy clkcore. */
++	wr(u_fsys, 0xa00, rd(u_fsys, 0xa00) | (1u << 1));
++	printf("A3XELTE USB: USB_PLL con0=%#x = %llu Hz\n", con, hz);
++	if (hz >= 49000000ull && hz <= 51000000ull) {
++		return 7;       /* FSEL 50 MHz */
++	}
++	if (hz >= 23500000ull && hz <= 24500000ull) {
++		return 2;       /* FSEL code the CAL uses for 24 MHz */
++	}
++	return -1;
++}
++
++static bool
++u_phy_init(int fsel)
++{
++	u_log_phy("as found");
++	/* Isolation off (PMU USB PHY control bit 0 = enable). */
++	wr(u_pmu, 0x738, rd(u_pmu, 0x738) | 1u);
++	/* enable (CAL): SIDDQ off, bypass off, sleep/suspend and pull-downs off, OTG on. */
++	wr(u_phy, PHY_STDCTRL, rd(u_phy, PHY_STDCTRL) & ~(1u << 6));
++	delay(500);
++	wr(u_phy, PHY_RESUME, rd(u_phy, PHY_RESUME) & ~((1u << 2) | (1u << 3) | (1u << 4)));
++	uint32_t utmi = rd(u_phy, PHY_UTMI);
++	utmi &= ~((1u << 0) | (1u << 1) | (1u << 2) | (1u << 3) | (1u << 6));
++	utmi |= (1u << 4);
++	wr(u_phy, PHY_UTMI, utmi);
++	uint32_t clk = rd(u_phy, PHY_CLKRST) & ~((7u << 5) | 1u);
++	clk |= (uint32_t)fsel << 5;
++	if (fsel == 2) {
++		wr(u_phy, PHY_PLLTUNE, rd(u_phy, PHY_PLLTUNE) | (1u << 6));
++	}
++	wr(u_phy, PHY_CLKRST, clk);
++	/* tune (device): TXVREF 0xe, TXPREEMPAMP 2, SQRX 6. */
++	uint32_t p0 = rd(u_phy, PHY_PARAM0);
++	p0 = (p0 & ~((0xfu << 22) | (3u << 15) | (7u << 6))) | (0xeu << 22) | (2u << 15) | (6u << 6);
++	wr(u_phy, PHY_PARAM0, p0);
++	/* reset (device): PHY + link, OTG link. */
++	uint32_t std = rd(u_phy, PHY_STDCTRL) | 1u | (1u << 31);
++	wr(u_phy, PHY_STDCTRL, std);
++	uint32_t otg = rd(u_phy, PHY_OTGLINK) | (1u << 3) | (1u << 4);
++	wr(u_phy, PHY_OTGLINK, otg);
++	delay(10);
++	wr(u_phy, PHY_STDCTRL, std & ~(1u | (1u << 31)));
++	wr(u_phy, PHY_OTGLINK, otg & ~((1u << 3) | (1u << 4)));
++	delay(50);
++	/* Device mode in SYSREG, tune again, then the OTG PHY clock user mux and gate. */
++	wr(u_sysreg, 0x020, rd(u_sysreg, 0x020) & ~1u);
++	wr(u_phy, PHY_PARAM0, p0);
++	wr(u_fsys, 0x208, rd(u_fsys, 0x208) | (1u << 12));
++	wr(u_fsys, 0xa00, rd(u_fsys, 0xa00) | (1u << 22));
++	delay(100);
++	u_log_phy("after init");
++	u_log_state("after PHY init");
++	return true;
++}
++
++/* ---------------- DWC2 device core ---------------- */
++
++static void
++u_pre_setup(bool nak)
++{
++	wr(u_otg, DOEPTSIZ(0), (3u << 29) | (1u << 19) | 24u);
++	wr(u_otg, DOEPDMA(0), pa32(B_SETUP));
++	u_inval(B_SETUP, 64);
++	wr(u_otg, DOEPCTL(0), rd(u_otg, DOEPCTL(0)) | EPENA | (nak ? SNAK : CNAK));
++}
++
++static void
++u_ep0_in(uint32_t len)
++{
++	u_clean(B_CTRL, 128);
++	uint32_t pkts = len ? (len + 63u) / 64u : 1u;
++	wr(u_otg, DIEPDMA(0), pa32(B_CTRL));
++	wr(u_otg, DIEPTSIZ(0), (pkts << 19) | len);
++	wr(u_otg, DIEPCTL(0), rd(u_otg, DIEPCTL(0)) | EPENA | CNAK);
++}
++
++static void
++u_ep0_stall(void)
++{
++	wr(u_otg, DIEPCTL(0), rd(u_otg, DIEPCTL(0)) | STALL);
++	wr(u_otg, DOEPCTL(0), rd(u_otg, DOEPCTL(0)) | STALL);
++	u_pre_setup(false);
++}
++
++static void
++u_core_reset_state(void)
++{
++	/* reset_usbd(): device config HS, masks, FIFOs, flushes, AHB config (buffer DMA). */
++	for (unsigned i = 0; i < 4; i++) {
++		uint32_t c = rd(u_otg, DIEPCTL(i));
++		if (c & EPENA) {
++			wr(u_otg, DIEPCTL(i), c | EPDIS | SNAK);
++		}
++		if (i) {
++			c = rd(u_otg, DOEPCTL(i));
++			if (c & EPENA) {
++				wr(u_otg, DOEPCTL(i), c | EPDIS | SNAK);
++			}
++		}
++	}
++	wr(u_otg, D_CFG, (1u << 18) | 0u);
++	delay(1000);
++	wr(u_otg, G_INTMSK, 0);                 /* polled */
++	wr(u_otg, DOEPCTL(0), SNAK);
++	wr(u_otg, D_AINTMSK, 0);
++	wr(u_otg, D_OEPMSK, 0);
++	wr(u_otg, D_IEPMSK, 0);
++	wr(u_otg, G_RXFSIZ, 1024);
++	wr(u_otg, G_NPTXFSIZ, (1024u << 16) | 1024u);
++	for (unsigned i = 1; i < 4; i++) {
++		wr(u_otg, G_DIEPTXF(i), (256u << 16) | (2048u + 256u * (i - 1)));
++	}
++	wr(u_otg, G_RSTCTL, 0x10);
++	(void)u_wait(u_otg, G_RSTCTL, 0x10, 0, 10000);
++	wr(u_otg, G_RSTCTL, 0x10u << 6);
++	wr(u_otg, G_RSTCTL, (0x10u << 6) | 0x20u);
++	(void)u_wait(u_otg, G_RSTCTL, 0x20, 0, 10000);
++	wr(u_otg, DOEPCTL(0), CNAK);
++	wr(u_otg, G_AHBCFG, (1u << 5) | (3u << 1));    /* DMA, INCR4, global interrupt masked */
++}
++
++static bool
++u_core_init(void)
++{
++	printf("A3XELTE USB: OTG SNPSID=%#x HWCFG2=%#x GOTGCTL=%#x GUSBCFG=%#x DCTL=%#x DSTS=%#x\n",
++	    rd(u_otg, G_SNPSID), rd(u_otg, G_HWCFG2), rd(u_otg, G_OTGCTL), rd(u_otg, G_USBCFG),
++	    rd(u_otg, D_CTL), rd(u_otg, D_STS));
++	(void)u_wait(u_otg, G_RSTCTL, 1u << 31, 1u << 31, 100000);
++	wr(u_otg, G_RSTCTL, 1u);
++	if (!u_wait(u_otg, G_RSTCTL, 1u, 0, 100000)) {
++		printf("A3XELTE USB: core soft reset stuck (GRSTCTL %#x)\n", rd(u_otg, G_RSTCTL));
++		return false;
++	}
++	(void)u_wait(u_otg, G_RSTCTL, 1u << 31, 1u << 31, 100000);
++	/* reconfig_usbd(): UTMI+ 8 bit, turnaround 9, NPTX rewind, timeout 7. */
++	wr(u_otg, G_USBCFG, (1u << 14) | (0x9u << 10) | 7u);
++	wr(u_otg, D_CTL, rd(u_otg, D_CTL) | (1u << 1));    /* soft disconnect */
++	u_core_reset_state();
++	u_pre_setup(true);
++	return true;
++}
++
++/* ---------------- descriptors (CDC-ECM, as the SWEET fork's 0075) ---------------- */
++
++static const uint8_t dev_desc[18] = {
++	18, 1, 0x00, 0x02, 0x02, 0x00, 0x00, 64,
++	0x09, 0x12, 0x02, 0x00, 0x00, 0x01, 1, 2, 3, 1,       /* 1209:0002 pid.codes test */
++};
++static const uint8_t cfg_desc[80] = {
++	9, 2, 80, 0, 2, 1, 0, 0x80, 250,
++	9, 4, 0, 0, 1, 0x02, 0x06, 0x00, 0,
++	5, 0x24, 0x00, 0x10, 0x01,
++	5, 0x24, 0x06, 0, 1,
++	13, 0x24, 0x0f, 4, 0, 0, 0, 0, 0xea, 0x05, 0, 0, 0,
++	7, 5, 0x82, 0x03, 16, 0, 9,
++	9, 4, 1, 0, 0, 0x0a, 0x00, 0x00, 0,
++	9, 4, 1, 1, 2, 0x0a, 0x00, 0x00, 0,
++	7, 5, 0x81, 0x02, 0x00, 0x02, 0,
++	7, 5, 0x01, 0x02, 0x00, 0x02, 0,
++};
++static const char *const strs[] = {
++	NULL, "iosa3xelte", "A3 iOS USB live log", "0001", "02005E77A301",
++};
++static const uint8_t phone_mac[6] = { 0x02, 0x00, 0x5e, 0x77, 0xa3, 0x02 };
++
++static uint32_t
++u_string(unsigned idx, uint8_t *out)
++{
++	if (idx == 0) {
++		out[0] = 4; out[1] = 3; out[2] = 0x09; out[3] = 0x04;
++		return 4;
++	}
++	if (idx >= sizeof(strs) / sizeof(strs[0])) {
++		return 0;
++	}
++	uint32_t n = 2;
++	for (const char *s = strs[idx]; *s && n < 126; s++) {
++		out[n++] = (uint8_t)*s;
++		out[n++] = 0;
++	}
++	out[0] = (uint8_t)n;
++	out[1] = 3;
++	return n;
++}
++
++static void
++u_rx_arm(void)
++{
++	u_inval(B_RX, RX_LEN);
++	wr(u_otg, DOEPDMA(1), pa32(B_RX));
++	wr(u_otg, DOEPTSIZ(1), ((RX_LEN / 512u) << 19) | RX_LEN);
++	wr(u_otg, DOEPCTL(1), rd(u_otg, DOEPCTL(1)) | EPENA | CNAK);
++}
++
++static void
++u_configure(void)
++{
++	/* EP1 IN bulk 512 (TX FIFO 1), EP1 OUT bulk 512, EP2 IN interrupt 16 (TX FIFO 2). */
++	wr(u_otg, DIEPCTL(1), ACTEP | SETD0 | (2u << 18) | (1u << 22) | 512u);
++	wr(u_otg, DOEPCTL(1), ACTEP | SETD0 | (2u << 18) | 512u);
++	wr(u_otg, DIEPCTL(2), ACTEP | SETD0 | (3u << 18) | (2u << 22) | 16u);
++	u.configured = true;
++	u_rx_arm();
++	printf("A3XELTE USB: configured (bulk 0x81/0x01, interrupt 0x82)\n");
++}
++
++static void
++u_notify(void)
++{
++	uint8_t *n = (uint8_t *)(u_dma + B_NOTIFY);
++	n[0] = 0xa1; n[1] = 0x00; n[2] = 1; n[3] = 0; n[4] = 0; n[5] = 0; n[6] = 0; n[7] = 0;
++	u_clean(B_NOTIFY, 8);
++	wr(u_otg, DIEPDMA(2), pa32(B_NOTIFY));
++	wr(u_otg, DIEPTSIZ(2), (1u << 19) | 8u);
++	wr(u_otg, DIEPCTL(2), rd(u_otg, DIEPCTL(2)) | EPENA | CNAK);
++	u.notified = true;
++}
++
++static void
++u_setup(const uint8_t *st)
++{
++	uint8_t type = st[0], req = st[1];
++	uint16_t value = (uint16_t)(st[2] | st[3] << 8), index = (uint16_t)(st[4] | st[5] << 8);
++	uint16_t length = (uint16_t)(st[6] | st[7] << 8);
++	uint8_t *data = (uint8_t *)(u_dma + B_CTRL);
++	uint32_t n = 0;
++	bool ok = true;
++
++	if (u.setups++ < 40) {
++		printf("A3XELTE USB: setup %02x %02x %04x %04x %u\n", type, req, value, index, length);
++	}
++	if ((type & 0x60) == 0x20) {
++		ok = (length == 0);
++	} else if ((type & 0x60) != 0) {
++		ok = false;
++	} else if (req == 6) {
++		switch (value >> 8) {
++		case 1: memcpy(data, dev_desc, sizeof(dev_desc)); n = sizeof(dev_desc); break;
++		case 2: memcpy(data, cfg_desc, sizeof(cfg_desc)); n = sizeof(cfg_desc); break;
++		case 3: n = u_string(value & 0xff, data); ok = n != 0; break;
++		case 6: ok = false; break;      /* device qualifier: not dual speed */
++		default: ok = false; break;
++		}
++	} else if (req == 5) {
++		u.addr = value & 0x7f;
++		wr(u_otg, D_CFG, (rd(u_otg, D_CFG) & ~(0x7fu << 4)) | ((uint32_t)u.addr << 4));
++		printf("A3XELTE USB: address %u\n", u.addr);
++	} else if (req == 9) {
++		if (value == 1 && !u.configured) {
++			u_configure();
++		}
++	} else if (req == 8) {
++		data[0] = u.configured; n = 1;
++	} else if (req == 0) {
++		data[0] = 0; data[1] = 0; n = 2;
++	} else if (req == 11) {
++		if (index == 1) {
++			u.alt1 = (value == 1);
++			if (u.alt1 && u.configured) {
++				u_notify();
++				printf("A3XELTE USB: data interface on; streaming the console\n");
++			}
++		}
++	} else if (req == 10) {
++		data[0] = (index == 1 && u.alt1) ? 1 : 0; n = 1;
++	} else if (req == 1 || req == 3) {
++	} else {
++		ok = false;
++	}
++	if (!ok) {
++		u_ep0_stall();
++		return;
++	}
++	if (type & 0x80) {
++		if (n > length) {
++			n = length;
++		}
++		u_ep0_in(n);            /* data stage; OUT status armed when it completes */
++	} else {
++		u_ep0_in(0);            /* status stage */
++	}
++}
++
++/* ---------------- log frames ---------------- */
++
++static uint16_t
++ip_sum(const uint8_t *h, unsigned len)
++{
++	uint32_t s = 0;
++	for (unsigned i = 0; i < len; i += 2) {
++		s += (uint32_t)(h[i] << 8 | h[i + 1]);
++	}
++	while (s >> 16) {
++		s = (s & 0xffff) + (s >> 16);
++	}
++	return (uint16_t)~s;
++}
++
++static bool
++u_send_log(void)
++{
++	uint8_t *f = (uint8_t *)(u_dma + B_TX);
++	uint32_t n = a3xelte_log_copy(&u.log_pos, (char *)(f + 42), 1400);
++	if (!n) {
++		return false;
++	}
++	memset(f, 0xff, 6);
++	memcpy(f + 6, phone_mac, 6);
++	f[12] = 0x08; f[13] = 0x00;
++	uint8_t *ip = f + 14;
++	uint16_t iplen = (uint16_t)(20 + 8 + n), udplen = (uint16_t)(8 + n);
++	ip[0] = 0x45; ip[1] = 0; ip[2] = iplen >> 8; ip[3] = iplen & 0xff;
++	ip[4] = (uint8_t)(u.ip_id >> 8); ip[5] = (uint8_t)u.ip_id; u.ip_id++;
++	ip[6] = 0x40; ip[7] = 0; ip[8] = 64; ip[9] = 17; ip[10] = 0; ip[11] = 0;
++	ip[12] = 192; ip[13] = 168; ip[14] = 7; ip[15] = 2;
++	ip[16] = 255; ip[17] = 255; ip[18] = 255; ip[19] = 255;
++	uint16_t cs = ip_sum(ip, 20);
++	ip[10] = cs >> 8; ip[11] = cs & 0xff;
++	uint8_t *udp = ip + 20;
++	udp[0] = 5140 >> 8; udp[1] = 5140 & 0xff; udp[2] = 5140 >> 8; udp[3] = 5140 & 0xff;
++	udp[4] = udplen >> 8; udp[5] = udplen & 0xff; udp[6] = 0; udp[7] = 0;
++	uint32_t len = 42 + n;
++	if ((len % 512u) == 0) {
++		f[len++] = 0;           /* no frame may end on a packet boundary without a ZLP */
++	}
++	u_clean(B_TX, len);
++	wr(u_otg, DIEPDMA(1), pa32(B_TX));
++	wr(u_otg, DIEPTSIZ(1), (((len + 511u) / 512u) << 19) | len);
++	wr(u_otg, DIEPCTL(1), rd(u_otg, DIEPCTL(1)) | EPENA | CNAK);
++	u.tx_busy = true;
++	return true;
++}
++
++/* ---------------- event loop ---------------- */
++
++static void
++u_poll(void)
++{
++	uint32_t gi = rd(u_otg, G_INTSTS);
++	if (gi & GI_USBRST) {
++		wr(u_otg, G_INTSTS, GI_USBRST);
++		u.reset_seen = true;
++		u.configured = u.alt1 = u.notified = u.tx_busy = false;
++		u.addr = 0;
++		wr(u_otg, D_CFG, rd(u_otg, D_CFG) & ~(0x7fu << 4));
++		if (u.resets++ < 10) {
++			printf("A3XELTE USB: bus reset (GOTGCTL %#x)\n", rd(u_otg, G_OTGCTL));
++		}
++		u_core_reset_state();
++		u_pre_setup(false);
++	}
++	if (gi & GI_ENUMDONE) {
++		wr(u_otg, G_INTSTS, GI_ENUMDONE);
++		uint32_t spd = (rd(u_otg, D_STS) >> 1) & 3u;
++		wr(u_otg, DIEPCTL(0), rd(u_otg, DIEPCTL(0)) & ~3u);     /* mps 64 */
++		wr(u_otg, DOEPCTL(0), rd(u_otg, DOEPCTL(0)) & ~3u);
++		if (u.resets <= 10) {
++			printf("A3XELTE USB: enumeration speed %s\n", spd == 0 ? "high" : "full");
++		}
++	}
++	if (gi & GI_SUSP) {
++		wr(u_otg, G_INTSTS, GI_SUSP);
++	}
++	if (gi & GI_OEP) {
++		uint32_t daint = rd(u_otg, D_AINT) >> 16;
++		if (daint & 1u) {
++			uint32_t st = rd(u_otg, DOEPINT(0));
++			wr(u_otg, DOEPINT(0), st);
++			if (st & (1u << 3)) {           /* setup phase done */
++				uint32_t left = (rd(u_otg, DOEPTSIZ(0)) >> 29) & 3u;
++				uint32_t got = 3u - left;
++				uint32_t at = got ? (got - 1u) * 8u : 0u;
++				u_inval(B_SETUP, 64);
++				uint8_t s[8];
++				memcpy(s, (const void *)(u_dma + B_SETUP + at), 8);
++				u_setup(s);
++			} else if (st & 1u) {           /* OUT status / data done */
++				u_pre_setup(false);
++			}
++		}
++		if (daint & 2u) {
++			uint32_t st = rd(u_otg, DOEPINT(1));
++			wr(u_otg, DOEPINT(1), st);
++			if (st & 1u) {
++				u.rx_frames++;
++				u_rx_arm();
++			}
++		}
++	}
++	if (gi & GI_IEP) {
++		uint32_t daint = rd(u_otg, D_AINT) & 0xffffu;
++		if (daint & 1u) {
++			uint32_t st = rd(u_otg, DIEPINT(0));
++			wr(u_otg, DIEPINT(0), st);
++			if (st & 1u) {
++				u_pre_setup(false);     /* OUT status of an IN data stage, then next setup */
++			}
++		}
++		if (daint & 2u) {
++			uint32_t st = rd(u_otg, DIEPINT(1));
++			wr(u_otg, DIEPINT(1), st);
++			if (st & 1u) {
++				u.tx_busy = false;
++				u.tx_frames++;
++			}
++		}
++		if (daint & 4u) {
++			wr(u_otg, DIEPINT(2), rd(u_otg, DIEPINT(2)));
++		}
++	}
++}
++
++static void
++u_thread(__unused void *arg, __unused wait_result_t wr_)
++{
++	int fsel = u_clocks();
++	if (fsel < 0) {
++		printf("A3XELTE USB: no usable USB_PLL rate; USB off\n");
++		return;
++	}
++	u_phy_init(fsel);
++	if (!u_core_init()) {
++		return;
++	}
++	uint64_t p = a3xelte_log_position();
++	u.log_pos = p > 65536 ? p - 65536 : 0;
++	wr(u_otg, D_CTL, rd(u_otg, D_CTL) & ~(1u << 1));      /* connect */
++	printf("A3XELTE USB: connected (D+ pull-up on); GOTGCTL=%#x DSTS=%#x\n",
++	    rd(u_otg, G_OTGCTL), rd(u_otg, D_STS));
++	uint32_t ticks = 0;
++	for (;;) {
++		u_poll();
++		if (!u.reset_seen && !u.vbus_forced && ticks == 3000) {
++			uint32_t otgctl = rd(u_otg, G_OTGCTL);
++			printf("A3XELTE USB: no bus reset after 3 s; GOTGCTL=%#x OTGLINK=%#x GINTSTS=%#x\n",
++			    otgctl, rd(u_phy, PHY_OTGLINK), rd(u_otg, G_INTSTS));
++			if (!(otgctl & (1u << 19))) {
++				uint32_t l = rd(u_phy, PHY_OTGLINK) | (1u << 11) | (1u << 13) | (1u << 14);
++				wr(u_phy, PHY_OTGLINK, l);
++				u.vbus_forced = true;
++				printf("A3XELTE USB: B-session not valid; forcing OTGLINK VBUSDETECT|BVALID|AVALID "
++				    "-> %#x, GOTGCTL now %#x\n", rd(u_phy, PHY_OTGLINK), rd(u_otg, G_OTGCTL));
++			}
++		}
++		if (u.alt1 && !u.tx_busy && (ticks % 50) == 0) {
++			for (unsigned k = 0; k < 64 && !u.tx_busy; k++) {
++				if (!u_send_log()) {
++					break;
++				}
++				/* wait for this frame (polled, bounded) */
++				for (unsigned w = 0; w < 2000 && u.tx_busy; w++) {
++					u_poll();
++					if (u.tx_busy) {
++						delay(5);
++					}
++				}
++			}
++		}
++		u_sleep_ms(1);
++		ticks++;
++	}
++}
++
++void
++a3xelte_usb_init(void)
++{
++	uint32_t on = 0;
++	(void)PE_parse_boot_argn("a3usb", &on, sizeof(on));
++	if (!on) {
++		return;
++	}
++	u_otg = ml_io_map(U_OTG_PA, 0x1000);
++	u_phy = ml_io_map(U_PHY_PA, 0x1000);
++	u_fsys = ml_io_map(U_FSYS_PA, 0x1000);
++	u_pmu = ml_io_map(U_PMU_PA, 0x1000);
++	u_sysreg = ml_io_map(U_SYSREG_PA, 0x1000);
++	if (!u_otg || !u_phy || !u_fsys || !u_pmu || !u_sysreg) {
++		printf("A3XELTE USB: mapping failed\n");
++		return;
++	}
++	if (kmem_alloc_contig(kernel_map, &u_dma, B_SIZE, PAGE_MASK, 0, 0,
++	    KMA_DATA | KMA_ZERO | KMA_PERMANENT, VM_KERN_MEMORY_IOKIT) != KERN_SUCCESS) {
++		printf("A3XELTE USB: no DMA memory\n");
++		return;
++	}
++	ppnum_t pn = pmap_find_phys(kernel_pmap, (addr64_t)u_dma);
++	if (!pn) {
++		return;
++	}
++	u_dma_pa = ptoa_64(pn);
++	if (u_dma_pa + B_SIZE > 0x100000000ull) {
++		printf("A3XELTE USB: DMA memory above 4 GiB\n");
++		return;
++	}
++	u_log_state("as found");
++	thread_t t;
++	if (kernel_thread_start(u_thread, NULL, &t) == KERN_SUCCESS) {
++		thread_deallocate(t);
++	}
++}
+diff --git a/bsd/dev/a5xelte_emmc.c b/bsd/dev/a5xelte_emmc.c
+index fa042d4..a238d83 100644
+--- a/bsd/dev/a5xelte_emmc.c
++++ b/bsd/dev/a5xelte_emmc.c
+@@ -1205,6 +1205,33 @@ a5xelte_log_append(const char *c, int size)
+ 	}
+ }
+ 
++/*
++ * a3xelte 0328: readers of the console ring for the USB live log (a3xelte_usb.c).
++ * *pos is an absolute byte position; positions older than the ring are skipped.
++ */
++uint64_t a3xelte_log_position(void);
++uint64_t
++a3xelte_log_position(void)
++{
++	return os_atomic_load(&emmc_log_total, relaxed);
++}
++
++uint32_t a3xelte_log_copy(uint64_t *pos, char *out, uint32_t max);
++uint32_t
++a3xelte_log_copy(uint64_t *pos, char *out, uint32_t max)
++{
++	uint64_t total = os_atomic_load(&emmc_log_total, relaxed);
++	if (total - *pos > A5_LOG_SIZE) {
++		*pos = total - A5_LOG_SIZE;
++	}
++	uint32_t n = (uint32_t)MIN((uint64_t)max, total - *pos);
++	for (uint32_t i = 0; i < n; i++) {
++		out[i] = emmc_log_ring[(*pos + i) % A5_LOG_SIZE];
++	}
++	*pos += n;
++	return n;
++}
++
+ struct a5_log_header {
+ 	char magic[8];
+ 	uint32_t version, size;
+diff --git a/iokit/bsddev/IOKitBSDInit.cpp b/iokit/bsddev/IOKitBSDInit.cpp
+index 3b7ef68..9dffaff 100644
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -784,6 +784,10 @@ IOFindBSDRoot( char * rootName, unsigned int rootNameSize,
+ 	a3xelte_wifi_init();
+ 	}
+ 	{
++	extern void a3xelte_usb_init(void);
++	a3xelte_usb_init();
++	}
++	{
+ 	uint32_t emmcprobe = 0;
+ 	PE_parse_boot_argn("emmcprobe", &emmcprobe, sizeof(emmcprobe));
+ 	if (emmcprobe == 1) {

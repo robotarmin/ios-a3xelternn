@@ -118,7 +118,11 @@ CMD52 = BCM43430 rev 1, package 4, 5 cores; PMIC RTC_BUF 0x1b; WLAN_EN low again
 mux1 0x1 div1 0x34; we set oscillator / div 0 (26 MHz, CIU /4, 6.5 MHz bus). **eMMC DMA still idle**: SMU
 DESCTYPE 3 took (mpsecurity dffae492) but CMD17 as boot 18 (rint 0x2c, IDSTS 0), PIO fallback; owner: no
 faster. `0327` = read-only IDMAC diagnostics (S-Boot's descriptor ring at 0x45200000, DSCADDR/BUFADDR).
-After boot 19 (owner, 2026-12-09): USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
+`0328` USB live log = **code written** (opt-in `a3usb=1`): DWC2 device (s3c_udc_otg sequence), 7580 PHY CAL, CDC-ECM
+1209:0002, console ring as UDP broadcast :5140 from 192.168.7.2 (no ifnet). PC: `tools/a3xelte-usblog.sh NAME`.
+Boot 20 plan = one CI run with 0327+0328; cmdline boot 19 minus `a3wifi=1` plus `a3usb=1`; run the PC script after
+`adb reboot`. Risks: VBUS session (forced after 3 s if absent), MUIC routing of the USB lines, USB_PLL rate.
+Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
 TheMuppets/proprietary_vendor_samsung lineage-18.1 `a3xelte/proprietary/vendor/etc/wifi/`, git blob
