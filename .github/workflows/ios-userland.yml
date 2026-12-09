@@ -13,6 +13,10 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Select newest Xcode
+        run: |
+          x=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$x"
       - name: SDK info
         run: |
           xcodebuild -version
@@ -20,6 +24,7 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
       - name: Build Metal provider (iphoneos arm64) and run host tests
         run: |
+          set -o pipefail
           sh userland/a5mali-metal/build.sh "$RUNNER_TEMP/a5mali" 2>&1 | tee "$RUNNER_TEMP/build.log"
       - name: Collect
         if: always()

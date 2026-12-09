@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: MIT */
 #import "A5MaliRestrictedDevice.h"
 #import "A5MaliResourceDependencies.h"
+/* a3xelte CI: MTLGPUAddress first appears in the iOS 26 SDK (Xcode 26). */
+#if !defined(__IPHONE_26_0)
+typedef uint64_t MTLGPUAddress;
+#endif
 
 NS_ASSUME_NONNULL_BEGIN
 
