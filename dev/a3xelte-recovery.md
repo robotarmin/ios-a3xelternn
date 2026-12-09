@@ -219,3 +219,12 @@ a copy is in the owner's Downloads folder. The original image (sha256 `d7423105â
 `backups/20261208-210456/RECOVERY.img`. To go back: from download mode
 `heimdall flash --RECOVERY <original twrp .img>`.
 
+### a3x2 candidate: Material 3 theme (2026-12-09, not yet written)
+
+`tools/a3xelte-twrp-m3.py <original twrp .img> <out.img>` builds `3.2.3-0-a3x2` from the original image:
+the a3x1 fstab change plus a Material 3 theme in `/twres` only (binary and kernel unchanged). 8 accent
+colours (tonal palettes from a seed hue), dark or pure-black background, rounded controls, Settings >
+Screen > Theme and Advanced > About. TWRP parses colours before it reads `.twrps`, so the choice is kept as
+`/cache/TWRP/m3_accent.xml` / `m3_bg.xml`; the main page copies them to `/twres` and reloads once on start.
+If the theme ever fails to load, adb still works in TWRP; flash the a3x1 or original image from download mode.
+
