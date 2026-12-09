@@ -221,6 +221,13 @@ PosterBoard (boot 26: 30 crashes, SIGTRAP, "Too many corpses"): symbolized with 
 0x29120000): trap in PosterBoard.framework +0x42998 after `Invalid condition not satisfying: selectedLockPath`
 (NSAssert-style) - no selected lock-screen poster in its data store. No quick fix found yet; options: seed a
 poster configuration on USERDATA, or patch out the assertion path.
+Boot 27 (0337, kernel run 48416791340 `526d3bd0…`, BOOT `6e6381da…`, cmdline = boot 25; live log
+`hwlogs/live-boot27-20261209-231901.txt`): CM3, D11 and SOCRAM wrappers all RESET_CTL 1 as found. IOCTL writes
+land (0 -> 1 after disable, D11 0x5 after reset) but the FGC bit never reads back and RESET_CTL = 0 never takes
+(SOCRAM stays in reset); HT request -> CHIPCLKCSR 0x70 (no HT_AVAIL); the second SOCRAM reset then hung the
+backplane. Hypothesis: chip PMU gives the cores no clock (ROM never ran), or write bits are lost. Linux never
+touches PMIC RTC_BUF except bit 4, so the 32 kHz-clock idea is unsupported. `0338` (commit 2b70c8a, not compiled):
+SDIO-core write/read-back test, wrapper resetstatus, CC/PMU register dump, min_res_mask = max_res_mask.
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
