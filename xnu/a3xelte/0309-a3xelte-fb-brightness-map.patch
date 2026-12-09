@@ -1,0 +1,93 @@
+a3xelte: periodic text brightness map of the panel (a3fbdump=SECONDS)
+
+Overnight runs have nobody at the screen, and the swap log stops after 16 lines. With
+a3fbdump=N the vsync timer logs, every N seconds, the swap total and a 36x32 map of the
+panel memory (" .:-=+*#%@", dark to bright; 20x40-pixel cells, 16 samples each), so
+the captured log shows roughly what was on screen. Off by default: the lines also
+scroll over the on-screen console.
+
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index 640a703..120d58d 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -251,6 +251,43 @@ AppleCLCD::start(IOService *provider)
+ 	return true;
+ }
+ 
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++extern "C" uint64_t sweet_fb_swap_total(void);
++/*
++ * a3xelte: nobody may be watching the panel (overnight runs), so every
++ * a3fbdump seconds (default 0 = off; the lines also scroll over the
++ * on-screen console) the log gets a 36x32 brightness map
++ * of the panel memory (what is on screen, console text included) and the swap
++ * count. Characters from dark to bright: " .:-=+*#%@".
++ */
++static void
++a3xelte_fb_dump(uintptr_t pixels, uint32_t width, uint32_t height, uint32_t stride, uint64_t vsyncs)
++{
++	static const char ramp[] = " .:-=+*#%@";
++	enum { COLS = 36, ROWS = 32 };
++	char line[COLS + 1];
++	uint32_t cw = width / COLS, ch = height / ROWS;
++	IOLog("SWEET FB: frame at vsync %llu, %llu swaps\n", vsyncs, sweet_fb_swap_total());
++	for (uint32_t r = 0; r < ROWS; r++) {
++		for (uint32_t c = 0; c < COLS; c++) {
++			uint32_t sum = 0;
++			for (uint32_t sy = 0; sy < 4; sy++) {
++				for (uint32_t sx = 0; sx < 4; sx++) {
++					uint32_t x = c * cw + (2 * sx + 1) * cw / 8;
++					uint32_t y = r * ch + (2 * sy + 1) * ch / 8;
++					uint32_t px = *(volatile uint32_t *)(pixels + (uint64_t)y * stride + (uint64_t)x * 4);
++					/* BGRA: luma ~ (R*2 + G*5 + B) / 8 */
++					sum += (((px >> 16) & 0xff) * 2 + ((px >> 8) & 0xff) * 5 + (px & 0xff)) / 8;
++				}
++			}
++			line[c] = ramp[(sum / 16) * 10 / 256];
++		}
++		line[COLS] = 0;
++		IOLog("SWEET FB: |%s|\n", line);
++	}
++}
++#endif
++
+ void
+ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+ {
+@@ -287,6 +324,21 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+ 		sender->setTimeoutUS(SWEET_FB_VSYNC_US);
+ 		return;
+ 	}
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	{
++		static uint32_t dump_secs = (uint32_t)-1;
++		if (dump_secs == (uint32_t)-1) {
++			dump_secs = 0;
++			PE_parse_boot_argn("a3fbdump", &dump_secs, sizeof(dump_secs));
++		}
++		uint64_t period = (uint64_t)dump_secs * (1000000ULL / SWEET_FB_VSYNC_US);
++		if (dump_secs != 0 && period != 0 && (count % period) == 0) {
++			IOLockUnlock(fb->fLock);
++			a3xelte_fb_dump(fb->fPixels, fb->fWidth, fb->fHeight, fb->fRowBytes, count);
++			IOLockLock(fb->fLock);
++		}
++	}
++#endif
+ 	bool flush = fb->fDirty && (count % fb->fFlushTicks) == 0;
+ 	uint8_t *rec = NULL;
+ 	if (flush) {
+@@ -341,6 +393,14 @@ static uint64_t sweet_fb_swap_count;
+  * shows the latest frame every fFlushTicks ticks (boot-arg sweetfb_hz,
+  * default 10 Hz).
+  */
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++extern "C" uint64_t
++sweet_fb_swap_total(void)
++{
++	return sweet_fb_swap_count;
++}
++#endif
++
+ void
+ AppleCLCD::swap(const uint8_t *rec)
+ {
