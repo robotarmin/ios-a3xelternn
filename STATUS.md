@@ -21,8 +21,17 @@ Touch (TDIAG): we own the pads (each line drives low and reads back, rises in <1
 0x08-0x77, both pin orders, 5 and 50 us steps: **no ACK at any address** with LDO33 on; controller
 never changes the pad levels (0 transitions, `stat=0xf0` no pending) with IICCON 0xe3 or 0xaa.
 PMIC read only: **L28CTRL=0x28, L29CTRL=0x3c: LDO28 (vtouch_2.8v) and LDO29 (vtouch_3.3v) are OFF in
-XNU, ON in TWRP** (stock driver users: ABOV touch keys, `abov_touchkey.c:1563-1568`). Next candidate:
-enable LDO28 and LDO29 too (needs owner approval: new PMIC writes 0x49 |= 0xc0, 0x4a |= 0xc0).
+XNU, ON in TWRP** (stock driver users: ABOV touch keys, `abov_touchkey.c:1563-1568`). **Stall cause (symbolicated, `tools/sweet-crash.py` + ipsw 3.1.761 + the 16.7.16 cache in
+`out/ipsw/dyld`, sample 4):** SpringBoard t0 waits on an os_unfair_lock in `_LSContextInitCommon`
+(`-[CCSModuleRepository _queue_filterModuleMetadataByAssociatedBundleAvailability:]` →
+`-[LSApplicationRecord initWithBundleIdentifier:…]`); the lock holder is in
+`__LAUNCH_SERVICES_IS_RESEEDING_ITS_DATABASE_AND_MAY_BLOCK__` → sync XPC to lsd. lsd is rebuilding the
+LaunchServices database: every boot since 9 ran on a freshly written root (boot 4, also fresh, reached
+`exec PosterBoard` only near 1200 s; boots 5-8 reused a seeded root). Boots 9-11 were reset at 6-9 min,
+so the reseed never finished. Inference, not yet confirmed: the next boot must run uninterrupted.
+Owner approved LDO28/LDO29 writes (2026-12-09): patch `0315`, `a3touchpwr=3`, commit `0622d08`, CI
+run 48264251487. Plan boot 12: that kernel, `a3touchpwr=3`, `a3wdt_max=3600`,
+`sweetsample=SpringBoard,lsd`; owner does not force a reset.
 
 | Area | State | Evidence |
 |---|---|---|
