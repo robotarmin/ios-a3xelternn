@@ -1,0 +1,60 @@
+a3xelte: eMMC DMA, program the SMU like the A3 kernel (DESCTYPE 3, bypass region)
+
+Boot 18 (0324, emmcdma=1): the first read self-test (CMD17, lba 1) timed out with
+rint=0x2c (CMD_DONE | DTO | RXDR) and IDSTS 0: the block landed in the FIFO and
+the IDMAC never ran. S-Boot leaves MPSECURITY=0xdfe2e492 (DESCTYPE 0). The A3
+kernel (dwmmc0 use-smu, CONFIG_MMC_DW_FMP_DM_CRYPT=y) always runs
+dw_mci_exynos_cfg_smu() first: MPSECURITY = (reg & ~SFR_PROT_ON) | PROTBYTZPC |
+FMP_ENC_ON | DESCTYPE(3), MPSLUN0 = 0..0xff, MPSBEGIN0 0, MPSEND0 ~0, MPSCTRL0 0xf1
+(bypass). Our descriptors are its 128-byte format. Do the same before the
+self-tests; on a self-test failure the S-Boot values are restored and PIO runs
+as in boot 18.
+
+diff --git a/bsd/dev/a5xelte_emmc.c b/bsd/dev/a5xelte_emmc.c
+index 5d403fa..de53ed8 100644
+--- a/bsd/dev/a5xelte_emmc.c
++++ b/bsd/dev/a5xelte_emmc.c
+@@ -423,6 +423,7 @@ out:
+ #define EMMC_MPSBEGIN0  0x1200u
+ #define EMMC_MPSEND0    0x1204u
+ #define EMMC_MPSCTRL0   0x120cu
++#define EMMC_MPSLUN0    0x1208u
+ #define CTRL_DMA_RESET  (1u << 2)
+ #define BMOD_SWRESET    (1u << 0)
+ #define BMOD_FB         (1u << 1)
+@@ -641,6 +642,22 @@ emmc_dma_setup(void)
+ 		return;
+ 	}
+ 	emmc_dma_log_regs("S-Boot state");
++	/*
++	 * 0326: the A3 kernel (dwmmc0 use-smu, CONFIG_MMC_DW_FMP_DM_CRYPT=y) programs the SMU
++	 * before any DMA (dw_mci_exynos_cfg_smu, dw_mmc-exynos.c:157-189): MPSECURITY =
++	 * (reg & ~MMC_SFR_PROT_ON) | PROTBYTZPC | FMP_ENC_ON | DESCTYPE(3) (128-byte descriptors),
++	 * MPSLUN0 = LUN 0..0xff, region 0 = every block, bypass (no encryption). S-Boot leaves
++	 * DESCTYPE 0; boot 18's IDMAC then never moved data (RXDR set, IDSTS 0, CMD17 timeout).
++	 * The S-Boot values are put back if a self-test fails (PIO then runs as before).
++	 */
++	uint32_t smu_old[5] = { emmc_rd(EMMC_MPSECURITY), emmc_rd(EMMC_MPSLUN0),
++	    emmc_rd(EMMC_MPSBEGIN0), emmc_rd(EMMC_MPSEND0), emmc_rd(EMMC_MPSCTRL0) };
++	emmc_wr(EMMC_MPSECURITY, (smu_old[0] & ~(1u << 29)) | (1u << 31) | (1u << 28) | (3u << 19));
++	emmc_wr(EMMC_MPSLUN0, 0xffu);
++	emmc_wr(EMMC_MPSBEGIN0, 0);
++	emmc_wr(EMMC_MPSEND0, 0xffffffffu);
++	emmc_wr(EMMC_MPSCTRL0, 0xf1u);
++	emmc_dma_log_regs("SMU set (DESCTYPE 3, bypass)");
+ 	if (kmem_alloc_contig(kernel_map, &emmc_dma_va, EMMC_DMA_SIZE, PAGE_MASK, 0, 0,
+ 	    KMA_DATA | KMA_ZERO | KMA_PERMANENT, VM_KERN_MEMORY_IOKIT) != KERN_SUCCESS) {
+ 		printf("A3XELTE eMMC DMA: no contiguous memory; PIO\n");
+@@ -677,6 +694,12 @@ emmc_dma_setup(void)
+ 			printf("A3XELTE eMMC DMA: read self-test %u (lba=%u n=%u) failed: pio=%d dma=%d "
+ 			    "first diff at byte %u; PIO\n", t, lba, n, e1, e2, first);
+ 			emmc_dma_log_regs("after failure");
++			emmc_wr(EMMC_MPSECURITY, smu_old[0]);
++			emmc_wr(EMMC_MPSLUN0, smu_old[1]);
++			emmc_wr(EMMC_MPSBEGIN0, smu_old[2]);
++			emmc_wr(EMMC_MPSEND0, smu_old[3]);
++			emmc_wr(EMMC_MPSCTRL0, smu_old[4]);
++			emmc_dma_log_regs("SMU restored");
+ 			goto out;
+ 		}
+ 		uint64_t ns;
