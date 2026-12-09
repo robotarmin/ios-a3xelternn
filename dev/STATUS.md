@@ -111,6 +111,7 @@ PIO fallback as designed; owner: no faster. S-Boot MPSECURITY=0xdfe2e492 = DESCT
 (use-smu, FMP_DM_CRYPT=y) sets DESCTYPE 3 + FMP_ENC_ON + bypass region before any DMA. Fix `0326`
 (commit d3c7cab, CI run 48324171725 with 0325): same SMU setup, S-Boot values restored on self-test failure.
 Next: when run 48324171725 passes, boot 19 = boot 18 cmdline + `a3wifi=1` (A4=1 build into `out/b19`), flash BOOT, capture; check `eMMC DMA: read self-test ok` and `A3XELTE WIFI:` lines.
+Boot 19 written 2026-12-09 15:47 (kernel run 48324171725 = 0325+0326, 144 patches, kernel `3396f8fc…`; BOOT `2bc0ea56…` read back; cmdline boot 18 + `a3wifi=1`).
 After boot 19 (owner, 2026-12-09): USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
