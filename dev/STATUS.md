@@ -105,7 +105,11 @@ Storage is the app-launch bottleneck: next is IDMAC DMA (64-bit descriptors, dw_
 read self-test (PIO vs DMA byte compare) and write self-test (SYSTEM log ring tail, restored by PIO) before
 use; any DMA error falls back to PIO for the rest of the boot. Boot 18 plan: boot 17 cmdline + `emmcdma=1`;
 look for `A3XELTE eMMC DMA: read self-test ok (... DMA .. us, PIO .. us)` and `write self-test ok`.
-Boot 18 written 2026-12-09 15:16 (readback `8902f820…`); owner testing.
+Boot 18 (`hwlogs/boot18-20261209-152536`, BOOT `8902f820…`): DMA **not used**: read self-test 0
+(CMD17 lba 1) timed out, rint=0x2c (CMD_DONE|DTO|RXDR), IDSTS 0 (IDMAC never ran; data stayed in the FIFO),
+PIO fallback as designed; owner: no faster. S-Boot MPSECURITY=0xdfe2e492 = DESCTYPE 0. The A3 kernel
+(use-smu, FMP_DM_CRYPT=y) sets DESCTYPE 3 + FMP_ENC_ON + bypass region before any DMA. Fix `0326`
+(commit d3c7cab, CI run 48324171725 with 0325): same SMU setup, S-Boot values restored on self-test failure.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
 TheMuppets/proprietary_vendor_samsung lineage-18.1 `a3xelte/proprietary/vendor/etc/wifi/`, git blob
