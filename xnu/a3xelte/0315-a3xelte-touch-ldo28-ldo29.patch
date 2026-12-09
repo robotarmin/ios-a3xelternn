@@ -1,0 +1,70 @@
+a3xelte: touch power, also LDO28/LDO29 (a3touchpwr=3)
+
+Boot 11 (0313): with LDO33 on, a bit-bang scan of gpc5-2/3 found no ACK at any
+address, both pin orders, two speeds; the pads themselves drive and read back.
+The PMIC read shows L28CTRL=0x28 and L29CTRL=0x3c: LDO28 (vtouch_2.8v) and LDO29
+(vtouch_3.3v) off, while TWRP's Linux has both enabled (stock driver users: the
+ABOV touch keys; the board may also feed the touch chip from them). Owner approved
+enabling them (2026-12-09). a3touchpwr=3 enables LDO28 then LDO29, each only if its
+voltage field already reads the DT value (0x28 = 2.8 V, 0x3c = 3.3 V), writing
+ctrl | 0xc0 and reading it back, then LDO33 as before. 2 and below unchanged.
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -117,7 +117,10 @@
+  * The only PMIC write is to L33CTRL, and only when ID reads 0x02 and the voltage field
+  * already reads 0x3c (3.3 V): the value written is the read value with bits 7:6 set.
+  * a3touchpwr=0 (default) never touches the PMIC bus; 1 = read ID and L33CTRL and log;
+- * 2 = read, then enable LDO33 under the checks above and read it back.
++ * 2 = read, then enable LDO33 under the checks above and read it back;
++ * 3 = as 2, and first enable LDO28 (vtouch_2.8v, L28CTRL 0x49, vsel 0x28 = 2.8 V) and LDO29
++ *     (vtouch_3.3v, L29CTRL 0x4a, vsel 0x3c = 3.3 V) the same way (patch 0315): TWRP's Linux has
++ *     both on, XNU found both off (boot 11) and nothing answered on the touch bus.
+  */
+ #define A3P_HSI_PA      0x104c0000u
+ #define A3P_GPM0_PA     0x104e0000u
+@@ -258,7 +261,32 @@
+ 	return false;
+ }
+ 
+-/* Returns true when LDO33 reads enabled at 3.3 V. mode: 1 = read only, 2 = may enable. */
++/* Enable one LDO (bits 7:6) if its voltage field already reads vsel; read back. */
++static bool
++a3p_ldo_on(const char *name, uint8_t reg, uint8_t vsel)
++{
++	uint8_t v = 0xff, chk = 0xff;
++	if (!a3p_read(reg, &v)) {
++		printf("A3XELTE TOUCH: %s read failed; not written\n", name);
++		return false;
++	}
++	if ((v & 0x3fu) != vsel) {
++		printf("A3XELTE TOUCH: %s ctrl %#x, vsel not %#x; not written\n", name, v, vsel);
++		return false;
++	}
++	if ((v & A3P_EN) == A3P_EN) {
++		printf("A3XELTE TOUCH: %s already on (%#x)\n", name, v);
++		return true;
++	}
++	if (!a3p_write(reg, v | A3P_EN) || !a3p_read(reg, &chk) || chk != (v | A3P_EN)) {
++		printf("A3XELTE TOUCH: %s enable failed, readback %#x\n", name, chk);
++		return false;
++	}
++	printf("A3XELTE TOUCH: %s on, ctrl %#x -> %#x\n", name, v, chk);
++	return true;
++}
++
++/* Returns true when LDO33 reads enabled at 3.3 V. mode: 1 = read only, 2 = may enable, 3 = also LDO28/29. */
+ static bool
+ a3p_touch_power(int mode)
+ {
+@@ -298,6 +326,10 @@
+ 		printf("A3XELTE TOUCH: not ID 0x02 with LDO33 at 3.3 V; PMIC not written\n");
+ 		goto restore;
+ 	}
++	if (mode >= 3) {
++		(void)a3p_ldo_on("LDO28 vtouch_2.8v", 0x49u, 0x28u);
++		(void)a3p_ldo_on("LDO29 vtouch_3.3v", 0x4au, 0x3cu);
++	}
+ 	if ((l33 & A3P_EN) == A3P_EN) {
+ 		printf("A3XELTE TOUCH: LDO33 already on\n");
+ 		return true;
