@@ -8,13 +8,15 @@ every file of NEW_SRC whose bytes are unchanged its old mtime back. make then re
 the changed files (and headers, through the .d files) affect, and relinks.
 
 Falls back to a full build (removes xnu.obj/xnu.sym) when there is no cache, or when the change is
-structural: files added or deleted, or build/config files changed (Makefiles, makedefs, conf/files,
-MASTER, .exports). Always removes the previous kernel from xnu.obj and the fakeroot, so a failed
+structural: files deleted (a stale .d could name them), or build/config files changed (Makefiles,
+makedefs, MASTER, .exports). Added files and conf/files edits stay incremental: conf/files only
+makes doconf regenerate that component's object Makefile, and objects depend on their sources
+(.d) and on .CFLAGS/.CXXFLAGS (rewritten only when the flags change), not on that Makefile. Always removes the previous kernel from xnu.obj and the fakeroot, so a failed
 build can never hand the old kernel to the Collect step.
 """
 import os, re, shutil, sys
 
-STRUCTURAL = re.compile(r'(^|/)(Makefile[^/]*|MakeInc\.[^/]+|makedefs/.*|config/.*|conf/files[^/]*|'
+STRUCTURAL = re.compile(r'(^|/)(Makefile[^/]*|MakeInc\.[^/]+|makedefs/.*|config/.*|'
                         r'conf/MASTER[^/]*|conf/Makefile[^/]*|[^/]*\.exports|[^/]*\.exp)$')
 
 
@@ -78,8 +80,8 @@ def main():
     for tag, lst in (('changed', changed), ('added', added), ('deleted', deleted)):
         for rel in lst[:200]:
             print(f'  {tag} {rel}')
-    if added or deleted:
-        return full(build, 'files added or deleted')
+    if deleted:
+        return full(build, 'files deleted')
     hit = [r for r in changed if STRUCTURAL.search(r)]
     if hit:
         return full(build, 'build files changed: ' + ', '.join(hit[:10]))

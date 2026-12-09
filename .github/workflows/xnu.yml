@@ -21,13 +21,8 @@ on:
       incremental:
         description: reuse the cached object tree of the last successful build (false = clean build)
         default: "true"
-  push:
-    branches: [main]
-    paths:
-      - "xnu/patches/**"
-      - ".github/workflows/xnu.yml"
 
-# No concurrency group: runs on one branch build side by side (e.g. a cache fill next to
+# Manual runs only (one run per phone boot). No concurrency group: runs on one branch build side by side (e.g. a cache fill next to
 # a kernel test build) instead of cancelling each other. Cancel stale runs by hand.
 
 env:
@@ -82,6 +77,9 @@ jobs:
           ls dxb/patches
 
       - name: Deps
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
           brew install jq gum bash cmake ninja
           # build.sh only checks that xcodes exists (Xcode is preinstalled); no bottle on macOS 14
@@ -96,6 +94,33 @@ jobs:
           xcodebuild -version
           xcrun --find iig
 
+      # The KDK download was ~2.5 min of every run. Keep the dmg in the Actions cache and
+      # install it before build.sh, which skips its own download when KDKROOT exists.
+      - name: Cache KDK
+        uses: actions/cache@v4
+        with:
+          key: kdk-dmg-${{ env.MACOS_VERSION }}-v1
+          path: ~/kdk/KDK.dmg
+
+      - name: Install KDK
+        run: |
+          case "$MACOS_VERSION" in
+          13.5) N='Kernel Debug Kit 13.5 build 22G74' ;;
+          *) echo "build.sh downloads the KDK for $MACOS_VERSION"; exit 0 ;;
+          esac
+          mkdir -p ~/kdk
+          if [ ! -s ~/kdk/KDK.dmg ]; then
+            U=$(curl -fsSL https://raw.githubusercontent.com/dortania/KdkSupportPkg/gh-pages/manifest.json |
+                jq -r --arg n "$N" '.[] | select(.name==$n) | .url')
+            curl -fsSL --max-time 900 --connect-timeout 60 -o ~/kdk/KDK.dmg "$U"
+          fi
+          ls -la ~/kdk/KDK.dmg
+          hdiutil attach -quiet ~/kdk/KDK.dmg
+          sudo mkdir -p /Library/Developer/KDKs
+          sudo installer -pkg '/Volumes/Kernel Debug Kit/KernelDebugKit.pkg' -target /
+          hdiutil detach -quiet '/Volumes/Kernel Debug Kit'
+          ls /Library/Developer/KDKs
+
       # Object tree + fakeroot (mig, ctf tools, libfirehose, headers) + the patched source they
       # were built from. Saved only after a successful build; the newest one is restored.
       - name: Restore build cache
@@ -103,7 +128,10 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           key: xnu-obj-v1-${{ runner.arch }}-${{ env.XCODE_NAME }}-${{ env.MACOS_VERSION }}-${{ env.KERNEL_CONFIG }}-${{ env.MACHINE_CONFIG }}-${{ env.DXB_SHA }}-${{ hashFiles('.github/workflows/xnu.yml', 'tools/a3xelte-apply-xnu-patches.py', 'xnu/patches/*.sh') }}-${{ github.run_id }}
-          restore-keys: xnu-obj-v1-${{ runner.arch }}-${{ env.XCODE_NAME }}-${{ env.MACOS_VERSION }}-${{ env.KERNEL_CONFIG }}-${{ env.MACHINE_CONFIG }}-${{ env.DXB_SHA }}-${{ hashFiles('.github/workflows/xnu.yml', 'tools/a3xelte-apply-xnu-patches.py', 'xnu/patches/*.sh') }}-
+          # No workflow/script hash here: editing the workflow must not throw the objects away
+          # (a3xelte-ci-incremental.py diffs the sources itself). Run with incremental=false
+          # after changing compiler flags or the fakeroot tools in this file.
+          restore-keys: xnu-obj-v1-${{ runner.arch }}-${{ env.XCODE_NAME }}-${{ env.MACOS_VERSION }}-${{ env.KERNEL_CONFIG }}-${{ env.MACHINE_CONFIG }}-${{ env.DXB_SHA }}-
           path: |
             dxb/build/xnu.obj
             dxb/build/xnu.sym
