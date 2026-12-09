@@ -1,20 +1,19 @@
 #!/bin/bash
-# a3xelte-install-staged-apps.sh IMAGE [reseed] - install iOS's removable apps into an A4 root image (host only, run as root).
+# a3xelte-install-staged-apps.sh IMAGE - let iOS install its removable apps on the next boot,
+# the way a restored iPhone does (host only, run as root). Works on a fresh A4 root image and on
+# a USERDATA copy pulled from the phone (tools/a3xelte-pull-userdata.sh). Touches only IMAGE.
 #
-# Why: on a restored iPhone, DataMigration's SystemAppMigrator.migrator installs the apps
-# in /private/var/staged_system_apps (Weather, Calculator, Maps, ... 32 on 20H392) on the first
-# boot. tools/sweet-root-tweaks.py presets com.apple.migration LastSystemVersion so DataMigration
-# does not run its plugins, so the migrator never runs: boot 13's USERDATA had no
-# containers/Bundle/Application, installd logged no installs (STATUS.md, boot 13).
-#
-# What: each staged NAME.app moves to /Applications/NAME.app (root:wheel, like the stock
-# system apps), unless /Applications already has it. LaunchServices registers /Applications
-# apps as system apps (not deletable) when it builds its database, so every
-# *com.apple.LaunchServices-*.csstore under /private/var is removed (20H392: in
-# mobile/Containers/Data/InternalDaemon/UUID/Library/Caches) when an app moved, or with `reseed`: the next boot
-# reseeds it (about 17-20 min on this phone, Apple logo; do not interrupt).
-# Works on a fresh root image and on a USERDATA copy pulled from the phone
-# (tools/a3xelte-pull-userdata.sh). Idempotent. Touches only IMAGE.
+# On a restored iPhone the removable apps (Weather, Calculator, Maps, ... 32 on 20H392) sit in
+# /private/var/staged_system_apps; on the first boot datamigrator finds no
+# com.apple.migration.plist LastSystemVersion, runs its DataClassMigrators, and
+# SystemAppMigrator.migrator installs each staged app through installd as a normal, deletable
+# app in /private/var/containers/Bundle/Application. tools/sweet-root-tweaks.py (SWEET donor)
+# presets LastSystemVersion "so DataMigration does not run for an hour on every boot", so the
+# migrator never ran: boot 13's USERDATA had no Bundle/Application and installd logged no installs
+# (STATUS.md). This removes /private/var/mobile/Library/Preferences/com.apple.migration.plist, so
+# the next boot migrates like a restore; datamigrator writes the file again when it finishes.
+# The staged apps must still be in /private/var/staged_system_apps (checked).
+# Expect a long first boot (migration plus 32 installs and the LaunchServices updates).
 set -euo pipefail
 img=${1:?usage: $0 IMAGE}
 [[ $EUID == 0 ]] || { echo "run as root" >&2; exit 2; }
@@ -25,26 +24,15 @@ trap 'mountpoint -q "$mnt" && umount "$mnt"; rmdir "$mnt"' EXIT
 fsck.hfsplus -f -y "$img" | grep -v 'Illegal name' || true
 mount -t hfsplus -o loop,force "$img" "$mnt"
 [[ -f $mnt/sbin/launchd ]] || { echo "no /sbin/launchd in $img" >&2; exit 1; }
-staged=$mnt/private/var/staged_system_apps
-moved=0
-for app in "$staged"/*.app; do
-    [[ -d $app ]] || continue
-    name=$(basename "$app")
-    if [[ -e $mnt/Applications/$name ]]; then
-        echo "kept   /Applications/$name (already there)"
-        continue
-    fi
-    mv "$app" "$mnt/Applications/$name"
-    chown -R 0:0 "$mnt/Applications/$name"
-    moved=$((moved + 1))
-    echo "moved  $name"
-done
-echo "$moved app(s) moved to /Applications"
-if (( moved )) || [[ ${2:-} == reseed ]]; then
-    while IFS= read -r -d '' f; do
-        rm -f "$f"
-        echo "removed ${f#"$mnt"} (LaunchServices reseeds on the next boot)"
-    done < <(find "$mnt/private/var" -name '*com.apple.LaunchServices-*.csstore*' -print0 2>/dev/null)
+n=$(find "$mnt/private/var/staged_system_apps" -mindepth 1 -maxdepth 1 -name '*.app' | wc -l)
+echo "$n staged app(s) in /private/var/staged_system_apps"
+(( n )) || { echo "nothing staged to install" >&2; exit 1; }
+pref=$mnt/private/var/mobile/Library/Preferences/com.apple.migration.plist
+if [[ -e $pref ]]; then
+    rm -f "$pref"
+    echo "removed com.apple.migration.plist: the next boot runs DataMigration as after a restore"
+else
+    echo "no com.apple.migration.plist: DataMigration already runs on the next boot"
 fi
 umount "$mnt"
 fsck_out=$(fsck.hfsplus -f -y "$img" || true)
