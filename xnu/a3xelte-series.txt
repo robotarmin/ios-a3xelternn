@@ -138,3 +138,4 @@ xnu/a3xelte/0313-a3xelte-touch-bus-diagnostics.patch
 xnu/a3xelte/0314-a3xelte-process-sampler.patch
 xnu/a3xelte/0315-a3xelte-touch-ldo28-ldo29.patch
 xnu/a3xelte/0316-a3xelte-touch-gpc3-pins.patch
+xnu/a3xelte/0317-a3xelte-touch-checksum-reread.patch

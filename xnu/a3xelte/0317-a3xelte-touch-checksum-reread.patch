@@ -1,0 +1,129 @@
+a3xelte: touch checksum, re-read message and coordinates before dropping
+
+Boot 13 (hwlogs/a4-touch-gpc3-20261209-105111): 29 touch reports failed the
+checksum (byte sum of message bits 23:0 plus the coordinate words vs message bits
+31:24, as ist30xxc.c check_valid_coord), all while a finger was moving, off by a few
+counts: the chip updates the coordinates between our message read and coordinate
+read. On a mismatch the message and coordinates are now read again, up to three
+reads in all, before the report is dropped. Retries and drops are counted; every
+64th retry and each drop (within a3touchlog) is logged.
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -704,55 +704,77 @@
+ 	return (uint8_t)(w + (w >> 8) + (w >> 16) + (w >> 24));
+ }
+ 
++static unsigned a3t_sum_retry, a3t_sum_drop;
++
+ static void
+ a3t_event(bool pin_low)
+ {
+ 	uint32_t msg, coord[IST_MAX_FINGERS];
+-	int err = a3t_read(IST_INTR_MSG, &msg, 1);
+-	if (err) {
+-		if (a3t_log_left > 0) {
+-			a3t_log_left--;
+-			printf("A3XELTE TOUCH: message read failed %d stat=%#x\n", err,
+-			    a3t_rd(a3t_i2c, IICSTAT));
++	unsigned count = 0;
++	uint32_t status = 0;
++	int err;
++	/*
++	 * Message and coordinates are two reads; while a finger moves the chip can update
++	 * the coordinates in between, and the checksum (byte sum of message bits 23:0 and
++	 * the coordinate words, in bits 31:24) then fails (boot 13: 29 drops, all during
++	 * drags, off by a few counts). Re-read both, up to twice, before dropping (0317).
++	 */
++	for (int attempt = 0;; attempt++) {
++		err = a3t_read(IST_INTR_MSG, &msg, 1);
++		if (err) {
++			if (a3t_log_left > 0) {
++				a3t_log_left--;
++				printf("A3XELTE TOUCH: message read failed %d stat=%#x\n", err,
++				    a3t_rd(a3t_i2c, IICSTAT));
++			}
++			return;
+ 		}
+-		return;
+-	}
+-	/* Polled without the interrupt line: only a changed message is new. */
+-	if (!pin_low && msg == a3t_last_msg) {
+-		return;
+-	}
+-	a3t_last_msg = msg;
+-	if (msg == 0 || msg == 0xffffffffu || (msg & 0xc00u) != 0xc00u) {
+-		if (a3t_log_left > 0) {
+-			a3t_log_left--;
+-			printf("A3XELTE TOUCH: non-touch message %#x\n", msg);
++		/* Polled without the interrupt line: only a changed message is new. */
++		if (attempt == 0 && !pin_low && msg == a3t_last_msg) {
++			return;
+ 		}
+-		return;
+-	}
+-	unsigned count = (msg >> 12) & 0xfu;
+-	uint32_t status = msg & 0x3ffu;
+-	if (count > IST_MAX_FINGERS || count != (unsigned)__builtin_popcount(status)) {
+-		if (a3t_log_left > 0) {
+-			a3t_log_left--;
+-			printf("A3XELTE TOUCH: bad message %#x\n", msg);
++		a3t_last_msg = msg;
++		if (msg == 0 || msg == 0xffffffffu || (msg & 0xc00u) != 0xc00u) {
++			if (a3t_log_left > 0) {
++				a3t_log_left--;
++				printf("A3XELTE TOUCH: non-touch message %#x\n", msg);
++			}
++			return;
+ 		}
+-		return;
+-	}
+-	if (count && (err = a3t_read(IST_COORD_BURST, coord, count)) != 0) {
+-		if (a3t_log_left > 0) {
+-			a3t_log_left--;
+-			printf("A3XELTE TOUCH: coordinate read failed %d\n", err);
++		count = (msg >> 12) & 0xfu;
++		status = msg & 0x3ffu;
++		if (count > IST_MAX_FINGERS || count != (unsigned)__builtin_popcount(status)) {
++			if (a3t_log_left > 0) {
++				a3t_log_left--;
++				printf("A3XELTE TOUCH: bad message %#x\n", msg);
++			}
++			return;
+ 		}
+-		return;
+-	}
+-	uint8_t sum = a3t_sum(msg & 0xffffffu);
+-	for (unsigned i = 0; i < count; i++) {
+-		sum += a3t_sum(coord[i]);
+-	}
+-	if (sum != (uint8_t)(msg >> 24)) {
++		if (count && (err = a3t_read(IST_COORD_BURST, coord, count)) != 0) {
++			if (a3t_log_left > 0) {
++				a3t_log_left--;
++				printf("A3XELTE TOUCH: coordinate read failed %d\n", err);
++			}
++			return;
++		}
++		uint8_t sum = a3t_sum(msg & 0xffffffu);
++		for (unsigned i = 0; i < count; i++) {
++			sum += a3t_sum(coord[i]);
++		}
++		if (sum == (uint8_t)(msg >> 24)) {
++			break;
++		}
++		if (attempt < 2) {
++			if ((++a3t_sum_retry & 63u) == 0) {
++				printf("A3XELTE TOUCH: checksum retries %u, drops %u\n", a3t_sum_retry, a3t_sum_drop);
++			}
++			continue;
++		}
++		a3t_sum_drop++;
+ 		if (a3t_log_left > 0) {
+ 			a3t_log_left--;
+-			printf("A3XELTE TOUCH: checksum %#x != %#x (msg %#x)\n", sum, msg >> 24, msg);
++			printf("A3XELTE TOUCH: checksum %#x != %#x (msg %#x) after 3 reads; %u retries, %u drops so far\n",
++			    sum, msg >> 24, msg, a3t_sum_retry, a3t_sum_drop);
+ 		}
+ 		return;
+ 	}
