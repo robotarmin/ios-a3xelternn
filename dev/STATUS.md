@@ -178,7 +178,22 @@ old paths): emmcdma, a3gpu400, a5fb_gpu, a3cpu=1500, the IRQs; Wi-Fi a3wificlk =
 sample scan (13 MHz fallback), a3wifiblk = F1 block-mode RAM transfers (2 KiB/CMD53) and one padded F2 rx read,
 a3wifidma = IDMAC with PIO-compared self-test and PIO firmware-download fallback; eMMC IRQ storm fix (IDINTEN 0,
 INT_ENABLE only around the sleep); SOCRAM check before passive: logs PMU state, tries HT clock, then all PMU
-resources. Not compiled yet.
+resources. `0333` compiled (CI run 48372325537 green); boot 24 image built, not flashed.
+Boot 23 result (`hwlogs/boot23-20261209-200506`, USERDATA pulled read only into private
+`out/a4/userdata-boot23.img`): USB live link dropped at 19:34:41 (cause unknown), rendering stopped a few
+minutes before the end, then `a3wdt_max=3600` let the watchdog reset the phone (the cap, not a hang, ended the
+boot; boot 24+ drop the cap). installd's `mobile_installation.log.1`: SystemAppMigrator ran, all 32 installs
+failed - 24 at staging (`clonefile ... Operation not supported`: HFS+ has no clonefile) and 8 at signature
+verification (`0xe8008001` after `amfi_interface_query_bootarg_state returned error Policy not found`) - then
+`System App Migration is complete`, `staged_system_apps` emptied, no bundle containers. Migration plist has
+no LastSystemVersion (datamigrator unfinished when reset). `0334` **code written**: clonefile copy fallback on
+ENOTSUP (vfs_syscalls.c) and an "AMFI" MAC policy answering call 96 (boot-arg state) with 0x86 (the
+enforcement-disabled mask read by installd, from the 20H392 shared cache). USERDATA prepared on the PC
+(owner approved writing p23): HFS+ journal had 17 pending transactions from the reset - replayed with new
+`tools/hfs-journal-replay.py` before any Linux write - then `fsck.hfsplus -fy`, the 32 apps copied back
+into `staged_system_apps` from `out/a4/ios-root.img`. New `tools/a3xelte-pull-userdata.py`: 4 MiB block
+diff, TWRP cores online + performance governor (TWRP ran 1 core at 400 MHz), 4 parallel phone hash streams:
+full compare + 828 MiB pull in 2 min (old 256 MiB-chunk script: ~10 min hashing alone).
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from

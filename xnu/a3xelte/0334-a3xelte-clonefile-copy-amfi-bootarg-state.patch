@@ -1,0 +1,194 @@
+a3xelte: clonefile falls back to a copy on HFS+; AMFI policy answers the boot-arg state query
+
+Boot 23 ran the system app migration (a3apps=1): installd tried all 32 staged apps and
+installed none, then iOS deleted the staged copies. installd's log:
+- 24 apps: "Failed to clonefile ... Operation not supported". installd stages every file
+  with clonefile(2), which HFS+ does not have (APFS only); the iOS root here is HFS+.
+- 8 apps: "Failed to verify code signature ... 0xe8008001", after
+  "amfi_interface_query_bootarg_state returned error Policy not found".
+
+clonefile: when VNOP_CLONEFILE answers ENOTSUP, clonefile_internal creates the target with
+the attributes it prepared and copies the data (64 KiB pieces; decmpfs sources read back
+uncompressed, so UF_COMPRESSED is dropped; flags set after the data), or recreates a symlink.
+The first copies are logged as "A3XELTE VFS: clonefile on hfs not supported; copied ...".
+
+AMFI: a MAC policy named "AMFI" answers __mac_syscall("AMFI", 96, &u64), the call behind
+amfi_interface_query_bootarg_state() (iOS 16.7 shared cache), with 0x86, the mask installd
+(MIDaemonConfiguration codeSigningEnforcementIsDisabled) and ExtensionFoundation read as
+"code signing enforcement disabled". This kernel enforces no signatures. Every other AMFI
+call (90 = dyld policy, ...) still fails with ENOPOLICY, as with no policy. First use of each
+call number is logged.
+
+diff --git a/bsd/kern/sweet_amfi.c b/bsd/kern/sweet_amfi.c
+index 4fd8729..5a7a9f4 100644
+--- a/bsd/kern/sweet_amfi.c
++++ b/bsd/kern/sweet_amfi.c
+@@ -385,6 +385,52 @@ static struct mac_policy_conf sweet_amfi_mac_conf = {
+ 
+ static mac_policy_handle_t sweet_amfi_mac_handle;
+ 
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++/*
++ * a3xelte 0334: policy "AMFI". installd (InstalledContentLibrary, MIDaemonConfiguration
++ * codeSigningEnforcementIsDisabled) and ExtensionFoundation call
++ * amfi_interface_query_bootarg_state(): __mac_syscall("AMFI", 96, &u64), and treat
++ * (u64 & 0x86) != 0 as "code signing enforcement disabled" (iOS 16.7 shared cache). With no
++ * "AMFI" policy the call failed ("Policy not found") and installd verified every staged app's
++ * signature itself, which failed (0xe8008001) for 8 of boot 23's 32 apps. This kernel enforces
++ * no signatures (cs_enforcement_disable=1, no trust caches), so call 96 reports 0x86. Every
++ * other call (90 = dyld policy, ...) keeps failing with ENOPOLICY, as with no policy.
++ */
++#define A3_AMFI_BOOTARG_STATE_CALL      96
++#define A3_AMFI_ENFORCEMENT_DISABLED    0x86ull
++
++static uint64_t a3_amfi_seen[2];
++
++static int
++a3_amfi_syscall(struct proc *p, int call, user_addr_t arg)
++{
++	if (call >= 0 && call < 128 && !(a3_amfi_seen[call / 64] & (1ULL << (call % 64)))) {
++		a3_amfi_seen[call / 64] |= 1ULL << (call % 64);
++		char name[32];
++		proc_name(proc_pid(p), name, sizeof(name));
++		printf(PORT_NAME " AMFI: %s call %d%s\n", name, call,
++		    call == A3_AMFI_BOOTARG_STATE_CALL ? " (boot-arg state: enforcement disabled)" : " (no policy)");
++	}
++	if (call != A3_AMFI_BOOTARG_STATE_CALL) {
++		return ENOPOLICY;
++	}
++	uint64_t state = A3_AMFI_ENFORCEMENT_DISABLED;
++	return copyout(&state, arg, sizeof(state));
++}
++
++static const struct mac_policy_ops a3_amfi_syscall_ops = {
++	.mpo_policy_syscall = a3_amfi_syscall,
++};
++
++static struct mac_policy_conf a3_amfi_syscall_conf = {
++	.mpc_name = "AMFI",
++	.mpc_fullname = PORT_NAME " AMFI syscalls (boot-arg state)",
++	.mpc_ops = &a3_amfi_syscall_ops,
++};
++
++static mac_policy_handle_t a3_amfi_syscall_handle;
++#endif
++
+ /* Called from bsd_init once MAC policies can register, before any exec. */
+ void sweet_amfi_policy_register(void);
+ 
+@@ -397,5 +443,9 @@ sweet_amfi_policy_register(void)
+ 	error = mac_policy_register(&sweet_sandbox_mac_conf, &sweet_sandbox_mac_handle, NULL);
+ 	printf(PORT_NAME " Sandbox: permissive policy %s (%d)\n",
+ 	    error ? "NOT registered" : "registered", error);
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	error = mac_policy_register(&a3_amfi_syscall_conf, &a3_amfi_syscall_handle, NULL);
++	printf(PORT_NAME " AMFI: syscall policy %s (%d)\n", error ? "NOT registered" : "registered", error);
++#endif
+ }
+ #endif /* SWEET || A5XELTE */
+diff --git a/bsd/vfs/vfs_syscalls.c b/bsd/vfs/vfs_syscalls.c
+index 90e68bb..39fbf93 100644
+--- a/bsd/vfs/vfs_syscalls.c
++++ b/bsd/vfs/vfs_syscalls.c
+@@ -8577,6 +8577,89 @@ out1:
+ 
+ #define CLONE_SNAPSHOT_FALLBACKS_ENABLED 1
+ 
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++/*
++ * a3xelte 0334: the iOS root is HFS+, which has no clonefile (APFS only), and installd stages
++ * every app file with clonefile(2): boot 23's system app migration failed for 24 of 32 apps
++ * with "clonefile failed ... Operation not supported" and iOS then deleted the staged apps.
++ * When the file system answers ENOTSUP, make a copy instead: create the target with the
++ * attributes clonefile prepared and copy the data (decmpfs-compressed sources read back
++ * uncompressed, so UF_COMPRESSED is not carried over), or recreate a symlink. The flags are
++ * set after the data, so an immutable source does not block the copy.
++ */
++static uint32_t a5xelte_clone_copies;
++
++static int
++a5xelte_clone_by_copy(vnode_t fvp, vnode_t tdvp, vnode_t *tvpp, struct componentname *cnp,
++    struct vnode_attr *nva, enum vtype v_type, vfs_context_t ctx)
++{
++	const size_t bufsz = 64 * 1024;
++	uint32_t vflags = 0;
++	int error;
++	char *buf = kalloc_data(bufsz, Z_WAITOK);
++
++	if (buf == NULL) {
++		return ENOMEM;
++	}
++	if (VATTR_IS_ACTIVE(nva, va_flags)) {
++		vflags = nva->va_flags & ~UF_COMPRESSED;
++		VATTR_CLEAR_ACTIVE(nva, va_flags);
++	}
++	if (v_type == VLNK) {
++		uio_stackbuf_t uio_buf[UIO_SIZEOF(1)];
++		uio_t auio = uio_createwithbuffer(1, 0, UIO_SYSSPACE, UIO_READ, &uio_buf[0], sizeof(uio_buf));
++		uio_addiov(auio, CAST_USER_ADDR_T(buf), bufsz - 1);
++		error = VNOP_READLINK(fvp, auio, ctx);
++		if (!error) {
++			buf[bufsz - 1 - uio_resid(auio)] = '\0';
++			error = VNOP_SYMLINK(tdvp, tvpp, cnp, nva, buf, ctx);
++		}
++	} else {
++		error = VNOP_CREATE(tdvp, tvpp, cnp, nva, ctx);
++		if (!error && *tvpp != NULLVP) {
++			kauth_cred_t cred = vfs_context_ucred(ctx);
++			proc_t p = vfs_context_proc(ctx);
++			off_t off = 0;
++			error = VNOP_OPEN(fvp, FREAD, ctx);
++			if (!error) {
++				int werr = VNOP_OPEN(*tvpp, FWRITE, ctx);
++				for (error = werr; !error;) {
++					int resid = 0;
++					error = vn_rdwr(UIO_READ, fvp, buf, (int)bufsz, off, UIO_SYSSPACE,
++					    IO_NOAUTH, cred, &resid, p);
++					int n = (int)bufsz - resid;
++					if (error || n <= 0) {
++						break;
++					}
++					error = vn_rdwr(UIO_WRITE, *tvpp, buf, n, off, UIO_SYSSPACE,
++					    IO_NOAUTH, cred, &resid, p);
++					if (!error && resid) {
++						error = EIO;
++					}
++					off += n;
++				}
++				if (!werr) {
++					(void)VNOP_CLOSE(*tvpp, FWRITE, ctx);
++				}
++				(void)VNOP_CLOSE(fvp, FREAD, ctx);
++			}
++		}
++	}
++	if (!error && *tvpp != NULLVP && vflags) {
++		struct vnode_attr fva;
++		VATTR_INIT(&fva);
++		VATTR_SET(&fva, va_flags, vflags);
++		(void)vnode_setattr(*tvpp, &fva, ctx);
++	}
++	if (!error && a5xelte_clone_copies++ < 4) {
++		printf("A3XELTE VFS: clonefile on %s not supported; copied %s instead (%u so far)\n",
++		    vnode_mount(tdvp)->mnt_vfsstat.f_fstypename, cnp->cn_nameptr, a5xelte_clone_copies);
++	}
++	kfree_data(buf, bufsz);
++	return error;
++}
++#endif
++
+ /*
+  * Helper function for doing clones. The caller is expected to provide an
+  * iocounted source vnode and release it.
+@@ -8731,6 +8814,11 @@ clonefile_internal(vnode_t fvp, boolean_t data_read_authorised, int dst_dirfd,
+ #endif
+ 
+ 	error = VNOP_CLONEFILE(fvp, tdvp, &tvp, cnp, &nva, vnop_flags, ctx);
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	if (error == ENOTSUP && tvp == NULLVP && (v_type == VREG || v_type == VLNK)) {
++		error = a5xelte_clone_by_copy(fvp, tdvp, &tvp, cnp, &nva, v_type, ctx);
++	}
++#endif
+ 
+ 	if (!error && tvp) {
+ 		int     update_flags = 0;
