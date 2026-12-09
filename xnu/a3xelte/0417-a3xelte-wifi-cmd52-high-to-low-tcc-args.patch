@@ -1,0 +1,51 @@
+a3xelte: Wi-Fi CMD52 register writes high byte first; dump TCC issue args
+
+Boot 30: with 0416 CMD52 writes, wrapper RESET_CTL clears for the first time (SOCRAM and
+D11 resetctl 0), but IOCTL reads 0 after writing CLK, and the following reset hung the
+backplane. The AXI wrappers appear to expand each byte write to a 32-bit write with the
+other lanes 0, so the last byte (0) won. Write bytes 3..0 so byte 0, which carries all
+wrapper control bits, lands last.
+
+TCC: tccd issue calls arrive as type 0 flags 0, which the donor 0202 ABI refuses; log the
+raw 56-byte argument block (first 6) to match the real 20H392 layout.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 471cc21..528228d 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -1116,8 +1116,12 @@ static int
+ w_w32_cmd52(uint32_t addr, uint32_t v)
+ {
+ 	int e = w_setwin(addr);
+-	for (unsigned i = 0; !e && i < 4; i++) {
+-		e = w_cmd52(true, 1, (addr & 0x7fffu) + i, (uint8_t)(v >> (8 * i)), NULL);
++	/* 0417: boot 30: wrapper RESET_CTL cleared with CMD52, but IOCTL read 0 after writing CLK:
++	 * the AXI wrappers expand each byte write to a 32-bit write (other lanes 0), so the last
++	 * byte wins. Write high to low; byte 0 carries all wrapper control bits. The SDIO core
++	 * keeps byte lanes (intmask test), where the order does not matter. */
++	for (int i = 3; !e && i >= 0; i--) {
++		e = w_cmd52(true, 1, (addr & 0x7fffu) + (uint32_t)i, (uint8_t)(v >> (8 * i)), NULL);
+ 	}
+ 	return e;
+ }
+diff --git a/bsd/kern/a5xelte_sandbox_extensions.inc b/bsd/kern/a5xelte_sandbox_extensions.inc
+index 094d2df..6e6f8a3 100644
+--- a/bsd/kern/a5xelte_sandbox_extensions.inc
++++ b/bsd/kern/a5xelte_sandbox_extensions.inc
+@@ -124,6 +124,16 @@ a5_sb_issue(proc_t p, user_addr_t address)
+     if (!address) return EFAULT;
+     int error = copyin(address, &a, sizeof(a));
+     if (error) { printf("A3XELTE TCC: issue copyin %d\n", error); return error; }
++    if (a5_sb_reject_logs < 6) {
++        const uint8_t *rawb = (const uint8_t *)&a;
++        printf("A3XELTE TCC: issue args %02x%02x%02x%02x%02x%02x%02x%02x %02x%02x%02x%02x%02x%02x%02x%02x "
++            "%02x%02x%02x%02x%02x%02x%02x%02x %02x%02x%02x%02x%02x%02x%02x%02x "
++            "%02x%02x%02x%02x%02x%02x%02x%02x %02x%02x%02x%02x%02x%02x%02x%02x %02x%02x%02x%02x%02x%02x%02x%02x\n",
++            rawb[0],rawb[1],rawb[2],rawb[3],rawb[4],rawb[5],rawb[6],rawb[7],rawb[8],rawb[9],rawb[10],rawb[11],rawb[12],rawb[13],rawb[14],rawb[15],
++            rawb[16],rawb[17],rawb[18],rawb[19],rawb[20],rawb[21],rawb[22],rawb[23],rawb[24],rawb[25],rawb[26],rawb[27],rawb[28],rawb[29],rawb[30],rawb[31],
++            rawb[32],rawb[33],rawb[34],rawb[35],rawb[36],rawb[37],rawb[38],rawb[39],rawb[40],rawb[41],rawb[42],rawb[43],rawb[44],rawb[45],rawb[46],rawb[47],
++            rawb[48],rawb[49],rawb[50],rawb[51],rawb[52],rawb[53],rawb[54],rawb[55]);
++    }
+     if (a.type != 3 || a.resource || (a.flags & ~0x30010ULL) ||
+         (a.flags & 0x30000) == 0x20000) A5_SB_REJECT(ENOTSUP, "type/resource/flags");
+     if (!a.extension_class || !a.token) A5_SB_REJECT(EFAULT, "null class/token");

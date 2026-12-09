@@ -238,3 +238,4 @@ xnu/a3xelte/0413-a3xelte-a5port-queue-header-guard.patch
 xnu/a3xelte/0414-a3xelte-wifi-cmd52-register-writes.patch
 xnu/a3xelte/0415-a3xelte-tcc-issue-reject-reasons.patch
 xnu/a3xelte/0416-a3xelte-wifi-cmd52-when-register-changes.patch
+xnu/a3xelte/0417-a3xelte-wifi-cmd52-high-to-low-tcc-args.patch
