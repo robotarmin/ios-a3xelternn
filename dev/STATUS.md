@@ -249,6 +249,15 @@ on-device pipeline captures 602-606 (not in git) - regenerate on the A3. Plan in
 the bundle onto USERDATA from the PC (push tool) instead of the donor's in-kernel payload.
 Boot 28 plan: kernel 48422437072, boot 27 cmdline (Metal discovery off), USERDATA with LaunchServices csstore files
 and PRBPosterExtensionDataStore renamed (`*.bak-boot27`, script in the session scratchpad: pull, rename, fsck, push).
+Port redone (commit b0555f0, kernel run 48425149915 green): zero-context donor hunks had been placed by A5 line
+numbers; now regenerated with context from the A5 tree rebuilt by the donor's own apply method. PosterBoard fix on
+USERDATA (pushed 2026-12-09 23:5x, 5 blocks): boot 27b (`hwlogs/live-boot27b-posterfix-*`): all framework poster
+extensions now exec, wallpapers selectable, a colour (Gradient) wallpaper works (owner); photo/emoji/weather posters
+do not show: CollectionsPoster/EmojiPoster/WeatherPoster `extension check-in timeout`, assetsd/PosterBoard/AegirPoster
+abort on an uncaught exception from a main-queue block (reason not captured: the donor stderr tee needs `a5uidiag=1`).
+Boot 28 (kernel 48425149915, BOOT `dc143007…`, boot 27 cmdline): 0338: PMU alive (res_state 0x0fcefd77 after
+min=max), CMD53 write to SDIO core +0x24 lost (0x5a5a00f0 -> read 0x20000000). `0414`: CMD52 byte-write path, tested
+on SDIO core intmask +0x28, used when CMD53 writes are lost. Boot 29: + `a5uidiag=1`.
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from

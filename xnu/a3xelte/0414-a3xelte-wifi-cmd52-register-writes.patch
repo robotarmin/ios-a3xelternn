@@ -1,0 +1,61 @@
+a3xelte: Wi-Fi register writes by CMD52 when CMD53 writes are lost
+
+Boot 28 (0338): the chip PMU is alive (all PMU registers answer, min_res_mask = max_res_mask
+-> res_state 0x0fcefd77), but a CMD53 write of 0x5a5a00f0 to an SDIO core register read
+back the old value, and wrapper RESET_CTL = 0 never took. Now stage 2 compares a CMD53 write
+and four CMD52 byte writes on the host-writable SDIO core intmask (+0x28) and, when only
+CMD52 works, sends every backplane register write (w_w32) by CMD52.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index ea369c0..a33316f 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -1107,9 +1107,26 @@ w_r32(uint32_t addr)
+ 	return v;
+ }
+ 
++/* 0414: boot 28 wrote 0x5a5a00f0 to an SDIO core register by CMD53 and read the old value
++ * back; wrapper RESET_CTL = 0 never took. Backplane register writes by four CMD52 byte
++ * writes (window offset without the 4-byte flag), chosen at stage 2 when that works and
++ * CMD53 does not. */
++static bool w_wr52;
++static int
++w_w32_cmd52(uint32_t addr, uint32_t v)
++{
++	int e = w_setwin(addr);
++	for (unsigned i = 0; !e && i < 4; i++) {
++		e = w_cmd52(true, 1, (addr & 0x7fffu) + i, (uint8_t)(v >> (8 * i)), NULL);
++	}
++	return e;
++}
+ static int
+ w_w32(uint32_t addr, uint32_t v)
+ {
++	if (w_wr52) {
++		return w_w32_cmd52(addr, v);
++	}
+ 	uint8_t b[4];
+ 	w_le32(b, v);
+ 	int e = w_setwin(addr);
+@@ -3036,6 +3053,21 @@ w_diag_0338(const struct w_core *sd, const struct w_core *cm3, const struct w_co
+ 	printf("A3XELTE WIFI: 0338 write test sdio intmask: old %#x (%d) wrote 0x5a5a00f0 (%d) read %#x (%d)\n",
+ 	    old, e0, e1, v, e2);
+ 	(void)w_w32(sd->base + 0x24u, old);
++	{
++		/* 0414: intmask (SDIO core +0x28) is fully host-writable; compare CMD53 and CMD52 */
++		uint32_t im0 = 0, r53 = 0, r52 = 0;
++		(void)w_bp_rd32(sd->base + 0x28u, &im0);
++		int w53 = w_w32(sd->base + 0x28u, 0x00f000a5u);
++		(void)w_bp_rd32(sd->base + 0x28u, &r53);
++		int w52 = w_w32_cmd52(sd->base + 0x28u, 0x005a0f00u);
++		(void)w_bp_rd32(sd->base + 0x28u, &r52);
++		(void)w_w32_cmd52(sd->base + 0x28u, im0);
++		bool ok53 = r53 == 0x00f000a5u, ok52 = r52 == 0x005a0f00u;
++		w_wr52 = !ok53 && ok52;
++		printf("A3XELTE WIFI: 0414 intmask write test: was %#x; CMD53 wrote 0x00f000a5 (%d) read %#x %s; "
++		    "CMD52 wrote 0x005a0f00 (%d) read %#x %s -> register writes by %s\n", im0, w53, r53,
++		    ok53 ? "ok" : "LOST", w52, r52, ok52 ? "ok" : "LOST", w_wr52 ? "CMD52" : "CMD53");
++	}
+ 	const struct w_core *cs[4] = { cm3, d11, sr, sd };
+ 	for (unsigned i = 0; i < 4; i++) {
+ 		uint32_t io = 0, rc = 0, rs = 0;
