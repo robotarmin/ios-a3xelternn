@@ -154,3 +154,4 @@ xnu/a3xelte/0329-a3xelte-emmc-dma-completion-usb-ep-masks.patch
 xnu/a3xelte/0330-a3xelte-wifi-stage2-power-off.patch
 xnu/a3xelte/0331-a3xelte-wifi-passive-first-sdio-recovery.patch
 xnu/a3xelte/0332-a3xelte-wifi-en0-apple80211-staged-apps.patch
+xnu/a3xelte/0333-a3xelte-fast-paths-default-wifi-dma-26mhz.patch

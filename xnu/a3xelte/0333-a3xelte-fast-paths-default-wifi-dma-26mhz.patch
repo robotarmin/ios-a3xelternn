@@ -1,0 +1,771 @@
+a3xelte: fast paths on by default; Wi-Fi 26 MHz, F1 block mode, DMA; eMMC IRQ storm fix
+
+Fast paths are the default now (a5xelte_fast_opt: a3fast defaults to 1). Each one checks
+itself and falls back; a3fast=0 restores the old paths, and every path has its own switch:
+a3wifiirq, a3wificlk, a3wifiblk, a3wifidma, emmcirq, emmcdma, a3touchirq, a3usbirq,
+a3gpu400, a5fb_gpu, and a3cpu (1500 MHz unless set).
+
+Wi-Fi SDIO:
+- a3wificlk: CCCR high speed (EHS) and 26 MHz first, then 13 MHz; each scans the 8 CLKSEL
+  sample phases and keeps the middle of the longest passing run. A pass is two ChipID reads
+  plus a 512-byte EROM compare against the 6.5 MHz PIO reference.
+- a3wifiblk: F1 RAM transfers in block mode (64-byte blocks, up to 2 KiB per CMD53) instead
+  of 64-byte byte-mode pieces, as brcmf_sdiod_ramrw; F2 receive reads the rest of a frame in
+  one transfer padded to the F2 block size, as brcmfmac's bus->roundup.
+- a3wifidma: IDMAC with one 64-bit descriptor and a 4 KiB bounce buffer for transfers that
+  are multiples of 64 bytes (FIFOTH burst 8 or 16 units chosen per block size). Reads are
+  compared with PIO before use; a failed firmware download or readback is redone in PIO.
+- SOCRAM: boots 22 and 23 never got an answer from the SOCRAM core or its wrapper
+  (0x18004000 / 0x18104000), so no firmware. Before the passive sequence the wrapper is
+  checked; if silent, the PMU state is logged and HT clock, then all PMU resources are tried.
+
+eMMC: boot 23 took ~140 interrupts per DMA wait (915746 for 6675). IDINTEN (NI|RI|TI) raised
+the shared line and INTMASK does not cover it. With emmcirq IDINTEN is 0, CTRL INT_ENABLE is
+set only around the sleep and the handler clears it.
+
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index 95f6833..fd1ea29 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -403,8 +403,8 @@ bool a3xelte_gpu_400mhz(void);
+ bool
+ a3xelte_gpu_400mhz(void)
+ {
+-	uint32_t on = 0;
+-	return PE_parse_boot_argn("a3gpu400", &on, sizeof(on)) && on;
++	/* 0333: default on (run since boot 21); a3gpu400=0 or a3fast=0 = 350 MHz */
++	return a5xelte_fast_opt("a3gpu400") != 0;
+ }
+ 
+ bool a5xelte_gpu_prepare_buck4(void);
+@@ -578,7 +578,9 @@ out:
+ static void
+ a3xelte_cpu_clock(void)
+ {
+-	int want = 0;
++	/* 0333: 1500 MHz (the highest table entry, run since boot 20) unless a3cpu says otherwise;
++	 * a3fast=0 keeps the S-Boot clock */
++	int want = a5xelte_fast_opt("a3fast") ? 1500 : 0;
+ 	(void)PE_parse_boot_argn("a3cpu", &want, sizeof(want));
+ 	vm_offset_t cmu = ml_io_map(A3C_CMU_CPU_PA, 0x1000);
+ 	if (!cmu) {
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 2e82ffc..49caa85 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -41,6 +41,9 @@
+ #include <stdarg.h>
+ #include <kern/locks.h>
+ #include <kern/kalloc.h>
++#include <arm/caches_internal.h>
++#include <vm/pmap.h>
++#include <vm/vm_kern.h>
+ #include "hakios.net.h"
+ #include "hakios.sta.h"
+ #include "hakios.say.h"
+@@ -59,6 +62,7 @@ extern void thread_set_thread_name(thread_t thread, const char *name);
+ extern bool a5xelte_irq_register(uint32_t intid, bool edge, void (*fn)(void *), void *arg);   /* pe_fiq.c */
+ extern uint32_t a5xelte_irq_count(uint32_t intid);
+ extern uint32_t a5xelte_fast_opt(const char *name);
++extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
+ 
+ #define W_CMU_TOP_PA   0x10010000u
+ #define W_CMU_FSYS_PA  0x13730000u
+@@ -702,7 +706,7 @@ static uint32_t w_sdio_base;
+ static uint8_t w_rx[16384] __attribute__((aligned(8)));
+ static uint8_t w_tx[2048] __attribute__((aligned(8)));
+ static uint8_t w_nv[4096];
+-static uint8_t w_cmp[64];
++static uint8_t w_cmp[2048];
+ static uint8_t w_txseq, w_txmax, w_rxfc;
+ static uint16_t w_reqid;
+ static uint8_t w_mac[6], w_bssid[6];
+@@ -784,16 +788,165 @@ w_host_recover(unsigned fn)
+ 	}
+ }
+ 
+-/* CMD53 read: byte mode, n <= 512; incr = incrementing address (F1), fixed for F2 FIFO. */
++/*
++ * 0333: IDMAC for CMD53 (a3wifidma, on with a3fast). One 64-bit descriptor (FD|LD, no chain)
++ * pointing at a 4 KiB bounce buffer, so the descriptor stride (DESCTYPE) does not matter.
++ * FIFOTH stays 0x300f0030 (MSIZE 16 units of 8 bytes, depth 64), so only transfers that are a
++ * multiple of 128 bytes go through DMA; the rest stays PIO. Reads are compared with PIO (EROM)
++ * before use; writes are checked by the firmware readback, which redoes the download in PIO if
++ * it fails.
++ */
++#define M_DBADDRL 0x088u
++#define M_DBADDRU 0x08cu
++#define M_IDSTS   0x090u
++#define M_IDINTEN 0x094u
++#define MC_FIFO_RESET (1u << 1)
++#define MC_DMA_RESET  (1u << 2)
++#define MC_DMA_ENABLE (1u << 5)
++#define MC_USE_IDMAC  (1u << 25)
++#define MB_SWRESET    (1u << 0)
++#define MB_FB         (1u << 1)
++#define MB_DE         (1u << 7)
++#define WD_OWN        (1u << 31)
++#define WD_FD         (1u << 3)
++#define WD_LD         (1u << 2)
++#define W_DMA_BUF     0x1000u
++#define W_DMA_MAX     0x1000u
++#define W_DMA_SIZE    0x2000u
++static vm_offset_t w_dma_va;
++static uint64_t w_dma_pa;
++static bool w_dma_on;
++static bool w_f1_blocks;
++static uint32_t w_dma_n, w_dma_fail;
++
++static inline bool
++w_dma_fits(uint32_t n, uint32_t blksz)
++{
++	return w_dma_on && n >= 64u && n <= W_DMA_MAX && (n & 63u) == 0 && (blksz & 63u) == 0;
++}
++
++static void
++w_dma_stop(void)
++{
++	w_wr(w_mmc, M_CTRL, w_rd(w_mmc, M_CTRL) & ~(MC_DMA_ENABLE | MC_USE_IDMAC));
++	w_wr(w_mmc, M_BMOD, w_rd(w_mmc, M_BMOD) & ~(MB_DE | MB_FB));
++}
++
++static void
++w_host_recover(unsigned fn);
++
++/* One CMD53 through the IDMAC. arg is the full CMD53 argument. */
+ static int
+-w_cmd53_rd(unsigned fn, uint32_t addr, bool incr, uint8_t *buf, uint32_t n)
++w_dma_xfer(bool write, unsigned fn, uint32_t arg, uint8_t *buf, uint32_t n, uint32_t blksz)
++{
++	volatile uint32_t *d = (volatile uint32_t *)w_dma_va;
++	uint8_t *bounce = (uint8_t *)(w_dma_va + W_DMA_BUF);
++	uint64_t bpa = w_dma_pa + W_DMA_BUF;
++	uint32_t r = 0;
++	int e = 0;
++	if (write) {
++		memcpy(bounce, buf, n);
++		clean_dcache64((addr64_t)bpa, n, TRUE);
++	} else {
++		flush_dcache64((addr64_t)bpa, n, TRUE);
++	}
++	for (unsigned i = 0; i < 8; i++) {
++		d[i] = 0;
++	}
++	d[2] = n & 0x1fffu;
++	d[4] = (uint32_t)bpa;
++	d[5] = (uint32_t)(bpa >> 32);
++	d[0] = WD_OWN | WD_FD | WD_LD;
++	clean_dcache64((addr64_t)w_dma_pa, 64, TRUE);
++
++	w_wr(w_mmc, M_CTRL, (w_rd(w_mmc, M_CTRL) & ~(MC_DMA_ENABLE | MC_USE_IDMAC)) | MC_FIFO_RESET |
++	    MC_DMA_RESET);
++	uint64_t dl = w_deadline(10);
++	while ((w_rd(w_mmc, M_CTRL) & (MC_FIFO_RESET | MC_DMA_RESET)) && mach_absolute_time() < dl) {
++	}
++	w_wr(w_mmc, M_BMOD, MB_SWRESET);
++	while ((w_rd(w_mmc, M_BMOD) & MB_SWRESET) && mach_absolute_time() < dl) {
++	}
++	w_wr(w_mmc, M_IDSTS, 0x3ffu);
++	w_wr(w_mmc, M_IDINTEN, 0);
++	w_wr(w_mmc, M_DBADDRL, (uint32_t)w_dma_pa);
++	w_wr(w_mmc, M_DBADDRU, (uint32_t)(w_dma_pa >> 32));
++	/* burst (MSIZE) must divide the block: 16 units (128 bytes) or 8 units for 64-byte blocks */
++	w_wr(w_mmc, M_FIFOTH, (blksz & 127u) ? ((2u << 28) | (7u << 16) | 56u) : 0x300f0030u);
++	w_wr(w_mmc, M_BLKSIZ, blksz);
++	w_wr(w_mmc, M_BYTCNT, n);
++	w_wr(w_mmc, M_CTRL, w_rd(w_mmc, M_CTRL) | MC_DMA_ENABLE | MC_USE_IDMAC);
++	w_wr(w_mmc, M_BMOD, w_rd(w_mmc, M_BMOD) | MB_DE | MB_FB);
++	__builtin_arm_dsb(0xf);
++
++	e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (write ? (1u << 10) : 0u), &r);
++	if (!e && ((r >> 8) & 0xcbu)) {
++		printf("A3XELTE WIFI: DMA CMD53 %s f%u R5 %#x\n", write ? "wr" : "rd", fn, (r >> 8) & 0xffu);
++		e = EIO;
++	}
++	bool dto = false, idone = false;
++	uint64_t dd = w_deadline(200);
++	while (!e && !(dto && idone)) {
++		uint32_t st = w_rd(w_mmc, M_RINTSTS), is = w_rd(w_mmc, M_IDSTS);
++		if (st & I_DERR) {
++			printf("A3XELTE WIFI: DMA CMD53 %s f%u n %u data error rint=%#x idsts=%#x\n",
++			    write ? "wr" : "rd", fn, n, st, is);
++			e = EIO;
++			break;
++		}
++		if (is & ((1u << 2) | (1u << 4) | (1u << 5))) {          /* FBE, DU, CES */
++			printf("A3XELTE WIFI: DMA CMD53 %s f%u n %u IDMAC error idsts=%#x\n",
++			    write ? "wr" : "rd", fn, n, is);
++			e = EIO;
++			break;
++		}
++		dto = dto || (st & I_DTO);
++		idone = idone || (is & (write ? 1u : 2u));               /* TI / RI */
++		if (!idone && dto) {
++			flush_dcache64((addr64_t)w_dma_pa, 64, TRUE);
++			idone = !(d[0] & WD_OWN);
++		}
++		if (mach_absolute_time() > dd) {
++			printf("A3XELTE WIFI: DMA CMD53 %s f%u n %u timeout rint=%#x idsts=%#x des0=%#x\n",
++			    write ? "wr" : "rd", fn, n, st, is, d[0]);
++			e = ETIMEDOUT;
++		}
++	}
++	w_dma_stop();
++	w_wr(w_mmc, M_FIFOTH, 0x300f0030u);
++	w_wr(w_mmc, M_RINTSTS, 0xffffffffu);
++	w_wr(w_mmc, M_IDSTS, 0x3ffu);
++	if (e) {
++		w_dma_fail++;
++		w_host_recover(fn);
++		return e;
++	}
++	w_dma_n++;
++	if (write) {
++		dl = w_deadline(100);
++		while ((w_rd(w_mmc, M_STATUS) & (1u << 9)) && mach_absolute_time() < dl) {
++		}
++	} else {
++		flush_dcache64((addr64_t)bpa, n, TRUE);
++		memcpy(buf, bounce, n);
++	}
++	return 0;
++}
++
++/* CMD53 read; incr = incrementing address (F1), fixed for F2 FIFO. bsz 0: byte mode, n <= 512;
++ * otherwise block mode, n a multiple of bsz (0333: F1 RAM reads with 64-byte blocks). */
++static int
++w_cmd53_rdb(unsigned fn, uint32_t addr, bool incr, uint8_t *buf, uint32_t n, uint32_t bsz)
+ {
+ 	uint32_t got = 0, r = 0;
++	uint32_t arg = ((fn & 7u) << 28) | (incr ? (1u << 26) : 0) | ((addr & 0x1ffffu) << 9) |
++	    (bsz ? ((1u << 27) | ((n / bsz) & 0x1ffu)) : (n & 0x1ffu));
++	if (w_dma_fits(n, bsz ? bsz : n)) {
++		return w_dma_xfer(false, fn, arg, buf, n, bsz ? bsz : n);
++	}
+ 	w_reset_fifo();
+-	w_wr(w_mmc, M_BLKSIZ, n);
++	w_wr(w_mmc, M_BLKSIZ, bsz ? bsz : n);
+ 	w_wr(w_mmc, M_BYTCNT, n);
+-	uint32_t arg = ((fn & 7u) << 28) | (incr ? (1u << 26) : 0) | ((addr & 0x1ffffu) << 9) |
+-	    (n & 0x1ffu);
+ 	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA, &r);
+ 	if (e) {
+ 		w_host_recover(fn);
+@@ -830,6 +983,12 @@ w_cmd53_rd(unsigned fn, uint32_t addr, bool incr, uint8_t *buf, uint32_t n)
+ 	return got == n ? 0 : EIO;
+ }
+ 
++static int
++w_cmd53_rd(unsigned fn, uint32_t addr, bool incr, uint8_t *buf, uint32_t n)
++{
++	return w_cmd53_rdb(fn, addr, incr, buf, n, 0);
++}
++
+ /* Push 64-bit FIFO units while the FIFO holds fewer than 32 of them. */
+ static void
+ w_fill(const uint8_t *buf, uint32_t n, uint32_t *put)
+@@ -852,16 +1011,21 @@ w_fill(const uint8_t *buf, uint32_t n, uint32_t *put)
+  * mode with 512-byte blocks (F2's block size, FBR 0x210), n a multiple of 512 (0332: one SDPCM
+  * frame must be one transfer, as brcmf_sdiod_send_pkt sends it). */
+ static int
+-w_cmd53_wr(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n)
++w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t bsz)
+ {
+ 	uint32_t put = 0, r = 0;
+-	bool blk = n > 512u;
++	if (!bsz && n > 512u) {
++		bsz = 512u;
++	}
++	uint32_t arg = (1u << 31) | ((fn & 7u) << 28) | (1u << 26) | ((addr & 0x1ffffu) << 9) |
++	    (bsz ? ((1u << 27) | ((n / bsz) & 0x1ffu)) : (n & 0x1ffu));
++	if (w_dma_fits(n, bsz ? bsz : n)) {
++		return w_dma_xfer(true, fn, arg, (uint8_t *)(uintptr_t)buf, n, bsz ? bsz : n);
++	}
+ 	w_reset_fifo();
+-	w_wr(w_mmc, M_BLKSIZ, blk ? 512u : n);
++	w_wr(w_mmc, M_BLKSIZ, bsz ? bsz : n);
+ 	w_wr(w_mmc, M_BYTCNT, n);
+ 	w_fill(buf, n, &put);
+-	uint32_t arg = (1u << 31) | ((fn & 7u) << 28) | (1u << 26) | ((addr & 0x1ffffu) << 9) |
+-	    (blk ? ((1u << 27) | ((n / 512u) & 0x1ffu)) : (n & 0x1ffu));
+ 	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (1u << 10), &r);
+ 	if (e) {
+ 		w_host_recover(fn);
+@@ -898,6 +1062,12 @@ w_cmd53_wr(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n)
+ 	return 0;
+ }
+ 
++static int
++w_cmd53_wr(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n)
++{
++	return w_cmd53_wrb(fn, addr, buf, n, 0);
++}
++
+ /* ---- backplane over F1 ---- */
+ 
+ static int
+@@ -954,7 +1124,11 @@ static int
+ w_ram(bool write, uint32_t addr, uint8_t *buf, uint32_t n)
+ {
+ 	while (n) {
+-		uint32_t chunk = 64u - (addr & 63u);
++		/* 0333: up to 2 KiB per CMD53 in F1 block mode (64-byte blocks, FBR 0x110), as
++		 * brcmf_sdiod_ramrw does; byte mode (n <= 64) only for an unaligned head or tail.
++		 * a3wifiblk=0 (or a3fast=0) keeps the old 64-byte byte-mode pieces. */
++		uint32_t span = w_f1_blocks ? 2048u : 64u;
++		uint32_t chunk = span - (addr & (span - 1u));
+ 		uint32_t left_in_win = 0x8000u - (addr & 0x7fffu);
+ 		if (chunk > n) {
+ 			chunk = n;
+@@ -962,10 +1136,17 @@ w_ram(bool write, uint32_t addr, uint8_t *buf, uint32_t n)
+ 		if (chunk > left_in_win) {
+ 			chunk = left_in_win;
+ 		}
++		uint32_t bsz = 0;
++		if (chunk > 64u && !(addr & 63u)) {
++			chunk &= ~63u;
++			bsz = 64u;
++		} else if (chunk > 64u) {
++			chunk = 64u - (addr & 63u);
++		}
+ 		int e = w_setwin(addr);
+ 		if (!e) {
+-			e = write ? w_cmd53_wr(1, (addr & 0x7fffu) | 0x8000u, buf, chunk) :
+-			    w_cmd53_rd(1, (addr & 0x7fffu) | 0x8000u, true, buf, chunk);
++			e = write ? w_cmd53_wrb(1, (addr & 0x7fffu) | 0x8000u, buf, chunk, bsz) :
++			    w_cmd53_rdb(1, (addr & 0x7fffu) | 0x8000u, true, buf, chunk, bsz);
+ 		}
+ 		if (e) {
+ 			printf("A3XELTE WIFI: RAM %s at %#x failed (%d)\n", write ? "write" : "read", addr, e);
+@@ -1280,6 +1461,23 @@ w_rx_frame(void)
+ 		return EIO;
+ 	}
+ 	uint32_t have = 64;
++	if (have < len && w_f1_blocks) {
++		/* 0333: the rest in one transfer, padded as brcmfmac pads reads (bus->roundup = F2
++		 * block size): 512-byte blocks above 512, else a multiple of 64 (DMA burst size) */
++		uint32_t rest = len - have;
++		uint32_t n = rest > 512u ? (rest + 511u) & ~511u : (rest + 63u) & ~63u;
++		if (have + n > sizeof(w_rx) || n > W_DMA_MAX) {
++			n = 0;                                            /* too long: the piecewise path */
++		}
++		if (n) {
++			e = w_cmd53_rdb(2, 0x8000u, false, w_rx + have, n, n > 512u ? 512u : 0u);
++			if (e) {
++				w_rx_abort();
++				return e;
++			}
++			have += n;
++		}
++	}
+ 	while (have < len) {
+ 		uint32_t n = (len - have + 3u) & ~3u;
+ 		if (n > 512u) {
+@@ -2527,29 +2725,226 @@ w_station_start(void)
+ 	w_standing();
+ }
+ 
++/*
++ * 0333: boots 22 and 23 - every core below window offset 0x4000 answered (CC, D11, SDIO, CM3),
++ * but the SOCRAM core and its wrapper (0x18004000 / 0x18104000) never did: CMD53 accepted, no
++ * data (rint 0x4), then R5 ERROR. brcmfmac reads it at this point with ALP only. Before the
++ * passive sequence: check the SOCRAM wrapper; if it does not answer, log the PMU state and
++ * try, in turn, HT clock, all PMU resources (min_res_mask = max_res_mask), and log whether
++ * the RAM itself (backplane 0) reads.
++ */
++static void
++w_pmu_log(const char *when)
++{
++	uint32_t v[8];
++	static const uint16_t off[8] = { 0x600, 0x604, 0x608, 0x60c, 0x610, 0x618, 0x61c, 0x1e0 };
++	for (unsigned i = 0; i < 8; i++) {
++		v[i] = w_r32(0x18000000u + off[i]);
++	}
++	printf("A3XELTE WIFI: PMU %s: ctl=%#x caps=%#x st=%#x res_state=%#x pending=%#x min=%#x max=%#x "
++	    "cc clk_ctl_st=%#x\n", when, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
++}
++
++static bool
++w_socram_answers(const struct w_core *sr)
++{
++	uint32_t v;
++	return w_bp_rd32(sr->wrap + BCMA_RESET_CTL, &v) == 0;
++}
++
++static bool
++w_socram_check(const struct w_core *sr)
++{
++	uint8_t csr = 0;
++	if (w_socram_answers(sr)) {
++		return true;
++	}
++	printf("A3XELTE WIFI: SOCRAM wrapper does not answer\n");
++	w_pmu_log("as found");
++	(void)w_cmd52(false, 1, 0x1000e, 0, &csr);
++	printf("A3XELTE WIFI: CHIPCLKCSR=%#x\n", csr);
++	/* HT: HT_AVAIL_REQ, wait HT_AVAIL (0x80) */
++	(void)w_cmd52(true, 1, 0x1000e, 0x30, NULL);            /* FORCE_HW_CLKREQ_OFF | HT_AVAIL_REQ */
++	for (unsigned i = 0; i < 100; i++) {
++		if (w_cmd52(false, 1, 0x1000e, 0, &csr) == 0 && (csr & 0x80u)) {
++			break;
++		}
++		w_sleep_ms(1);
++	}
++	printf("A3XELTE WIFI: HT request: CHIPCLKCSR=%#x\n", csr);
++	if (w_socram_answers(sr)) {
++		printf("A3XELTE WIFI: SOCRAM answers with HT\n");
++		return true;
++	}
++	uint32_t max = w_r32(0x18000000u + 0x61c);
++	if (max != 0xffffffffu && max != 0u) {
++		(void)w_w32(0x18000000u + 0x618, max);
++		w_sleep_ms(20);
++		w_pmu_log("all resources");
++		if (w_socram_answers(sr)) {
++			printf("A3XELTE WIFI: SOCRAM answers with all PMU resources on\n");
++			return true;
++		}
++	}
++	uint8_t ram[4] = { 0 };
++	int e = w_setwin(0) ? EIO : w_cmd53_rd(1, 0x8000u, true, ram, 4);
++	printf("A3XELTE WIFI: RAM at 0: %d %#x; SOCRAM still silent: no firmware\n", e, w_rle32(ram));
++	(void)w_cmd52(true, 1, 0x1000e, 0x21, NULL);            /* back to forced ALP */
++	return false;
++}
++
+ /*
+  * 0332, a3wificlk=1 (or a3fast=1): card clock 13 MHz instead of 6.5 (CLKSEL divider ratio 3 -> 1
+  * on the 26 MHz source; still default speed, < 25 MHz). Checked with a ChipID read; reverted if bad.
+  */
++/* 0333: EROM bytes as reference data (read-only, at least 512 bytes, any window) */
++static uint8_t w_ref[512], w_tst[512];
++static uint32_t w_erom;
++
++static bool
++w_read_ok(void)
++{
++	uint8_t id[4] = { 0 };
++	w_win = 0xffffffffu;                                      /* rewrite the window registers */
++	if (w_setwin(0x18000000u)) {
++		return false;
++	}
++	for (unsigned k = 0; k < 2; k++) {
++		if (w_cmd53_rd(1, 0x8000u, true, id, 4) || (w_rle32(id) & 0xffffu) != 0xa9a6u) {
++			return false;
++		}
++	}
++	memset(w_tst, 0, sizeof(w_tst));
++	bool ok = w_ram(false, w_erom, w_tst, sizeof(w_tst)) == 0 && memcmp(w_tst, w_ref, sizeof(w_ref)) == 0;
++	w_win = 0xffffffffu;
++	return w_setwin(0x18000000u) == 0 && ok;
++}
++
+ static void
+-w_bus_fast(void)
++w_set_clksel(uint32_t v)
++{
++	w_wr(w_mmc, M_CLKSEL, v);
++	(void)w_set_clk(0);
++}
++
++/* ratio: CLKSEL[26:24] (card clock 26 MHz / (ratio + 1)); scans the 8 sample phases and keeps
++ * the middle of the longest passing run. Returns true with the clock set, or false (clock back). */
++static bool
++w_try_ratio(uint32_t old, uint32_t ratio)
+ {
+-	if (!a5xelte_fast_opt("a3wificlk")) {
++	uint32_t pass = 0, base = (old & ~((7u << 24) | 7u)) | (ratio << 24);
++	for (uint32_t ph = 0; ph < 8; ph++) {
++		w_set_clksel(base | ph);
++		if (w_read_ok()) {
++			pass |= 1u << ph;
++		}
++	}
++	unsigned best_len = 0, best_mid = 0;
++	for (unsigned st = 0; st < 8; st++) {
++		if (!(pass & (1u << st)) || (pass & (1u << ((st + 7u) & 7u)) && pass != 0xffu)) {
++			continue;                                        /* start of a run only */
++		}
++		unsigned len = 0;
++		while (len < 8 && (pass & (1u << ((st + len) & 7u)))) {
++			len++;
++		}
++		if (len > best_len) {
++			best_len = len;
++			best_mid = (st + len / 2u) & 7u;
++		}
++	}
++	if (best_len >= 2) {
++		w_set_clksel(base | best_mid);
++		if (w_read_ok() && w_read_ok()) {
++			printf("A3XELTE WIFI: card clock %u kHz, sample phase %u (passing phases %#x), CLKSEL %#x\n",
++			    26000u / (ratio + 1u), best_mid, pass, w_rd(w_mmc, M_CLKSEL));
++			return true;
++		}
++	}
++	printf("A3XELTE WIFI: %u kHz: passing phases %#x; not used\n", 26000u / (ratio + 1u), pass);
++	w_set_clksel(old);
++	return false;
++}
++
++static void
++w_dma_setup(void)
++{
++	if (!a5xelte_fast_opt("a3wifidma")) {
+ 		return;
+ 	}
+-	uint32_t old = w_rd(w_mmc, M_CLKSEL), b = 0;
+-	uint8_t id[4] = { 0 };
+-	w_wr(w_mmc, M_CLKSEL, (old & ~(7u << 24)) | (1u << 24));
+-	(void)w_set_clk(0);
+-	if (w_cmd53_rd(1, 0x8000u, true, id, 4) == 0 && (w_rle32(id) & 0xffffu) == 0xa9a6u &&
+-	    w_cmd53_rd(1, 0x8000u, true, id, 4) == 0 && (w_rle32(id) & 0xffffu) == 0xa9a6u) {
+-		printf("A3XELTE WIFI: card clock 13 MHz (CLKSEL %#x)\n", w_rd(w_mmc, M_CLKSEL));
++	if (!w_dma_va) {
++		if (kmem_alloc_contig(kernel_map, &w_dma_va, W_DMA_SIZE, PAGE_MASK, 0, 0,
++		    KMA_DATA | KMA_ZERO | KMA_PERMANENT, VM_KERN_MEMORY_IOKIT) != KERN_SUCCESS) {
++			printf("A3XELTE WIFI: DMA: no contiguous memory; PIO\n");
++			return;
++		}
++		ppnum_t pn = pmap_find_phys(kernel_pmap, (addr64_t)w_dma_va);
++		if (!pn) {
++			printf("A3XELTE WIFI: DMA: no physical address; PIO\n");
++			return;
++		}
++		w_dma_pa = ptoa_64(pn);
++	}
++	printf("A3XELTE WIFI: DMA: HCON %#x BMOD %#x MPSECURITY %#x buffer pa %#llx\n",
++	    w_rd(w_mmc, M_HCON), w_rd(w_mmc, M_BMOD), w_rd(w_mmc, 0x1010u), w_dma_pa);
++	w_dma_on = true;
++	uint8_t b128[128];
++	bool ok = w_read_ok();                                    /* block mode reads via DMA */
++	w_win = 0xffffffffu;
++	ok = ok && w_setwin(w_erom) == 0 &&
++	    w_cmd53_rd(1, (w_erom & 0x7fffu) | 0x8000u, true, b128, 128) == 0 &&   /* byte mode */
++	    memcmp(b128, w_ref, 128) == 0;
++	if (!ok) {
++		w_dma_on = false;
++		w_win = 0xffffffffu;
++		printf("A3XELTE WIFI: DMA read self-test failed (%u ok, %u failed); PIO\n", w_dma_n, w_dma_fail);
+ 		return;
+ 	}
+-	b = w_rle32(id);
+-	w_wr(w_mmc, M_CLKSEL, old);
+-	(void)w_set_clk(0);
+-	printf("A3XELTE WIFI: 13 MHz check failed (id %#x); back to 6.5 MHz\n", b);
++	printf("A3XELTE WIFI: DMA read self-test ok (%u transfers); DMA on for multiples of 64 bytes\n",
++	    w_dma_n);
++}
++
++/*
++ * 0332: 13 MHz. 0333 (a3wificlk, on with a3fast): high speed (CCCR EHS) and 26 MHz first, then
++ * 13 MHz, each with a sample-phase scan and a ChipID + 512-byte EROM compare; then F1 block mode
++ * (a3wifiblk) and DMA (a3wifidma), each compared with the 6.5 MHz PIO reference.
++ */
++static void
++w_bus_fast(void)
++{
++	uint32_t old = w_rd(w_mmc, M_CLKSEL);
++	w_erom = w_r32(0x180000fcu);
++	if (w_erom == 0xffffffffu || w_erom == 0 || w_ram(false, w_erom, w_ref, sizeof(w_ref))) {
++		printf("A3XELTE WIFI: EROM pointer %#x unreadable; bus stays at 6.5 MHz, PIO\n", w_erom);
++		return;
++	}
++	w_win = 0xffffffffu;
++	if (a5xelte_fast_opt("a3wificlk")) {
++		uint8_t cccr = 0;
++		bool hs = false;
++		if (w_cmd52(false, 0, 0x13, 0, &cccr) == 0 && (cccr & 1u) &&
++		    w_cmd52(true, 0, 0x13, (uint8_t)(cccr | 2u), NULL) == 0 &&
++		    w_cmd52(false, 0, 0x13, 0, &cccr) == 0 && (cccr & 2u)) {
++			hs = true;
++		}
++		if (!(hs && w_try_ratio(old, 0))) {
++			if (hs) {
++				(void)w_cmd52(true, 0, 0x13, (uint8_t)(cccr & ~2u), NULL);
++			}
++			(void)w_try_ratio(old, 1);
++		}
++	}
++	if (a5xelte_fast_opt("a3wifiblk")) {
++		w_f1_blocks = true;
++		if (!w_read_ok()) {
++			w_f1_blocks = false;
++			printf("A3XELTE WIFI: F1 block mode self-test failed; 64-byte pieces\n");
++		} else {
++			printf("A3XELTE WIFI: F1 block mode on (2 KiB per CMD53)\n");
++		}
++	}
++	w_dma_setup();
++	w_win = 0xffffffffu;
+ }
+ 
+ /*
+@@ -2618,6 +3013,9 @@ w_stage2(void)
+ 			(void)w_cmd52(true, 1, 0x1001f, (uint8_t)(v | 1u), NULL);
+ 		}
+ 	}
++	if (!w_socram_check(sr)) {
++		return false;
++	}
+ 	/* set_passive (CM3) first, as brcmf_chip_recognition does before get_raminfo: with the
+ 	 * ROM firmware still running, the SOCRAM registers did not answer (boot 22). */
+ 	w_core_disable(cm3, 0, 0);
+@@ -2635,27 +3033,47 @@ w_stage2(void)
+ 	if (w_clk_wait(0x08, 0x40, 100)) {
+ 		return false;
+ 	}
+-	uint64_t t0 = mach_absolute_time();
+ 	uint32_t fwpad = fwlen & ~3u;
+-	if (w_ram(true, 0, (uint8_t *)(uintptr_t)fw, fwpad)) {
+-		return false;
+-	}
+-	if (fwlen & 3u) {
+-		uint8_t tail[4] = { 0 };
+-		memcpy(tail, fw + fwpad, fwlen & 3u);
+-		if (w_ram(true, fwpad, tail, 4)) {
+-			return false;
++	/* 0333: a failed download or readback with DMA / F1 block mode on is redone once in
++	 * 64-byte PIO pieces (the 0332 path) */
++	for (unsigned attempt = 0;; attempt++) {
++		bool good = true;
++		uint64_t t0 = mach_absolute_time();
++		uint32_t dma0 = w_dma_n;
++		if (w_ram(true, 0, (uint8_t *)(uintptr_t)fw, fwpad)) {
++			good = false;
++		}
++		if (good && (fwlen & 3u)) {
++			uint8_t tail[4] = { 0 };
++			memcpy(tail, fw + fwpad, fwlen & 3u);
++			good = w_ram(true, fwpad, tail, 4) == 0;
++		}
++		uint64_t ns;
++		absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
++		if (good) {
++			printf("A3XELTE WIFI: firmware written in %llu ms (%u KB/s, %u DMA transfers); verifying\n",
++			    ns / 1000000ull, ns ? (uint32_t)((uint64_t)fwpad * 1000000ull / ns) : 0u, w_dma_n - dma0);
++			t0 = mach_absolute_time();
++		}
++		for (uint32_t off = 0; good && off < fwpad; off += sizeof(w_cmp)) {
++			uint32_t n = fwpad - off < sizeof(w_cmp) ? fwpad - off : (uint32_t)sizeof(w_cmp);
++			if (w_ram(false, off, w_cmp, n) || memcmp(w_cmp, fw + off, n) != 0) {
++				printf("A3XELTE WIFI: firmware verify failed at %#x\n", off);
++				good = false;
++			}
+ 		}
+-	}
+-	uint64_t ns;
+-	absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
+-	printf("A3XELTE WIFI: firmware written in %llu ms; verifying\n", ns / 1000000ull);
+-	for (uint32_t off = 0; off < fwpad; off += sizeof(w_cmp)) {
+-		uint32_t n = fwpad - off < sizeof(w_cmp) ? fwpad - off : (uint32_t)sizeof(w_cmp);
+-		if (w_ram(false, off, w_cmp, n) || memcmp(w_cmp, fw + off, n) != 0) {
+-			printf("A3XELTE WIFI: firmware verify failed at %#x\n", off);
++		if (good) {
++			absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
++			printf("A3XELTE WIFI: firmware readback ok in %llu ms\n", ns / 1000000ull);
++			break;
++		}
++		if (attempt > 0 || (!w_dma_on && !w_f1_blocks)) {
+ 			return false;
+ 		}
++		printf("A3XELTE WIFI: download again without DMA and block mode\n");
++		w_dma_on = false;
++		w_f1_blocks = false;
++		w_win = 0xffffffffu;
+ 	}
+ 	uint32_t nvlen = w_nvram(nvsrc, nvsrclen);
+ 	uint32_t nvaddr = ramsize - nvlen;
+diff --git a/bsd/dev/a5xelte_emmc.c b/bsd/dev/a5xelte_emmc.c
+index 4665006..6c72578 100644
+--- a/bsd/dev/a5xelte_emmc.c
++++ b/bsd/dev/a5xelte_emmc.c
+@@ -587,15 +587,16 @@ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 		}
+ 	}
+ 	emmc_wr(EMMC_IDSTS, 0x3ffu);
+-	emmc_wr(EMMC_IDINTEN, 0x103u);  /* 0329: NI|RI|TI status (CTRL INT_ENABLE stays off: no IRQ) */
++	/* 0329: NI|RI|TI status (CTRL INT_ENABLE stays off: no IRQ). 0333: 0 with emmcirq: the IDMAC
++	 * status interrupt shares the line, and boot 23 took ~140 interrupts per wait from it. */
++	emmc_wr(EMMC_IDINTEN, emmc_irq_on ? 0u : 0x103u);
+ 	emmc_wr(EMMC_DBADDRL, (uint32_t)(emmc_dma_pa + EMMC_DMA_DESC));
+ 	emmc_wr(EMMC_DBADDRU, (uint32_t)((emmc_dma_pa + EMMC_DMA_DESC) >> 32));
+ 	emmc_wr(EMMC_TMOUT, 0x573177ffu);
+ 	emmc_wr(EMMC_BLKSIZ, 512);
+ 	emmc_wr(EMMC_BYTCNT, bytes);
+ 	emmc_wr(EMMC_RINTSTS, 0xffffffffu);
+-	emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) | CTRL_DMA_ENABLE | CTRL_USE_IDMAC |
+-	    (emmc_irq_on ? CTRL_INT_ENABLE : 0u));
++	emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) | CTRL_DMA_ENABLE | CTRL_USE_IDMAC);
+ 	__builtin_arm_dsb(0xf);
+ 	emmc_wr(EMMC_BMOD, emmc_rd(EMMC_BMOD) | BMOD_DE | BMOD_FB);
+ 	emmc_wr(EMMC_PLDMND, 1);
+@@ -656,7 +657,9 @@ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 			clock_interval_to_deadline(2, NSEC_PER_MSEC, &wake);
+ 			(void)assert_wait_deadline(&emmc_irq_ev, THREAD_UNINT, wake);
+ 			emmc_wr(EMMC_INTMASK, INT_DATA_OVER | INT_ERRORS);
++			emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) | CTRL_INT_ENABLE);
+ 			thread_block(THREAD_CONTINUE_NULL);
++			emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) & ~CTRL_INT_ENABLE);
+ 			emmc_wr(EMMC_INTMASK, 0);
+ 			emmc_irq_sleeps++;
+ 		} else if (i >= 200) {
+@@ -732,6 +735,8 @@ emmc_dma_log_regs(const char *when)
+ static void
+ emmc_irq(__unused void *arg)
+ {
++	/* 0333: the line off as a whole (any source), not only the RINTSTS sources */
++	emmc_wr(EMMC_CTRL, emmc_rd(EMMC_CTRL) & ~CTRL_INT_ENABLE);
+ 	emmc_wr(EMMC_INTMASK, 0);
+ 	thread_wakeup((event_t)&emmc_irq_ev);
+ }
+@@ -756,8 +761,8 @@ emmc_irq_setup(void)
+ static void
+ emmc_dma_setup(void)
+ {
+-	int want = 0;
+-	(void)PE_parse_boot_argn("emmcdma", &want, sizeof(want));
++	/* 0333: on by default (read and write self-tests decide); emmcdma=0 or a3fast=0 = PIO */
++	int want = (int)a5xelte_fast_opt("emmcdma");
+ 	if (want != 1) {
+ 		return;
+ 	}
+diff --git a/pexpert/arm/pe_fiq.c b/pexpert/arm/pe_fiq.c
+index 02e85b5..8641055 100644
+--- a/pexpert/arm/pe_fiq.c
++++ b/pexpert/arm/pe_fiq.c
+@@ -369,7 +369,8 @@ a5xelte_fast_opt(const char *name)
+ 	if (PE_parse_boot_argn(name, &v, sizeof(v))) {
+ 		return v;
+ 	}
+-	v = 0;
++	/* 0333: fast paths are the default; each one self-tests and falls back. a3fast=0 = old paths */
++	v = 1;
+ 	(void)PE_parse_boot_argn("a3fast", &v, sizeof(v));
+ 	return v;
+ }
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index 8fc5214..31bb51c 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -41,6 +41,9 @@
+ #endif
+ 
+ extern "C" int sweet_console_muted;     /* osfmk/console/serial_console.c */
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++extern "C" uint32_t a5xelte_fast_opt(const char *name);   /* pexpert/arm/pe_fiq.c */
++#endif
+ 
+ #if defined(ARM64_BOARD_CONFIG_SWEET) || defined(ARM64_BOARD_CONFIG_A5XELTE)
+ #include <IOKit/IOService.h>
+@@ -273,8 +276,8 @@ AppleCLCD::start(IOService *provider)
+ 	fPerfSwaps = fPerfDropped = fPerfAgeNS = fPerfMaxAgeNS = 0;
+ 	fPerfWindowStart = mach_absolute_time();
+ 	sweet_surface_perf_snapshot(&fPerfSurfaceStart);
+-	int gpuCopy = 0;
+-	PE_parse_boot_argn("a5fb_gpu", &gpuCopy, sizeof(gpuCopy));
++	/* 0333: GPU copy by default (fGPUUncertain falls back to the CPU); a5fb_gpu=0 = CPU */
++	int gpuCopy = (int)a5xelte_fast_opt("a5fb_gpu");
+ 	fGPUCopy = gpuCopy == 1;
+ 	fGPUUncertain = false;
+ #endif

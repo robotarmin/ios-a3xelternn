@@ -165,6 +165,20 @@ polling if none in 10 s), `a3wificlk` SDIO 13 MHz (CLKSEL divider 1, ChipID chec
 sleeps for DTO on INTID 277, `a3touchirq` gpa1-1 wakeup EINT falling edge (CON 0x704, MASK 0x904, PEND 0xa04)
 INTID 41, `a3usbirq` DWC2 INTID 270. Expect `A5XELTE GIC: INTID n ... registered, enabled=1` per driver.
 Boot 23 plan: boot 22 cmdline + `a3apps=1 a3fast=1` (if it misbehaves: a3fast=0 = boot 22 behaviour + Wi-Fi/apps).
+`0332` compiled (CI run 48364488029 green). Boot 23 (BOOT `0bbef6aa…`, run 48364488029 = 0332; live log
+`hwlogs/live-boot23-20261209-190033.txt`, in progress): the system boots; owner: Apple logo with a slowly
+filling progress bar (past half after ~15 min), i.e. data migration running (log: datamigrator and
+migrationpluginwrapper exec'd, installd up); whether the 32 apps get installed: open (capture pending).
+eMMC DMA 50-54 MB/s, but emmcirq stormed: 915746 interrupts for 6675 waits (IDMAC NI/RI/TI status shares the
+line, INTMASK does not cover it). Touch report line set up as INTID 41. Wi-Fi: stage 2 again could not read the
+SOCRAM core or its wrapper (CMD53 accepted, no data; writes R5 0x18), `implausible RAM size`, WLAN_EN low:
+no firmware, no en0 link. `0333` **code written** (owner: "use the fastest ways everywhere"; "dont forget about
+the faster solutions"): fast paths default on (a3fast defaults to 1; each self-tests and falls back; a3fast=0 =
+old paths): emmcdma, a3gpu400, a5fb_gpu, a3cpu=1500, the IRQs; Wi-Fi a3wificlk = EHS + 26 MHz with an 8-phase
+sample scan (13 MHz fallback), a3wifiblk = F1 block-mode RAM transfers (2 KiB/CMD53) and one padded F2 rx read,
+a3wifidma = IDMAC with PIO-compared self-test and PIO firmware-download fallback; eMMC IRQ storm fix (IDINTEN 0,
+INT_ENABLE only around the sleep); SOCRAM check before passive: logs PMU state, tries HT clock, then all PMU
+resources. Not compiled yet.
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
