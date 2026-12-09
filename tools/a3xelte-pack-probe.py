@@ -134,7 +134,7 @@ def main():
     if ref[:8] != b"ANDROID!":
         raise SystemExit("reference is not an Android BOOT image")
     fields = struct.unpack_from("<10I", ref, 8)
-    # Word 44 is os_version on the SM-A310F stock BOOT (7.0.0, 2018-06; docs/a3xelte-bootimg.md);
+    # Word 44 is os_version on the SM-A310F stock BOOT (7.0.0, 2018-06; dev/a3xelte-bootimg.md);
     # the A5 reference had 0 there. The header is copied, so the value passes through.
     kernel_size, kernel_addr, ramdisk_size, ramdisk_addr, second_size, second_addr, tags_addr, page, dt_size, os_version = fields
     if page != 2048 or second_size or not ramdisk_size or not dt_size:

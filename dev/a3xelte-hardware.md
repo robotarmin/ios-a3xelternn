@@ -5,7 +5,7 @@ Rules for this file:
   `tools/a3xelte-fetch-refs.sh` to get the exact same checkouts under `ref/`.
 - **UNKNOWN** means the source doesn't settle it. Each UNKNOWN says how to find out.
 - "Source says" is not the same as "verified on hardware". Hardware verification
-  is tracked in `STATUS.md` and needs a log in `hwlogs/`.
+  is tracked in `dev/STATUS.md` and needs a log in `hwlogs/`.
 
 ## Pinned references
 
@@ -101,7 +101,7 @@ Shorthands used below:
 | Jig resistors MUIC knows | 619K "Jig UART On", 523K "Jig UART Off" (also 255K/301K USB jigs) | `DTS:504-509` |
 | Is UART1 the one routed to the jig? | Moot: the owner has no jig. S-Boot also reports `rustproof mode Enabled` ("user build & not FAC"), which suggests UART on the USB connector is blocked on this retail phone anyway. | `hw:sboot_log_excerpt.txt:142-144,289` |
 | Does S-Boot leave UART1 configured (baud, pins, mux)? | **UNKNOWN.** M1 assumes yes and only writes UTXH. M1 test confirms. | – |
-| **Signal voltage on the micro-USB D+/D- pins** | **UNKNOWN; not in the DT.** Measure before connecting (see `docs/a3xelte-recovery.md` §5). | – |
+| **Signal voltage on the micro-USB D+/D- pins** | **UNKNOWN; not in the DT.** Measure before connecting (see `dev/a3xelte-recovery.md` §5). | – |
 
 ## 6. Watchdog (needed for safety rule 5)
 
@@ -174,7 +174,7 @@ Rule 4 (no PMIC/clock changes) was lifted on 2026-12-08; values must come from t
 | Touch coordinate range | UNKNOWN (firmware-defined; expected 720×1280). Find out: `A3XELTE TOUCH: finger … x= y=` lines while touching the corners | – |
 | Capacitive back/recent keys | ABOV `mc96ft18xx` on GPIO-I2C | `DTS:453`; `DEFCONFIG:1455` |
 
-## 11. Boot chain and boot image (details: `docs/a3xelte-bootimg.md`)
+## 11. Boot chain and boot image (details: `dev/a3xelte-bootimg.md`)
 
 | fact | value | source |
 |---|---|---|

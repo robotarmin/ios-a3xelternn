@@ -7,7 +7,7 @@ Read-only: this tool never talks to a device. It takes a file
 contains boot.img or boot.img.lz4), splits it into its parts and writes a
 report (report.md + report.json) that documents the exact format.
 
-Format reference (see docs/a3xelte-bootimg.md for citations):
+Format reference (see dev/a3xelte-bootimg.md for citations):
   * Android boot header v0, Samsung variant: the word at offset 40 is
     dt_size (AOSP later reused it as header_version).
   * Layout: header page | kernel | ramdisk | second | dt.img, each page-aligned.

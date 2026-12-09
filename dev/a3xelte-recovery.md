@@ -5,7 +5,7 @@ Everything else runs on the PC, from the repo root.
 
 ## 1. The rules this procedure enforces
 
-1. Test images go to **BOOT** (p10). Since 2026-12-08 (owner decision, `docs/a3xelte-port-plan.md`), the iOS root may
+1. Test images go to **BOOT** (p10). Since 2026-12-08 (owner decision, `dev/a3xelte-port-plan.md`), the iOS root may
    also go to **USERDATA** (p23) and the log ring to **SYSTEM** (p20), only in the milestone that needs them and announced first.
    We never write sboot/bootloader, PARAM, EFS, CPEFS, RADIO/modem, CP debug,
    PERSISTENT or RECOVERY. RECOVERY keeps TWRP as the way back.
@@ -99,7 +99,7 @@ sha256sum stock/boot-stock.img | tee hwlogs/m0-boot-stock.sha256
 tools/a3xelte-unpack-bootimg.py stock/boot-stock.img -o stock/boot-stock_unpacked
 cp stock/boot-stock_unpacked/report.md hwlogs/m0-bootimg-report.md
 ```
-Paste me `hwlogs/m0-bootimg-report.md`. It turns the unknowns in `docs/a3xelte-bootimg.md` into facts.
+Paste me `hwlogs/m0-bootimg-report.md`. It turns the unknowns in `dev/a3xelte-bootimg.md` into facts.
 
 Optional third source: the full stock firmware for your exact build (the `ro.bootloader` value, e.g. `A310FXXU…`).
 Get it from Samsung's servers with a tool like `samloader`. Keep it in `firmware/` (gitignored).
@@ -116,7 +116,7 @@ Get it from Samsung's servers with a tool like `samloader`. Keep it in `firmware
 
 Every test image we build has a watchdog (rule 5). If the screen stays black or frozen,
 **wait 60 s** first. The watchdog should reboot the phone by itself. Write down whether it did and how long it took.
-That's evidence for STATUS.md.
+That's evidence for dev/STATUS.md.
 
 ### R1: forced reboot
 Hold **Vol Down + Power** ~10 s. As soon as the screen goes black, switch to the combo for R2 or R3.
@@ -175,7 +175,7 @@ heimdall flash --BOOT out/<image>.img --stdout-errors
 Micro-USB pinout (looking into the phone socket): 1 VBUS, 2 D−, 3 D+, 4 ID, 5 GND.
 A UART jig puts a resistor between ID and GND, and the MUIC (SM5504) then switches D+/D− to the AP UART:
 - **619 kΩ** = "Jig UART On", **523 kΩ** = "Jig UART Off" (both in the stock DT,
-  `docs/a3xelte-hardware.md` §5). Either should route UART. 619 kΩ usually also powers the phone on.
+  `dev/a3xelte-hardware.md` §5). Either should route UART. 619 kΩ usually also powers the phone on.
 - **Don't** connect the adapter's VCC to VBUS.
 - Line settings: **115200 8N1** (`console=ttySAC1,115200n8` in the stock DT).
 

@@ -112,4 +112,4 @@ comparison remain separate evidence.
 0174 executes all nine fixtures successfully on T720: complete vertex/tiler
 and fragment fences, MMU IRQ0, full output reference matches and intact immutable
 regions. This includes native TLS32/64 and RGBA16 half packing. See
-`docs/a5xelte-shader-suite-results.md` for scope and remaining other-family failures.
+`dev/donor/a5xelte-shader-suite-results.md` for scope and remaining other-family failures.

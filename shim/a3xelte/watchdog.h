@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-2.0-only
  * SM-A310F watchdog and recovery helpers for the a3xelte loader.
- * Facts and sources: shim/a3xelte/a3_probe.c header, docs/a3xelte-hardware.md
+ * Facts and sources: shim/a3xelte/a3_probe.c header, dev/a3xelte-hardware.md
  * section 6-7. Hardware-verified by A1 (hwlogs/a1-*): 0xFFFF at /256 /128 is
  * about 32 s; a watchdog reset shows as RST_STAT bit 23 (S-Boot "WDT2_RST")
  * and clears INFORM3.

@@ -52,4 +52,4 @@ second boot does not start from the same bytes; rewrite it to repeat a first boo
 | TWRP shows an error about /data | expected: the rebuilt TWRP has no /data; USERDATA is the iOS root |
 | Anything else | download mode, `heimdall flash --BOOT stock/boot-stock.img` (R2) |
 
-USERDATA and SYSTEM hold nothing Android needs now; `docs/a3xelte-recovery.md` R4 undoes the GPT edit.
+USERDATA and SYSTEM hold nothing Android needs now; `dev/a3xelte-recovery.md` R4 undoes the GPT edit.

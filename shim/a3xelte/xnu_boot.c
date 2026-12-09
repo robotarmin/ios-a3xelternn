@@ -11,7 +11,7 @@
 #define LOG_BASE 0x469ff000UL
 /* a3xelte (SM-A310F) XNU window, 640 MiB of plain System RAM: above S-Boot's
  * framebuffer (0x67000000 + 720*1280*4) and below the modem carve-out at
- * 0x90000000 (docs/a3xelte-hardware.md section 2; live DT reserved-memory
+ * 0x90000000 (dev/a3xelte-hardware.md section 2; live DT reserved-memory
  * starts at 0x99000000). A2 used 0x80000000-0x90000000. The BOOT payload
  * (S-Boot puts it at 0x42000000) must end below RAM_BASE: checked below. */
 #define RAM_BASE 0x68000000UL

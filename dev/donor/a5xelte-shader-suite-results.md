@@ -119,4 +119,4 @@ unchanged. Theother6casesretain0178passingresults. All20loggedfencesfinish
 header1/MMU0, includingonefullpanelsurface2GPUtransfer8294400bytes. This
 transferdoesnotproveiOSnativeUIrendering. Stocklogsnowexposetexture/encoder
 rejectionsbeforecommit: mipchains,Memoryless,BGR5A1formatand1Dtextures.
-Fullanalysis:docs/a5xelte-0179-log-review.md.
+Fullanalysis:dev/donor/a5xelte-0179-log-review.md.

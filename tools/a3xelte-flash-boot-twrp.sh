@@ -6,7 +6,7 @@
 #   * IMAGE starts with ANDROID! and fits in 32 MiB,
 #   * the pushed copy hashes the same on the phone.
 # After dd it reads the written bytes back and compares hashes. It does not reboot.
-# Restore stock: run it with stock/boot-stock.img (docs/a3xelte-recovery.md R3).
+# Restore stock: run it with stock/boot-stock.img (dev/a3xelte-recovery.md R3).
 set -eu
 img=${1:?usage: $0 IMAGE}
 BOOT=/dev/block/platform/13540000.dwmmc0/by-name/BOOT

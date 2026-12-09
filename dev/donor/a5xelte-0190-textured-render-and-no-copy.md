@@ -70,4 +70,4 @@ Inspect installer completion/sync, the next actual shader and full-pipeline
 specialization, no-copy allocation, backboardd crash reason, native Query17 /
 Submit18 / fences, framebuffer swaps and actual displayed pixels. Separately
 check compiler PUBLISHED and cache-bound markers. Device installation and
-runtime results are recorded in A5XELTE_PROGRESS.md.
+runtime results are recorded in dev/donor/A5XELTE_PROGRESS.md.

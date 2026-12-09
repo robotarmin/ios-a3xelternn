@@ -1,14 +1,16 @@
 # Working on the A5XELTE fork
 
-- For Samsung SM-A510F work, read `A5XELTE_PROGRESS.md` and `docs/a5xelte-migration-map.md` first. Record new device evidence in the former and commit completed changes. Keep private VM addresses, passwords, device dumps and downloaded Apple binaries out of git.
+- This repo is the SM-A310F (a3xelte) port, one branch: `main`. `README.md` is the only user-facing document; keep it short. Developer notes live in `dev/`: `dev/STATUS.md` is the active handoff (update it after each milestone), `dev/a3xelte-*.md` the A3 plans; donor history (A5, SWEET) is in `dev/donor/`.
+
+- For Samsung SM-A510F work, read `dev/donor/A5XELTE_PROGRESS.md` and `dev/donor/a5xelte-migration-map.md` first. Record new device evidence in the former and commit completed changes. Keep private VM addresses, passwords, device dumps and downloaded Apple binaries out of git.
 - Preserve recovery p11, EFS p3 and the existing Linux BOOT checkpoint. Current XNU trials may write only the explicitly authorized BOOT p10; the donor's Xiaomi `fastboot` and USERDATA instructions are not A5XELTE instructions.
-- Keep build success, recovered kernel markers, physical screen reports and iOS runtime behavior as separate claims. `NOTES.md` below is SWEET donor history; do not edit it to imply Samsung behavior.
+- Keep build success, recovered kernel markers, physical screen reports and iOS runtime behavior as separate claims. `dev/donor/NOTES.md` below is SWEET donor history; do not edit it to imply Samsung behavior.
 
 ## Original SWEET contributor instructions (donor reference)
 
-- Read `NOTES.md` before starting; it contains the project goal, hardware facts,
+- Read `dev/donor/NOTES.md` before starting; it contains the project goal, hardware facts,
   current blocker, local artifact locations and the next concrete action.
-- The user switches agents frequently. Update the active handoff in `NOTES.md`
+- The user switches agents frequently. Update the active handoff in `dev/donor/NOTES.md`
   after each milestone and before stopping. Record commits, CI run IDs, exact
   build/boot results and unfinished work. Distinguish observations from guesses.
 - Commit completed changes. Use `gh` for GitHub Actions kernel builds and logs.

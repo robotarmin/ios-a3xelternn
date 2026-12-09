@@ -66,4 +66,4 @@ The actual pipeline rejection is repaired through the executable blend path.
 Host transport/descriptor tests do not prove physical source-over pixels or
 backboardd survival. The existing21 GPU oracle cases remain in BOOT; the new
 stock pipeline/linear view and error option require the next phone log.
-Installation and device results are recorded in A5XELTE_PROGRESS.md.
+Installation and device results are recorded in dev/donor/A5XELTE_PROGRESS.md.

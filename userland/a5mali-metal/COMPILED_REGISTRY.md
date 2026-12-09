@@ -86,7 +86,7 @@ vertex code optimizes to the same bytes as the candidate, but the function
 objects remain distinct. Vertex constants are checked separately from fragment
 constants; sharing the identical CPH fragment across601/602 requires the same
 name, stage and complete typed constant table. Full attachment/blend state is
-still checked independently. See [0188 automatic requests](../../docs/a5xelte-0188-native-vertex-and-compiler-requests.md)
+still checked independently. See [0188 automatic requests](../../dev/donor/a5xelte-0188-native-vertex-and-compiler-requests.md)
 for the bounded on-device compilation, publication and known602 cache loader.
 
 Original path metadata retains all actual attachment formats, including RT2.

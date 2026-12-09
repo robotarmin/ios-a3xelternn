@@ -2,7 +2,7 @@
 """Build the entry-only a3xelte (SM-A310F) ADT for milestone A2.
 
 Starts from tools/mkadt_a5xelte.py (same Exynos 7580 SoC, D211AP identity) and
-changes what differs on the SM-A310F (docs/a3xelte-hardware.md):
+changes what differs on the SM-A310F (dev/a3xelte-hardware.md):
   * dram-base 0x68000000, dram-size 0x28000000 (640 MiB): plain System RAM between
     S-Boot's framebuffer (0x67000000 + 3.5 MiB) and the modem carve-out at 0x90000000
     (section 2); needs kernel patch 0305 (shared L1 slot with the early fb mapping).

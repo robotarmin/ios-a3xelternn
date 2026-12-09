@@ -20,7 +20,7 @@ whether the 4 KiB MMU comes up, and prove that the watchdog recovers a hang. Onl
 8. Checksum, copy the record to `+0x800`, flush.
 9. `probe`: SWRESET, so the phone restarts into TWRP. `hold`: wait; the watchdog must reset it.
 
-Fact sources are listed at the top of `a3_probe.c` and in `docs/a3xelte-hardware.md` §6–7.
+Fact sources are listed at the top of `a3_probe.c` and in `dev/a3xelte-hardware.md` §6–7.
 
 ## Build and check (PC only)
 

@@ -1,7 +1,7 @@
 # hwlogs/
 
 Logs captured **on the real phone** by its owner. This folder is the only evidence that can
-move an area to `works on hardware` in STATUS.md.
+move an area to `works on hardware` in dev/STATUS.md.
 
 Naming: `m<milestone>-<what>-<YYYYMMDD-HHMMSS>.<ext>`, e.g. `m1-uart-shim-20261210-141500.log`.
 Never put partition images or Apple/Samsung binaries here (blocked by .gitignore).

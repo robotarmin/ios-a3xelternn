@@ -5,7 +5,7 @@
 #  1. tools/sweet-root-tweaks.py: the userland changes that took SWEET to the home screen
 #     (no _PanicOnCrash, no CommCenter, containers, Setup/migration skipped, audio).
 #  2. SpringBoard and backboardd keep launchd's stock output (no StandardOut/ErrorPath):
-#     a /dev/console redirect stops launchd from starting backboardd (SWEET NOTES.md,
+#     a /dev/console redirect stops launchd from starting backboardd (SWEET dev/donor/NOTES.md,
 #     boot 0047n; seen again here: hwlogs/a4-root-20261208-225250, no exec backboardd),
 #     and SpringBoard then loops without a display. Removes the redirect if present.
 #  3. bluetoothd / fairplayd.H2 / fairplaydeviceidentityd jobs are kept. cd05963 dropped them

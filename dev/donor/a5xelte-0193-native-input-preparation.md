@@ -49,7 +49,7 @@ The fresh BOOT is30273552 bytes, built with the existing0192 provider649824,
 compiler payload,21 private GPU oracle cases and four tested CPU cores. The
 incremental installer payload is retained; this fix needs a kernel replacement,
 not a whole USERDATA image transfer. Physical installation is recorded in
-A5XELTE_PROGRESS.md after the actual ADB receipt.
+dev/donor/A5XELTE_PROGRESS.md after the actual ADB receipt.
 
 ## Next device checkpoint
 

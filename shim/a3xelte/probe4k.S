@@ -8,7 +8,7 @@
  * stack inside this Image and calls a3_probe() in a3_probe.c, which arms the
  * watchdog first and then records everything in the log page 0x469ff000.
  * If the MMU is on, nothing is touched and the CPU waits; recover with a
- * forced reboot (Vol Down + Power ~10 s), docs/a3xelte-recovery.md R1.
+ * forced reboot (Vol Down + Power ~10 s), dev/a3xelte-recovery.md R1.
  */
 .section .text.head, "ax"
 .global _start

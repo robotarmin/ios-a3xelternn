@@ -4,7 +4,7 @@ Decision 2026-12-08: this repository is a fork of
 [orhunnx/ios-a5xelte](https://github.com/orhunnx/ios-a5xelte) (branch `main`, base commit
 `003f32f`), the Galaxy A5 (2016) port. That port's README reports XNU 8796 + iOS 16 to the home
 screen on a physical SM-A510F, with touch and keys (README, 2026-10-21). Its evidence log is
-`A5XELTE_PROGRESS.md` and `docs/a5xelte-bringup.md`. Our work lives on branch `main` (the only branch).
+`dev/donor/A5XELTE_PROGRESS.md` and `dev/donor/a5xelte-bringup.md`. Our work lives on branch `main` (the only branch).
 The A5 files stay untouched as the reference. New files use the `a3xelte` prefix.
 
 Other forks checked 2026-12-08: `deiseil/ios-a5xelte` is upstream plus one CI tweak.
@@ -21,7 +21,7 @@ Galaxy S7 `herolte` branches. Upstream orhunnx is the live a5xelte line.
 | XNU build | GitHub Actions macOS runner (`.github/workflows/xnu.yml`) on the owner's GitHub fork. |
 | UART | None (no jig). Feedback goes through the screen and `/proc/last_kmsg` in TWRP. |
 | Backups | Full and EFS backup waived (no OS installed). Only BOOT was read (`stock/boot-stock.img`). |
-| Repartition | **Done 2026-12-08 (owner decision), GPT only.** The PIT is signed (about 4.6 KB of signature after its 27 entries; S-Boot logs `pit_check_signature (PIT) valid`), and download mode refused an edited PIT (`heimdall --repartition`: "Failed to receive PIT file part response"; nothing changed, verified). Instead the primary GPT (sectors 0–33; Samsung writes no backup GPT) was rewritten in TWRP: SYSTEM 64 MiB @507904, CACHE 200 MiB @638976 (reformatted ext4), HIDDEN 16 MiB @1048576, **USERDATA 14,496 MiB @1081344** (same end). 20 bytes changed. PIT and partitions 1–19 unchanged. S-Boot boots TWRP with it and keeps it. Way back: `docs/a3xelte-recovery.md` R4. |
+| Repartition | **Done 2026-12-08 (owner decision), GPT only.** The PIT is signed (about 4.6 KB of signature after its 27 entries; S-Boot logs `pit_check_signature (PIT) valid`), and download mode refused an edited PIT (`heimdall --repartition`: "Failed to receive PIT file part response"; nothing changed, verified). Instead the primary GPT (sectors 0–33; Samsung writes no backup GPT) was rewritten in TWRP: SYSTEM 64 MiB @507904, CACHE 200 MiB @638976 (reformatted ext4), HIDDEN 16 MiB @1048576, **USERDATA 14,496 MiB @1081344** (same end). 20 bytes changed. PIT and partitions 1–19 unchanged. S-Boot boots TWRP with it and keeps it. Way back: `dev/a3xelte-recovery.md` R4. |
 
 ## iOS root size vs USERDATA (measured 2026-12-08)
 
@@ -44,14 +44,14 @@ SYSTEM+CACHE+HIDDEN+USERDATA are contiguous (14,776 MiB); merging them needs a P
    phone's own Samsung DT / kernel tables (cited), never from guesses or from the A5 alone.
 3. Every BOOT image arms the watchdog at **our** address (see the table below), and failures reboot to TWRP.
 4. Recovery: TWRP is always reachable (Vol Up + Home + Power). BOOT is restored with
-   `heimdall flash --BOOT stock/boot-stock.img` (`docs/a3xelte-recovery.md` R2).
-5. Evidence rules from STATUS.md apply: "works on hardware" needs a log in `hwlogs/`.
+   `heimdall flash --BOOT stock/boot-stock.img` (`dev/a3xelte-recovery.md` R2).
+5. Evidence rules from dev/STATUS.md apply: "works on hardware" needs a log in `hwlogs/`.
 
 ## What differs from the A5 (verified on our phone, not assumed)
 
 | Item | A5 (SM-A510F) in upstream | a3xelte (SM-A310F) | Where it's hardcoded upstream | Evidence for our value |
 |---|---|---|---|---|
-| CPU clusters | 8 cores, 2 clusters; 4 tested | 4 cores, cluster 0 only (`exynos7580-q.dtsi`) | XNU SMP patches (`0112`+) | `docs/a3xelte-hardware.md` §1 |
+| CPU clusters | 8 cores, 2 clusters; 4 tested | 4 cores, cluster 0 only (`exynos7580-q.dtsi`) | XNU SMP patches (`0112`+) | `dev/a3xelte-hardware.md` §1 |
 | **Watchdog** | `0x101B0000` | **`0x101C0000`**, PMU reset bit 23 (`CPU_WDTRESET`) | `shim/a5xelte/watchdog.h:18`, `shim/a5xelte/xnu_boot.c:142-149` | quad DTSI `:729-737`; TWRP iomem lists `101c0000` (`hwlogs/.../proc_iomem.txt`) |
 | **RAM** | 2 GB, XNU window `0x80000000–0xA0000000` (opt. `0xAE000000`) | 1527 MiB `0x40000000–0x9F6FFFFF`. **Modem `0x90000000`+92 MiB, ION/MFC `0x99000000`+, EL3 `0x9F700000`** sit inside the A5 window | `shim/a5xelte/xnu_boot.c:11-21`, `tools/mkadt_a5xelte.py`, `tools/a5xelte-pack-metal-boot.py`, `tools/test-a5xelte-ram-window.py` | `hwlogs/.../sboot_log_excerpt.txt:279-282`; reserve-1500MB DTSI |
 | XNU window candidate | – | `0x68000000–0x90000000` (640 MiB): above framebuffer `0x67000000`+3.5 MiB, below the modem. **Crosses the 1 GiB boundary at `0x80000000`**; check the loader's `mmu4k.c` tables first. Fallback `0x68000000–0x80000000` (384 MiB). | – | to verify |

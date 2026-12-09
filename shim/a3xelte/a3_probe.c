@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: GPL-2.0-only
  *
  * a3xelte (SM-A310F) milestone A1 probe body. New code; register facts are
- * cited from the Samsung reference kernel (see docs/a3xelte-hardware.md):
+ * cited from the Samsung reference kernel (see dev/a3xelte-hardware.md):
  *   PMU 0x10460000: SWRESET +0x400, RST_STAT +0x404, AUTOMATIC_DISABLE_WDT
  *     +0x408, MASK_WDT_RESET_REQUEST +0x40c, INFORM2 +0x808, INFORM3 +0x80c
  *     (mach-exynos/include/mach/regs-pmu-exynos7580.h:95-98,136-137)

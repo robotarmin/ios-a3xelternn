@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Re-create ref/ (gitignored) at the exact commits docs/a3xelte-hardware.md cites.
+# Re-create ref/ (gitignored) at the exact commits dev/a3xelte-hardware.md cites.
 # Read-only on the network: it only clones public repositories.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -14,7 +14,7 @@ clone_at() {  # <dir> <url> <branch-or-tag> <expected-commit>
   have=$(git -C "ref/$dir" rev-parse HEAD)
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
     echo "WARNING: ref/$dir is at $have, docs cite $want." >&2
-    echo "         Line numbers in docs/a3xelte-hardware.md may be off." >&2
+    echo "         Line numbers in dev/a3xelte-hardware.md may be off." >&2
   else
     echo "ref/$dir OK at $have"
   fi

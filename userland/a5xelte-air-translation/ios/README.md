@@ -163,7 +163,7 @@ The corrected profile 603 host output is a 2192-byte vertex shader and
 both SHA-256 hashes. Corrected output pixels still need a live device check.
 The earlier
 0188b translator lacked `--no-timeout` and failed before spool scanning.
-See `A5XELTE_PROGRESS.md` for the latest installation and device measurements.
+See `dev/donor/A5XELTE_PROGRESS.md` for the latest installation and device measurements.
 
 `build_air_translator.py` cross-builds the reviewed upstream `metal2vulkan`
 revision as a thin ARM64 **iOS device** executable with minimum OS 16.0 and

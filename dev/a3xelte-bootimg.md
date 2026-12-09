@@ -4,7 +4,7 @@ Source-derived description. Each row moves from **expected** to **confirmed**
 only when `tools/a3xelte-unpack-bootimg.py` has been run on the real stock BOOT dump
 and its report is in `hwlogs/m0-bootimg-report.md`. **Done 2026-12-08:** the BOOT partition held Samsung's
 own image `SRPOJ08A001KU`, kernel `3.10.61-13952378` (Oct 2020), sha256 in `hwlogs/m0-boot-stock.sha256`.
-Citations use the aliases defined in `docs/a3xelte-hardware.md`.
+Citations use the aliases defined in `dev/a3xelte-hardware.md`.
 
 ## Layout
 

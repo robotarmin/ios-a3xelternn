@@ -2,7 +2,7 @@
 
 iOS 16.7.16 running on a Samsung Galaxy A3 2016 (SM-A310F). Experimental.
 
-![demo](docs/media/demo.gif)
+![demo](media/demo.gif)
 
 **Works:** boots to the lock and home screen, touch, all four buttons.
 **Not yet:** GPU acceleration (in progress), Wi-Fi, cellular, sound, camera. It is slow.
@@ -46,10 +46,8 @@ In TWRP, flash the stock boot image from your backup, then wipe Data in TWRP:
 ```sh
 tools/a3xelte-flash-boot-twrp.sh backups/<date>/BOOT.img
 ```
-Details: [docs/a3xelte-recovery.md](docs/a3xelte-recovery.md).
 
-## More
+## Credits
 
-- Progress and evidence: [STATUS.md](STATUS.md)
 - Based on [ios-a5xelte](https://github.com/orhunnx/ios-a5xelte) (Galaxy A5 2016) and ios-sweet (Redmi Note 10 Pro)
 - License: MIT ([LICENSE](LICENSE)), XNU changes APSL-2.0 ([LICENSES/](LICENSES/)). No Apple or Samsung firmware is included.

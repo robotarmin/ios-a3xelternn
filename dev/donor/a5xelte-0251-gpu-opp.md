@@ -45,5 +45,5 @@ Reference OPP table: [exynos7580-a5xelte-gpu.dts](../../mainline/exynos7580-a5xe
 
 - The simple TOP-parent path tops out at 400 MHz. 668/734/800 MHz need the
   GPU PLL/parent sequence and memory/interconnect votes, not just a divider.
-- [0227 patch](../xnu/patches/0227-a5xelte-gpu-400mhz-experiment.patch) records
+- [0227 patch](../../xnu/patches/0227-a5xelte-gpu-400mhz-experiment.patch) records
   the 400 MHz experiment. It is not a validated production OPP.

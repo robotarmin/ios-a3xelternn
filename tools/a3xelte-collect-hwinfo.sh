@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # collect_hwinfo.sh - READ-ONLY hardware facts from a running Linux on the phone
 # (TWRP is fine: it is a real Linux kernel on this exact board, booted by S-Boot).
-# Resolves several UNKNOWN entries in docs/a3xelte-hardware.md. Writes hwlogs/m0-hwinfo-<ts>/.
+# Resolves several UNKNOWN entries in dev/a3xelte-hardware.md. Writes hwlogs/m0-hwinfo-<ts>/.
 set -euo pipefail
 die() { echo "ERROR: $*" >&2; exit 1; }
 ash() { adb shell "$@" 2>&1 | tr -d '\r'; }

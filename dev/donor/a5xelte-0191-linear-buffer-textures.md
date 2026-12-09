@@ -64,4 +64,4 @@ and restart with its existing status directory.
 
 The API transport tests mock hardware. They prove resource/descriptor/control
 flow, not physical T720 pixels or stock backboardd success. Device installation
-and runtime evidence are recorded separately in A5XELTE_PROGRESS.md.
+and runtime evidence are recorded separately in dev/donor/A5XELTE_PROGRESS.md.
