@@ -148,3 +148,4 @@ xnu/a3xelte/0323-a3xelte-emmc-bus-and-throughput-log.patch
 xnu/a3xelte/0324-a3xelte-emmc-idmac-dma.patch
 xnu/a3xelte/0325-a3xelte-wifi-sdio-stage1.patch
 xnu/a3xelte/0326-a3xelte-emmc-dma-smu-desctype.patch
+xnu/a3xelte/0327-a3xelte-emmc-idmac-diagnostics.patch

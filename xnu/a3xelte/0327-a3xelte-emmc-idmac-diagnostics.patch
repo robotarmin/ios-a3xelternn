@@ -1,0 +1,106 @@
+a3xelte: eMMC IDMAC diagnostics (read only; with emmcdma=1)
+
+Boots 18 and 19 (0324, 0326 with SMU DESCTYPE 3): CMD17 times out with
+rint=0x2c (CMD_DONE|DTO|RXDR) and IDSTS 0 (FSM idle): the IDMAC never fetched
+a descriptor and the block waited in the FIFO. S-Boot reads this eMMC by IDMAC
+(BMOD 0x282 = DE|FB, DBADDR 0x45200000, IDSTS FSM suspend), so:
+ - at setup log DSCADDR/BUFADDR/AXI_BURST_LEN/SECTOR_NUM_INC and dump 256 bytes
+   of S-Boot's descriptor ring at DBADDR (and at DSCADDR if different), only for
+   addresses below the XNU RAM window 0x68000000;
+ - for the first two DMA transfers log the IDMAC registers just before the
+   command, and on failure again plus our descriptor 0 as the device sees it.
+No register or memory writes are added.
+
+diff --git a/bsd/dev/a5xelte_emmc.c b/bsd/dev/a5xelte_emmc.c
+index de53ed8..fa042d4 100644
+--- a/bsd/dev/a5xelte_emmc.c
++++ b/bsd/dev/a5xelte_emmc.c
+@@ -459,6 +459,47 @@ emmc_dma_stop(void)
+ 	emmc_wr(EMMC_IDSTS, 0x3ffu);
+ }
+ 
++/*
++ * a3xelte 0327: IDMAC diagnostics (boots 18/19: data stayed in the FIFO, RXDR set, IDSTS 0 =
++ * FSM idle, so the IDMAC never fetched a descriptor). Read only: the IDMAC state registers
++ * (DSCADDR = descriptor being fetched, BUFADDR = buffer being moved), the Exynos AXI burst /
++ * sector registers, and S-Boot's own descriptors, which it left at DBADDR in its RAM
++ * (below the XNU window); S-Boot reads this eMMC by IDMAC, so its descriptor format works.
++ */
++static unsigned emmc_dma_diag_left = 2;
++
++static void
++emmc_dma_snap(const char *when)
++{
++	printf("A3XELTE eMMC DMA: [%s] ctrl=%x bmod=%x idsts=%x idinten=%x dsc=%x:%x buf=%x:%x "
++	    "dbaddr=%x:%x intmask=%x status=%x rint=%x axiburst=%x secnum=%x tcbc=%x tbbc=%x\n", when,
++	    emmc_rd(EMMC_CTRL), emmc_rd(EMMC_BMOD), emmc_rd(EMMC_IDSTS), emmc_rd(EMMC_IDINTEN),
++	    emmc_rd(0x09cu), emmc_rd(0x098u), emmc_rd(0x0a4u), emmc_rd(0x0a0u),
++	    emmc_rd(EMMC_DBADDRU), emmc_rd(EMMC_DBADDRL), emmc_rd(EMMC_INTMASK), emmc_rd(EMMC_STATUS),
++	    emmc_rd(EMMC_RINTSTS), emmc_rd(0x0b4u), emmc_rd(0x1f8u), emmc_rd(EMMC_TCBCNT),
++	    emmc_rd(EMMC_TBBCNT));
++}
++
++/* Dump 64 words of RAM at pa (S-Boot's ring), only below the XNU window 0x68000000. */
++static void
++emmc_dma_dump_ram(const char *what, uint64_t pa)
++{
++	if (pa < 0x40000000ull || pa + 256 > 0x68000000ull) {
++		printf("A3XELTE eMMC DMA: %s at %llx not dumped (outside 0x40000000-0x68000000)\n", what, pa);
++		return;
++	}
++	vm_offset_t page = ml_io_map((vm_offset_t)(pa & ~0xfffull), 0x2000);
++	if (!page) {
++		printf("A3XELTE eMMC DMA: %s map failed\n", what);
++		return;
++	}
++	volatile uint32_t *w = (volatile uint32_t *)(page + (pa & 0xfffull));
++	for (unsigned i = 0; i < 64; i += 8) {
++		printf("A3XELTE eMMC DMA: %s +%03x: %08x %08x %08x %08x %08x %08x %08x %08x\n", what, i * 4,
++		    w[i], w[i + 1], w[i + 2], w[i + 3], w[i + 4], w[i + 5], w[i + 6], w[i + 7]);
++	}
++}
++
+ /* One CMD17/18/24/25 through the IDMAC. buf may be anywhere; data is bounced. */
+ static int
+ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+@@ -539,6 +580,9 @@ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 	emmc_wr(EMMC_BMOD, emmc_rd(EMMC_BMOD) | BMOD_DE | BMOD_FB);
+ 	emmc_wr(EMMC_PLDMND, 1);
+ 
++	if (emmc_dma_diag_left) {
++		emmc_dma_snap("before command");
++	}
+ 	emmc_wr(EMMC_CMDARG, lba);
+ 	uint32_t opcode = write ? (multi ? 25u : 24u) : (multi ? 18u : 17u);
+ 	uint32_t command = CMD_START | CMD_WAIT_DATA | CMD_DATA |
+@@ -573,6 +617,14 @@ emmc_xfer_dma(uint32_t lba, uint32_t nsect, uint8_t *buf, bool write)
+ 			delay(10);  /* let other threads run while the IDMAC works */
+ 		}
+ 	}
++	if (error && emmc_dma_diag_left) {
++		emmc_dma_diag_left--;
++		emmc_dma_snap("at failure");
++		flush_dcache64((addr64_t)(emmc_dma_pa + EMMC_DMA_DESC), EMMC_DESC_BYTES, TRUE);
++		volatile uint32_t *d = (volatile uint32_t *)(emmc_dma_va + EMMC_DMA_DESC);
++		printf("A3XELTE eMMC DMA: our desc0 pa=%llx: %08x %08x %08x %08x %08x %08x %08x %08x\n",
++		    emmc_dma_pa + EMMC_DMA_DESC, d[0], d[1], d[2], d[3], d[4], d[5], d[6], d[7]);
++	}
+ 	emmc_dma_stop();
+ 	if (multi || error) {
+ 		int stop_error = emmc_send_stop();
+@@ -642,6 +694,15 @@ emmc_dma_setup(void)
+ 		return;
+ 	}
+ 	emmc_dma_log_regs("S-Boot state");
++	emmc_dma_snap("S-Boot");
++	{
++		uint64_t sb_db = ((uint64_t)emmc_rd(EMMC_DBADDRU) << 32) | emmc_rd(EMMC_DBADDRL);
++		uint64_t sb_dsc = ((uint64_t)emmc_rd(0x09cu) << 32) | emmc_rd(0x098u);
++		emmc_dma_dump_ram("S-Boot ring", sb_db);
++		if (sb_dsc != sb_db) {
++			emmc_dma_dump_ram("S-Boot current desc", sb_dsc);
++		}
++	}
+ 	/*
+ 	 * 0326: the A3 kernel (dwmmc0 use-smu, CONFIG_MMC_DW_FMP_DM_CRYPT=y) programs the SMU
+ 	 * before any DMA (dw_mci_exynos_cfg_smu, dw_mmc-exynos.c:157-189): MPSECURITY =

@@ -112,6 +112,12 @@ PIO fallback as designed; owner: no faster. S-Boot MPSECURITY=0xdfe2e492 = DESCT
 (commit d3c7cab, CI run 48324171725 with 0325): same SMU setup, S-Boot values restored on self-test failure.
 Next: when run 48324171725 passes, boot 19 = boot 18 cmdline + `a3wifi=1` (A4=1 build into `out/b19`), flash BOOT, capture; check `eMMC DMA: read self-test ok` and `A3XELTE WIFI:` lines.
 Boot 19 written 2026-12-09 15:47 (kernel run 48324171725 = 0325+0326, 144 patches, kernel `3396f8fc…`; BOOT `2bc0ea56…` read back; cmdline boot 18 + `a3wifi=1`).
+Boot 19 (`hwlogs/boot19-20261209-155130`): **Wi-Fi stage 1 works on hardware**: CMD5 R4 0x20ffff00 (2 functions),
+RCA 1, CCCR rev 0x43, CIS MANFID 0x02d0/0xa9a6, F1 up, ALP (CHIPCLKCSR 0x68), ChipID 0x1541a9a6 by CMD53 and
+CMD52 = BCM43430 rev 1, package 4, 5 cores; PMIC RTC_BUF 0x1b; WLAN_EN low again. MMC1 card clock: S-Boot had
+mux1 0x1 div1 0x34; we set oscillator / div 0 (26 MHz, CIU /4, 6.5 MHz bus). **eMMC DMA still idle**: SMU
+DESCTYPE 3 took (mpsecurity dffae492) but CMD17 as boot 18 (rint 0x2c, IDSTS 0), PIO fallback; owner: no
+faster. `0327` = read-only IDMAC diagnostics (S-Boot's descriptor ring at 0x45200000, DSCADDR/BUFADDR).
 After boot 19 (owner, 2026-12-09): USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
