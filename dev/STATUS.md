@@ -122,6 +122,13 @@ faster. `0327` = read-only IDMAC diagnostics (S-Boot's descriptor ring at 0x4520
 1209:0002, console ring as UDP broadcast :5140 from 192.168.7.2 (no ifnet). PC: `tools/a3xelte-usblog.sh NAME`.
 Boot 20 plan = one CI run with 0327+0328; cmdline boot 19 minus `a3wifi=1` plus `a3usb=1`; run the PC script after
 `adb reboot`. Risks: VBUS session (forced after 3 s if absent), MUIC routing of the USB lines, USB_PLL rate.
+Boot 20 (`hwlogs/boot20-20261209-162158`, BOOT `39f18e74…`, run 48330719753 = 0327+0328): iOS booted normally (launchd
+tasks, daemons); owner forced a restart (power + vol-, PINRST) after ~90 s. **USB**: USB_PLL left by S-Boot at 50 MHz
+(con0 0xa01900d4), PHY init ok (utmi 0x10, PMU 1), DWC2 SNPSID 0x4f54281a, GOTGCTL 0xd0000 (B-session valid, no VBUS
+override needed), host bus reset + **high-speed enumeration**, but no SETUP handled (endpoint masks 0 hide DAINT); host
+retried 5 times. **eMMC DMA**: S-Boot ring dumped (64-byte stride: des2 size, des4 buf, des6 next); our CMD17: IDMAC
+fetched the descriptor and moved 512 bytes (BUFADDR 0x6ba01000 -> 0x6ba01200, des0 written back 0), but IDSTS stays 0
+with IDINTEN 0, so the completion test timed out. Fix `0329` (both).
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
