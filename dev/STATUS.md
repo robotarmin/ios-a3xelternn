@@ -102,7 +102,7 @@ ctype=0x10000 (8-bit), uhs=0x10000 (DDR), clksel=0x3040002. **PIO reads ~6.0 MB/
 avg 37-55 KiB per command), writes ~8-15 MB/s. TWRP's Linux reads the same card at ~238 MB/s (dd, HS400).
 Storage is the app-launch bottleneck: next is IDMAC DMA (64-bit descriptors, dw_mmc-exynos layout).
 TWRP a3x2 (Material 3 theme, `tools/a3xelte-twrp-m3.py`) written to RECOVERY (owner-approved 2026-12-09),
-readback `b84e1824…`; boots, theme + includes load, startup restore/reload ran (`/tmp/recovery.log`).
+readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, theme + includes load, startup restore/reload ran (`/tmp/recovery.log`).
 
 | Area | State | Evidence |
 |---|---|---|
