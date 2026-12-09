@@ -211,6 +211,16 @@ coreinfo/res_state 0xffffffff; after CM3 disable even chipid reads 0xffffffff; t
 Boot 25 (no force ALP) failed the same way, so force ALP is not the cause. Next idea (not tested): the BCM43430 needs
 HT/PMU resources (res_state/min_res_mask via 0x18000618/0x61c, as brcmfmac `brcmf_chip_set_passive` + PMU setup)
 before agent/wrapper accesses; also cap the 0x9800 retry loop. iOS side of boot 26: not checked yet.
+Boot 26 re-read: the SOCRAM wrapper did answer (IOCTL 0, RESET_CTL 1 = SOCRAM held in reset); the timeouts are
+0336's own probe reads of SOCRAM coreinfo/PMU while SOCRAM is in reset, which then hung the backplane (CM3 wrapper
+0xb800). Boot 25 hung at bankpda right after our SOCRAM reset, so SOCRAM probably never left reset; no passive-step
+CMD53 write was ever read back (the 0x9800 loop is the bounded 50x D11 reset loop). `0337` **code written**:
+wrapper-only probes, read-back log after each disable/reset, wait for SOCRAM up, HT request + second reset, bank
+writes only when SOCRAM is up. Not compiled yet.
+PosterBoard (boot 26: 30 crashes, SIGTRAP, "Too many corpses"): symbolized with the 20H392 shared cache (slide
+0x29120000): trap in PosterBoard.framework +0x42998 after `Invalid condition not satisfying: selectedLockPath`
+(NSAssert-style) - no selected lock-screen poster in its data store. No quick fix found yet; options: seed a
+poster configuration on USERDATA, or patch out the assertion path.
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from

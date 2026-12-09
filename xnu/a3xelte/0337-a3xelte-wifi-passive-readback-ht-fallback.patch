@@ -1,0 +1,113 @@
+a3xelte: Wi-Fi passive sequence logs wrapper read-back, never reads cores in reset, HT fallback
+
+Boot 26 (0336): the SOCRAM wrapper answered (IOCTL 0, RESET_CTL 1 = SOCRAM held in reset), but
+the 0336 probe also read SOCRAM coreinfo and PMU res_state; with SOCRAM in reset those reads
+timed out and the next CM3 wrapper access hung the backplane for good. Boot 25 hung the same way
+at the bankpda write right after our SOCRAM reset, so SOCRAM likely never left reset; no CMD53
+write of the passive sequence had ever been read back. Now: probes read ChipID and wrapper
+registers only (fixed order); every core disable/reset logs IOCTL/RESET_CTL read back; after the
+SOCRAM reset we wait up to 10 ms for it to come up, then request HT and reset it again; the
+bank #3 writes run only when SOCRAM is out of reset.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 81cd378..380819f 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -1179,9 +1179,24 @@ w_core_up(const struct w_core *c)
+ 	       (w_r32(c->wrap + BCMA_RESET_CTL) & 1u) == 0;
+ }
+ 
++/* 0337: log wrapper IOCTL/RESET_CTL read back after each write of the passive sequence; boot 25
++ * never checked that a CMD53 write landed (SOCRAM stayed in reset, the bankpda write hung the
++ * backplane). Reads only touch wrappers, never a core that may still be in reset. */
++static bool w_rstlog;
++static void
++w_core_log(const struct w_core *c, const char *what)
++{
++	if (w_rstlog) {
++		uint32_t io = 0, rc = 0;
++		int e1 = w_bp_rd32(c->wrap + BCMA_IOCTL, &io), e2 = w_bp_rd32(c->wrap + BCMA_RESET_CTL, &rc);
++		printf("A3XELTE WIFI: core %#x %s: ioctl %#x (%d) resetctl %#x (%d)\n", c->id, what, io, e1,
++		    rc, e2);
++	}
++}
+ static void
+ w_core_disable(const struct w_core *c, uint32_t prereset, uint32_t reset)
+ {
++	w_core_log(c, "before disable");
+ 	if (!(w_r32(c->wrap + BCMA_RESET_CTL) & 1u)) {
+ 		(void)w_w32(c->wrap + BCMA_IOCTL, prereset | IOCTL_FGC | IOCTL_CLK);
+ 		(void)w_r32(c->wrap + BCMA_IOCTL);
+@@ -1190,8 +1205,12 @@ w_core_disable(const struct w_core *c, uint32_t prereset, uint32_t reset)
+ 			delay(10);
+ 		}
+ 	}
+-	(void)w_w32(c->wrap + BCMA_IOCTL, reset | IOCTL_FGC | IOCTL_CLK);
++	int e = w_w32(c->wrap + BCMA_IOCTL, reset | IOCTL_FGC | IOCTL_CLK);
+ 	(void)w_r32(c->wrap + BCMA_IOCTL);
++	if (w_rstlog && e) {
++		printf("A3XELTE WIFI: core %#x ioctl write error %d\n", c->id, e);
++	}
++	w_core_log(c, "disabled");
+ }
+ 
+ static void
+@@ -1204,6 +1223,7 @@ w_core_reset(const struct w_core *c, uint32_t prereset, uint32_t reset, uint32_t
+ 	}
+ 	(void)w_w32(c->wrap + BCMA_IOCTL, postreset | IOCTL_CLK);
+ 	(void)w_r32(c->wrap + BCMA_IOCTL);
++	w_core_log(c, "after reset");
+ }
+ 
+ /* brcmf_chip_dmp_get_regaddr: register and wrapper base of the component at *ea. */
+@@ -2752,9 +2772,12 @@ w_passive_probe(const char *step, const struct w_core *sr)
+ {
+ 	uint8_t csr = 0;
+ 	(void)w_cmd52(false, 1, 0x1000e, 0, &csr);
+-	printf("A3XELTE WIFI: after %s: chipid %#x sr ioctl %#x resetctl %#x coreinfo %#x csr %#x "
+-	    "res_state %#x\n", step, w_r32(0x18000000u), w_r32(sr->wrap + BCMA_IOCTL),
+-	    w_r32(sr->wrap + BCMA_RESET_CTL), w_r32(sr->base), csr, w_r32(0x18000000u + 0x60cu));
++	/* 0337: no SOCRAM core or PMU register reads here - SOCRAM is in reset at this point and
++	 * those reads hung the backplane in boot 26; evaluate in a fixed order */
++	uint32_t id = w_r32(0x18000000u), io = w_r32(sr->wrap + BCMA_IOCTL),
++	    rc = w_r32(sr->wrap + BCMA_RESET_CTL);
++	printf("A3XELTE WIFI: after %s: chipid %#x sr ioctl %#x resetctl %#x csr %#x\n", step, id, io,
++	    rc, csr);
+ }
+ 
+ static bool
+@@ -3047,12 +3070,34 @@ w_stage2(void)
+ 	(void)w_cmd52(true, 1, 0x1000e, 0x21, NULL);
+ 	w_sleep_ms(1);
+ 	w_passive_probe("ALP forced", sr);
++	w_rstlog = true;
+ 	w_core_disable(cm3, 0, 0);
+ 	w_passive_probe("CM3 disabled", sr);
+ 	w_core_reset(d11, 0x8u | 0x4u, 0x4u, 0x4u);
+ 	w_passive_probe("D11 reset", sr);
+ 	w_core_reset(sr, 0, 0, 0);
+ 	w_passive_probe("SOCRAM reset", sr);
++	for (unsigned i = 0; i < 10 && !w_core_up(sr); i++) {
++		w_sleep_ms(1);
++	}
++	if (!w_core_up(sr)) {
++		uint8_t csr = 0;
++		(void)w_cmd52(true, 1, 0x1000e, 0x30, NULL);        /* FORCE_HW_CLKREQ_OFF | HT_AVAIL_REQ */
++		for (unsigned i = 0; i < 100; i++) {
++			if (w_cmd52(false, 1, 0x1000e, 0, &csr) == 0 && (csr & 0x80u)) {
++				break;
++			}
++			w_sleep_ms(1);
++		}
++		printf("A3XELTE WIFI: SOCRAM still in reset; HT request CHIPCLKCSR=%#x, reset again\n", csr);
++		w_core_reset(sr, 0, 0, 0);
++		w_passive_probe("SOCRAM reset with HT", sr);
++	}
++	w_rstlog = false;
++	if (!w_core_up(sr)) {
++		printf("A3XELTE WIFI: SOCRAM did not leave reset; no bank writes (they hang the backplane)\n");
++		return false;
++	}
+ 	(void)w_w32(sr->base + 0x10u, 3);                    /* bankidx 3 */
+ 	w_passive_probe("bankidx", sr);
+ 	(void)w_w32(sr->base + 0x44u, 0);                    /* bankpda 0: bank 3 remap off */
