@@ -426,7 +426,8 @@ ABOUT = [
     ("text_s", "a3x2  Material 3 theme: 8 accent colours,"),
     ("text_s", "      dark or pure black background"),
     ("text_s", "      (Settings > Screen > Theme)."),
-    ("text_s", "a3x2  This About page."),
+    ("text_s", "a3x2  This About page (replaces Fix Contexts,"),
+    ("text_s", "      which only worked on /data)."),
     (None, ""),
     ("text_m_accent", "Project"),
     ("text_s", "github.com/robotarmin/ios-a3xelternn"),
@@ -536,18 +537,17 @@ def edit_portrait(s):
 				<action function="page">m3_theme</action>
 			</button>
 ''')
-    # Advanced: About in the Fix Contexts slot (no /data, so that button is hidden here)
-    anchor = '''				<text>{@fix_context_btn=Fix Contexts}</text>'''
+    # Advanced: About replaces Fix Contexts (that button only acts on /data, which a3x1 removed;
+    # tw_has_data_media is a build constant, so it stays 1 without a /data entry)
+    anchor = "<text>{@fix_context_btn=Fix Contexts}</text>"
     i = s.index(anchor)
-    j = s.index("</button>", i) + len("</button>")
-    s = s[:j] + '''
-
-			<button style="main_button">
-				<condition var1="tw_has_data_media" op="!=" var2="1"/>
+    a = s.rindex("<button", 0, i)
+    b = s.index("</button>", i) + len("</button>")
+    s = s[:a] + """<button style="main_button">
 				<placement x="%center_x%" y="%row2a_y%"/>
 				<text>About</text>
 				<action function="page">m3_about</action>
-			</button>''' + s[j:]
+			</button>""" + s[b:]
     s = sub1(s, "\t</pages>", theme_page() + about_page() + "\t</pages>")
     return s
 
