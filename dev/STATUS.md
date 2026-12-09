@@ -237,6 +237,18 @@ has WeatherPoster and com.apple.posterkit.provider but none of the framework pos
 Emoji/Gradient/Unity/Pride, PhotosPosterProvider) nor PaperBoard's LegacyPoster; some system-app plugins are in
 (WorldClockWidget, PhotosPicker), others not (PhotosReliveWidget). Registration looks incomplete (resets during the
 LS rebuild?). Next: delete the csstore files on USERDATA so lsd rebuilds, and let one boot run 30+ min without reset.
+2026-12-09 owner: "port the full metal and working wifi stack using the a5 resources ... we should not be behind
+the a5 on any front". Done (code, not on hardware): `0339`-`0412` = A5 donor kernel patches 0147-0226 + 0214 ported
+onto the A3 series (fuzzy context, 0215 present-bands hand-ported to 720x1280); skipped as A3-ahead/A5-only: 0167,
+0195/0196/0205, 0197/0198/0208, 0207, 0227. Full 230-patch series verified from clean xnu-8796.141.3. Kernel CI
+run 48422437072 (started). 0338-only kernel run 48420375502 green (not flashed). The A5 never had Wi-Fi (ours is
+from herolte and further). Metal userland: `.github/workflows/ios-userland.yml` (run 48420722424) builds
+`userland/a5mali-metal`; the donor compiler package (`userland/a5xelte-air-translation/ios/prepare_package.py`)
+also needs Mesa 26.2.4 for iOS (`build_midgard_ios.py`), metal2vulkan + SPIRV-Tools for iOS and the A5's private
+on-device pipeline captures 602-606 (not in git) - regenerate on the A3. Plan in `dev/a3xelte-metal.md`; install
+the bundle onto USERDATA from the PC (push tool) instead of the donor's in-kernel payload.
+Boot 28 plan: kernel 48422437072, boot 27 cmdline (Metal discovery off), USERDATA with LaunchServices csstore files
+and PRBPosterExtensionDataStore renamed (`*.bak-boot27`, script in the session scratchpad: pull, rename, fsck, push).
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
