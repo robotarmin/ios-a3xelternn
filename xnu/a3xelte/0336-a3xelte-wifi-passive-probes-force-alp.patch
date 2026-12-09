@@ -1,0 +1,73 @@
+a3xelte: Wi-Fi forces ALP before the passive sequence and probes after each step; DMA self-test byte read 64
+
+Boot 25 (0335): F1 block mode on, eMMC DMA 52 MB/s, all 32 apps on the home screen (owner).
+The SOCRAM wrapper answered before set_passive; after the SOCRAM reset the bankpda write
+failed (R5 0x18) and every backplane access after it timed out. brcmf_sdio_buscoreprep forces
+ALP (CHIPCLKCSR 0x21); we only requested it (0x28). Now forced, and each passive step logs
+ChipID, SOCRAM wrapper IOCTL/RESET_CTL, coreinfo, CHIPCLKCSR and PMU res_state. The DMA
+self-test's byte-mode read was 128 bytes, over the F1 block size (R5 0x11 out of range); now 64.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 5ff7f52..81cd378 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -2745,6 +2745,18 @@ w_pmu_log(const char *when)
+ 	    "cc clk_ctl_st=%#x\n", when, v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7]);
+ }
+ 
++/* 0336: after each passive step: ChipID, SOCRAM wrapper IOCTL/RESET_CTL, SOCRAM coreinfo,
++ * CHIPCLKCSR and PMU res_state (0xffffffff = no answer) */
++static void
++w_passive_probe(const char *step, const struct w_core *sr)
++{
++	uint8_t csr = 0;
++	(void)w_cmd52(false, 1, 0x1000e, 0, &csr);
++	printf("A3XELTE WIFI: after %s: chipid %#x sr ioctl %#x resetctl %#x coreinfo %#x csr %#x "
++	    "res_state %#x\n", step, w_r32(0x18000000u), w_r32(sr->wrap + BCMA_IOCTL),
++	    w_r32(sr->wrap + BCMA_RESET_CTL), w_r32(sr->base), csr, w_r32(0x18000000u + 0x60cu));
++}
++
+ static bool
+ w_socram_answers(const struct w_core *sr)
+ {
+@@ -2888,12 +2900,14 @@ w_dma_setup(void)
+ 	printf("A3XELTE WIFI: DMA: HCON %#x BMOD %#x MPSECURITY %#x buffer pa %#llx\n",
+ 	    w_rd(w_mmc, M_HCON), w_rd(w_mmc, M_BMOD), w_rd(w_mmc, 0x1010u), w_dma_pa);
+ 	w_dma_on = true;
+-	uint8_t b128[128];
++	uint8_t b64[64];
+ 	bool ok = w_read_ok();                                    /* block mode reads via DMA */
+ 	w_win = 0xffffffffu;
++	/* 0336: byte mode at most the F1 block size (64): boot 25's 128-byte byte-mode read got
++	 * R5 0x11 (out of range), which the self-test counted as a DMA failure */
+ 	ok = ok && w_setwin(w_erom) == 0 &&
+-	    w_cmd53_rd(1, (w_erom & 0x7fffu) | 0x8000u, true, b128, 128) == 0 &&   /* byte mode */
+-	    memcmp(b128, w_ref, 128) == 0;
++	    w_cmd53_rd(1, (w_erom & 0x7fffu) | 0x8000u, true, b64, 64) == 0 &&     /* byte mode */
++	    memcmp(b64, w_ref, 64) == 0;
+ 	if (!ok) {
+ 		w_dma_on = false;
+ 		w_win = 0xffffffffu;
+@@ -3027,11 +3041,22 @@ w_stage2(void)
+ 	}
+ 	/* set_passive (CM3) first, as brcmf_chip_recognition does before get_raminfo: with the
+ 	 * ROM firmware still running, the SOCRAM registers did not answer (boot 22). */
++	/* 0336: force ALP as brcmf_sdio_buscoreprep does (FORCE_HW_CLKREQ_OFF | FORCE_ALP) before
++	 * the passive sequence; boot 25 only had ALP requested (0x28) and the backplane hung at the
++	 * SOCRAM bankpda write right after the SOCRAM reset. Each step is followed by a probe. */
++	(void)w_cmd52(true, 1, 0x1000e, 0x21, NULL);
++	w_sleep_ms(1);
++	w_passive_probe("ALP forced", sr);
+ 	w_core_disable(cm3, 0, 0);
++	w_passive_probe("CM3 disabled", sr);
+ 	w_core_reset(d11, 0x8u | 0x4u, 0x4u, 0x4u);
++	w_passive_probe("D11 reset", sr);
+ 	w_core_reset(sr, 0, 0, 0);
++	w_passive_probe("SOCRAM reset", sr);
+ 	(void)w_w32(sr->base + 0x10u, 3);                    /* bankidx 3 */
++	w_passive_probe("bankidx", sr);
+ 	(void)w_w32(sr->base + 0x44u, 0);                    /* bankpda 0: bank 3 remap off */
++	w_passive_probe("bankpda", sr);
+ 	printf("A3XELTE WIFI: chip passive (CM3 %s, SOCRAM %s)\n", w_core_up(cm3) ? "up?" : "held",
+ 	    w_core_up(sr) ? "up" : "down");
+ 	uint32_t ramsize = w_socram_size(sr);

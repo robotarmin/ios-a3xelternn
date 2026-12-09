@@ -194,6 +194,14 @@ enforcement-disabled mask read by installd, from the 20H392 shared cache). USERD
 into `staged_system_apps` from `out/a4/ios-root.img`. New `tools/a3xelte-pull-userdata.py`: 4 MiB block
 diff, TWRP cores online + performance governor (TWRP ran 1 core at 400 MHz), 4 parallel phone hash streams:
 full compare + 828 MiB pull in 2 min (old 256 MiB-chunk script: ~10 min hashing alone).
+Boot 24 (0334; `hwlogs/live-boot24-*`): clonefile copy fallback and AMFI call 96 used; all 32 apps installed
+(32 bundle containers, installd log 32 successes, done ~6 min in); eMMC fell to PIO after one DMA timeout
+(IDINTEN 0, a 0333 regression) and Wi-Fi block test ran before FBR block sizes (card stuck) -> 0335.
+Migration marked done on the PC (LastSystemVersion 20H392) and pushed (3 blocks).
+Boot 25 (0335, BOOT `deec3cef…`): **owner: home screen, apps installed, smoother, phone very hot, no Camera
+app (expected: no camera driver).** eMMC DMA 52 MB/s; Wi-Fi F1 block mode on, 13 MHz (26 MHz fails all
+phases); SOCRAM answers before set_passive, backplane hangs after the SOCRAM reset (bankpda write R5 0x18) ->
+`0336` (force ALP 0x21 as brcmfmac, per-step probes). Open: heat (likely CPU 1500 MHz + busy loops; check).
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
