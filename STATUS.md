@@ -28,7 +28,18 @@ changed; image private, not in git): `/private/var/containers/Bundle/Application
 20H392, so datamigrator finished. The decision is made by `SystemAppMigrator.migrator`
 (DataClassMigrators, logs only to the unified log): it skipped or never requested installs. Its
 os_log lines (e.g. `No staged system apps to install`, `Skipping app ... UIDeviceFamily`, `Timed out
-after waiting`) are in `/private/var/db/diagnostics`; next step: read those tracev3 files.
+after waiting`) are in `/private/var/db/diagnostics`.
+Cause found: `sweet-root-tweaks.py` presets `com.apple.migration` LastSystemVersion, so DataMigration
+(and SystemAppMigrator) never runs; the staged dir is still full (the migrator empties it at its end).
+Owner: the boot must not migrate; install offline instead. `tools/a3xelte-install-staged-apps.sh`
+(+ `.py`) writes installd's result for all 32 (bundle containers owned by _installd with MCM
+metadata + BundleMetadata.plist, data containers, containermanagerd code-signing rows; LS csstore
+removed so boot 14 rebuilds it). Formats from this phone's own containers and the 20H392 binaries
+(SystemAppMigrator, InstalledContentLibrary); not yet seen working on the phone. Not written:
+installd's SystemAppInstallState.plist (state numbers unverified).
+Boot 14 (BOOT `26c8a05a…`, kernel run 48277940532 = 0317+0318, cmdline as boot 13 minus
+`a3touchdiag`, plus `a5gpu=5`; USERDATA = boot-13 copy + the 32 apps): expect a long Apple logo
+(LS rebuild), a green 16x16 square at the screen centre if the Mali job works.
 (3) GPU: Mali-T720, same as the A5; port the A5 GPU series rather than start over (owner asked).
 GPU stage 1 = **code written** (commit f0bd4b9, patch `xnu/a3xelte/0318`, CI run 48277940532): the
 A5's 0125-0135 opt-in `A5XELTEGPU` service, `a5gpu=1..7` (2 = read GPU_ID if S-Boot left the G3D domain
