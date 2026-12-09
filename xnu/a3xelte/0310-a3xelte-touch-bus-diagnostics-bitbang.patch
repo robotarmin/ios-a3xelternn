@@ -1,0 +1,389 @@
+a3xelte: touch I2C diagnostics, bus clear and GPIO bit-bang fallback
+
+Boot 6 (hwlogs/a4-touch-20261209-012451): the first controller read stalled in the
+address phase (IICSTAT 0xf0, no pending) and the bus then stayed busy. Pins and address
+match TWRP's working Linux setup. This narrows it down on the next unattended boot:
+
+- Logs CMU EN_PCLK_PERIC (0x139F0904, i2c2 gate bit 9; clk-exynos7580.c:1278-1279).
+- With gpc5-2/3 as GPIO (board pull-ups): released line levels, a 9-clock bus clear
+  and an address-only probe of 0x50 for both pin assignments (which pin is SCL is not
+  in the source), with clock-stretch count and one bit-banged message read.
+- Controller start in the A5's proven order (no IICCON write between address and
+  START; IICCON 0xe3 as the A5 used). After a failed read: controller reset, bus clear.
+- From the third failure, if the bit-bang probe gets an ACK, reads use bit-bang.
+  Boot-arg a3touchbb=0 disables that.
+
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index a6607d6..2c1ded3 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -21,7 +21,8 @@
+  * Nothing is written to the chip: no hold, no reset, no firmware access.
+  *
+  * Boot-args: a3touch=0 disables; a3touchlog=N logs the first N reports (20);
+- * a3touchcon=0xNN sets IICCON (default 0xe0: PCLK/512, under the chip's 400 kHz).
++ * a3touchcon=0xNN sets IICCON (default 0xe3, the A5 value: 66 MHz/512/4 = 32 kHz);
++ * a3touchbb=0 never uses the GPIO bit-bang fallback.
+  */
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ #include <sys/param.h>
+@@ -52,7 +53,7 @@ void a3xelte_touch_init(void);
+ #define IICLC           0x10u
+ #define CON_ACKEN       0x80u
+ #define CON_PEND        0x10u
+-#define CON_DEFAULT     0xe0u           /* ACK, PCLK/512, IRQ flag enable, scale 0 */
++#define CON_DEFAULT     0xe3u           /* ACK, PCLK/512, IRQ flag enable, scale 3 (the A5 value) */
+ #define STAT_MRX        0x80u
+ #define STAT_MTX        0xc0u
+ #define STAT_START      0x20u           /* write: START; read: bus busy */
+@@ -64,7 +65,7 @@ void a3xelte_touch_init(void);
+ #define IST_COORD_BURST 0xb80b0108u
+ #define IST_MAX_FINGERS 10
+ 
+-static vm_offset_t a3t_i2c, a3t_alive, a3t_top;
++static vm_offset_t a3t_i2c, a3t_alive, a3t_top, a3t_cmu;
+ static int a3t_sleep;
+ static bool a3t_started;
+ static int a3t_log_left = 20;
+@@ -129,21 +130,21 @@ a3t_stop(uint32_t mode)
+ 
+ /* Address phase of a message (the Linux s3c24xx order: mode, address, START). */
+ static bool
+-a3t_start(uint32_t mode, uint8_t addr)
++a3t_start(uint32_t mode, uint8_t addr, bool restart)
+ {
+ 	a3t_wr(a3t_i2c, IICSTAT, mode);
+ 	a3t_wr(a3t_i2c, IICDS, addr);
+ 	delay(1);
+-	uint32_t con = a3t_rd(a3t_i2c, IICCON) | CON_ACKEN;
+-	a3t_wr(a3t_i2c, IICCON, con);
+ 	a3t_wr(a3t_i2c, IICSTAT, mode | STAT_START);
+-	a3t_resume(con);
++	if (restart) {
++		a3t_resume(a3t_rd(a3t_i2c, IICCON) | CON_ACKEN);
++	}
+ 	return a3t_wait() && !(a3t_rd(a3t_i2c, IICSTAT) & STAT_NACK);
+ }
+ 
+ /* Write the 4-byte register address, repeated START, read nwords big-endian words. */
+ static int
+-a3t_read(uint32_t reg, uint32_t *out, unsigned nwords)
++a3t_hw_read(uint32_t reg, uint32_t *out, unsigned nwords)
+ {
+ 	const uint32_t tx = STAT_MTX | STAT_TXRXEN, rx = STAT_MRX | STAT_TXRXEN;
+ 	unsigned nbytes = nwords * 4;
+@@ -161,7 +162,7 @@ a3t_read(uint32_t reg, uint32_t *out, unsigned nwords)
+ 	}
+ 	a3t_wr(a3t_i2c, IICCON, a3t_con & ~CON_PEND);
+ 	a3t_wr(a3t_i2c, IICLC, 7u);             /* SDA filter + delay, as the A5 trial */
+-	if (!a3t_start(tx, IST_ADDR << 1)) {
++	if (!a3t_start(tx, IST_ADDR << 1, false)) {
+ 		err = 3;                                /* address NACK or timeout */
+ 		goto stop_tx;
+ 	}
+@@ -174,7 +175,7 @@ a3t_read(uint32_t reg, uint32_t *out, unsigned nwords)
+ 			goto stop_tx;
+ 		}
+ 	}
+-	if (!a3t_start(rx, (IST_ADDR << 1) | 1)) {
++	if (!a3t_start(rx, (IST_ADDR << 1) | 1, true)) {
+ 		err = 5;
+ 		goto stop_rx;
+ 	}
+@@ -202,6 +203,232 @@ stop_tx:
+ 	return err;
+ }
+ 
++
++/*
++ * GPIO bit-bang on gpc5-2/3 (open drain: input = released, output 0 = low; the
++ * board pulls both lines up). Used for line-level checks, bus clear (9 clocks +
++ * STOP) and, if the controller path fails but the chip ACKs here, for reads.
++ * Which of the two pins is SCL is not in the source, so the probe tries both.
++ */
++static int a3t_scl = -1, a3t_sda = -1;  /* >= 0: bit-bang in use */
++
++static bool
++bb_level(unsigned pin)
++{
++	return (a3t_rd(a3t_top, A3T_GPC5_DAT) >> pin) & 1u;
++}
++
++static void
++bb_pin(unsigned pin, bool low)
++{
++	uint32_t con = a3t_rd(a3t_top, A3T_GPC5_CON) & ~(0xfu << (4 * pin));
++	a3t_wr(a3t_top, A3T_GPC5_CON, con | ((low ? 1u : 0u) << (4 * pin)));
++}
++
++static void
++bb_gpio_mode(void)
++{
++	bb_pin(2, false);
++	bb_pin(3, false);
++	a3t_wr(a3t_top, A3T_GPC5_DAT, a3t_rd(a3t_top, A3T_GPC5_DAT) & ~0xcu);
++}
++
++static void
++bb_i2c_mode(void)
++{
++	uint32_t con = a3t_rd(a3t_top, A3T_GPC5_CON);
++	a3t_wr(a3t_top, A3T_GPC5_CON, (con & ~0xff00u) | 0x2200u);
++}
++
++static unsigned bb_stretched;
++
++/* Release SCL and wait for it to go high (clock stretching), up to 2 ms. */
++static bool
++bb_scl_up(unsigned scl)
++{
++	bb_pin(scl, false);
++	for (unsigned n = 0; n < 2000; n++) {
++		if (bb_level(scl)) {
++			if (n > 5) {
++				bb_stretched++;
++			}
++			return true;
++		}
++		delay(1);
++	}
++	return false;
++}
++
++static void
++bb_stop(unsigned scl, unsigned sda)
++{
++	bb_pin(sda, true);
++	delay(5);
++	(void)bb_scl_up(scl);
++	delay(5);
++	bb_pin(sda, false);
++	delay(5);
++}
++
++static void
++bb_clear(unsigned scl, unsigned sda)
++{
++	bb_pin(sda, false);
++	for (unsigned i = 0; i < 9; i++) {
++		bb_pin(scl, true);
++		delay(5);
++		(void)bb_scl_up(scl);
++		delay(5);
++	}
++	bb_pin(scl, true);
++	delay(5);
++	bb_stop(scl, sda);
++}
++
++/* (Repeated) START from SCL low or both released. */
++static bool
++bb_start(unsigned scl, unsigned sda)
++{
++	bb_pin(sda, false);
++	delay(5);
++	if (!bb_scl_up(scl)) {
++		return false;
++	}
++	delay(5);
++	bb_pin(sda, true);
++	delay(5);
++	bb_pin(scl, true);
++	delay(5);
++	return true;
++}
++
++/* 0 = ACK, 1 = NACK, 2 = SCL held low. */
++static int
++bb_out(unsigned scl, unsigned sda, uint8_t byte)
++{
++	for (int b = 7; b >= 0; b--) {
++		bb_pin(sda, !((byte >> b) & 1u));
++		delay(5);
++		if (!bb_scl_up(scl)) {
++			return 2;
++		}
++		delay(5);
++		bb_pin(scl, true);
++	}
++	bb_pin(sda, false);
++	delay(5);
++	if (!bb_scl_up(scl)) {
++		return 2;
++	}
++	int nack = bb_level(sda);
++	delay(5);
++	bb_pin(scl, true);
++	return nack;
++}
++
++static bool
++bb_in(unsigned scl, unsigned sda, bool ack, uint8_t *byte)
++{
++	uint8_t v = 0;
++	bb_pin(sda, false);
++	for (int b = 7; b >= 0; b--) {
++		delay(5);
++		if (!bb_scl_up(scl)) {
++			return false;
++		}
++		v = (uint8_t)((v << 1) | (bb_level(sda) ? 1u : 0u));
++		delay(5);
++		bb_pin(scl, true);
++	}
++	bb_pin(sda, ack);
++	delay(5);
++	if (!bb_scl_up(scl)) {
++		return false;
++	}
++	delay(5);
++	bb_pin(scl, true);
++	bb_pin(sda, false);
++	*byte = v;
++	return true;
++}
++
++static int
++a3t_bb_read(uint32_t reg, uint32_t *out, unsigned nwords)
++{
++	unsigned scl = (unsigned)a3t_scl, sda = (unsigned)a3t_sda, nbytes = nwords * 4;
++	uint8_t buf[IST_MAX_FINGERS * 4];
++	int err = 0;
++	if (nwords == 0 || nwords > IST_MAX_FINGERS) {
++		return 1;
++	}
++	if (!bb_start(scl, sda) || bb_out(scl, sda, IST_ADDR << 1)) {
++		err = 13;
++		goto stop;
++	}
++	for (int i = 3; i >= 0; i--) {
++		if (bb_out(scl, sda, (uint8_t)(reg >> (8 * i)))) {
++			err = 14;
++			goto stop;
++		}
++	}
++	if (!bb_start(scl, sda) || bb_out(scl, sda, (IST_ADDR << 1) | 1)) {
++		err = 15;
++		goto stop;
++	}
++	for (unsigned n = 0; n < nbytes; n++) {
++		if (!bb_in(scl, sda, n + 1 < nbytes, &buf[n])) {
++			err = 16;
++			goto stop;
++		}
++	}
++	for (unsigned w = 0; w < nwords; w++) {
++		out[w] = ((uint32_t)buf[4 * w] << 24) | ((uint32_t)buf[4 * w + 1] << 16) |
++		    ((uint32_t)buf[4 * w + 2] << 8) | buf[4 * w + 3];
++	}
++stop:
++	bb_stop(scl, sda);
++	return err;
++}
++
++static int
++a3t_read(uint32_t reg, uint32_t *out, unsigned nwords)
++{
++	return a3t_scl >= 0 ? a3t_bb_read(reg, out, nwords) : a3t_hw_read(reg, out, nwords);
++}
++
++/* Line levels, bus clear and an address-only probe for both pin assignments. */
++static void
++a3t_bb_probe(bool use)
++{
++	bb_gpio_mode();
++	delay(50);
++	printf("A3XELTE TOUCH: gpio lines gpc5-2=%d gpc5-3=%d (released)\n", bb_level(2), bb_level(3));
++	for (unsigned scl = 2; scl <= 3; scl++) {
++		unsigned sda = 5 - scl;
++		bb_stretched = 0;
++		bb_clear(scl, sda);
++		bool idle = bb_level(2) && bb_level(3);
++		int ack = bb_start(scl, sda) ? bb_out(scl, sda, IST_ADDR << 1) : 3;
++		bb_stop(scl, sda);
++		uint32_t msg = 0;
++		int rd = -1;
++		if (ack == 0) {
++			a3t_scl = (int)scl;
++			a3t_sda = (int)sda;
++			rd = a3t_bb_read(IST_INTR_MSG, &msg, 1);
++			if (!use) {
++				a3t_scl = a3t_sda = -1;
++			}
++		}
++		printf("A3XELTE TOUCH: bitbang scl=gpc5-%u sda=gpc5-%u idle=%d addr-ack=%d "
++		    "(0 ack 1 nack 2 scl-low 3 start) stretched=%u read=%d msg=%#x\n",
++		    scl, sda, idle, ack, bb_stretched, rd, msg);
++		if (ack == 0 && use) {
++			return;
++		}
++	}
++}
++
+ static uint8_t
+ a3t_sum(uint32_t w)
+ {
+@@ -292,9 +519,15 @@ a3t_thread(void *arg, wait_result_t result)
+ 	    "i2c con=%#x stat=%#x lc=%#x\n", con, pud, a3t_rd(a3t_top, A3T_GPC5_DAT),
+ 	    a3t_rd(a3t_alive, A3T_GPA1_CON), a3t_rd(a3t_alive, A3T_GPA1_DAT),
+ 	    a3t_rd(a3t_i2c, IICCON), a3t_rd(a3t_i2c, IICSTAT), a3t_rd(a3t_i2c, IICLC));
+-	/* gpc5-2/3 -> I2C function 2, pull-up 3 (as Linux's i2c7_bus); other pins kept. */
++	/* gpc5-2/3 pull-up 3 (as Linux's i2c7_bus); other pins kept. */
+ 	a3t_wr(a3t_top, A3T_GPC5_PUD, (pud & ~0xf0u) | 0xf0u);
+-	a3t_wr(a3t_top, A3T_GPC5_CON, (con & ~0xff00u) | 0x2200u);
++	printf("A3XELTE TOUCH: CMU EN_PCLK_PERIC=%#x (i2c2 gate bit 9)\n", a3t_rd(a3t_cmu, 0x904));
++	int bb_ok = 1;
++	(void)PE_parse_boot_argn("a3touchbb", &bb_ok, sizeof(bb_ok));
++	a3t_bb_probe(false);
++	/* Controller path first (I2C function 2, as Linux); bit-bang if it fails. */
++	bb_i2c_mode();
++	a3t_wr(a3t_i2c, IICSTAT, 0);
+ 	a3t_sleep_ms(10);
+ 
+ 	uint32_t msg = 0;
+@@ -304,15 +537,32 @@ a3t_thread(void *arg, wait_result_t result)
+ 		if (err == 0) {
+ 			break;
+ 		}
+-		printf("A3XELTE TOUCH: probe read %d failed %d stat=%#x con=%#x\n", tries, err,
+-		    a3t_rd(a3t_i2c, IICSTAT), a3t_rd(a3t_i2c, IICCON));
++		printf("A3XELTE TOUCH: probe read %d failed %d stat=%#x con=%#x gpc5 dat=%#x\n", tries, err,
++		    a3t_rd(a3t_i2c, IICSTAT), a3t_rd(a3t_i2c, IICCON), a3t_rd(a3t_top, A3T_GPC5_DAT));
++		if (a3t_scl < 0) {
++			/* Controller off, lines to GPIO, bus clear, back to I2C. */
++			a3t_wr(a3t_i2c, IICSTAT, 0);
++			a3t_wr(a3t_i2c, IICCON, 0);
++			bb_gpio_mode();
++			bb_clear(3, 2);
++			bb_i2c_mode();
++			if (tries == 2 && bb_ok) {
++				a3t_bb_probe(true);     /* from here on reads bit-bang if the chip ACKs */
++				if (a3t_scl >= 0) {
++					printf("A3XELTE TOUCH: using GPIO bit-bang (scl=gpc5-%d)\n", a3t_scl);
++				} else {
++					bb_i2c_mode();
++				}
++			}
++		}
+ 		a3t_sleep_ms(5000);
+ 	}
+ 	if (err) {
+ 		printf("A3XELTE TOUCH: IST3032C at 0x50 not answering; touch off\n");
+ 		return;
+ 	}
+-	printf("A3XELTE TOUCH: IST3032C answers, message %#x, iiccon %#x; polling gpa1-1\n", msg, a3t_con);
++	printf("A3XELTE TOUCH: IST3032C answers, message %#x, %s; polling gpa1-1\n", msg,
++	    a3t_scl >= 0 ? "GPIO bit-bang" : "I2C controller");
+ 	a3t_last_msg = msg;
+ 	unsigned low_empty = 0, tick = 0;
+ 	for (;;) {
+@@ -355,7 +605,8 @@ a3xelte_touch_init(void)
+ 	a3t_i2c = ml_io_map(A3T_I2C_PA, 0x1000);
+ 	a3t_alive = ml_io_map(A3T_ALIVE_PA, 0x1000);
+ 	a3t_top = ml_io_map(A3T_TOP_PA, 0x1000);
+-	if (!a3t_i2c || !a3t_alive || !a3t_top) {
++	a3t_cmu = ml_io_map(0x139f0000u, 0x1000);    /* CMU_PERI, read only */
++	if (!a3t_i2c || !a3t_alive || !a3t_top || !a3t_cmu) {
+ 		printf("A3XELTE TOUCH: mapping failed\n");
+ 		return;
+ 	}
