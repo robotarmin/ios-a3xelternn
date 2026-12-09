@@ -1,0 +1,268 @@
+a3xelte: touch power, S2MPU03 LDO33 over MIF HSI2C3 (opt-in a3touchpwr)
+
+Boot 8 showed the IST3032C NACKing 0x50 on an idle, pulled-up bus. TWRP on the same
+phone reports tsp_avdd (LDO33) enabled at 3.3 V because its Linux driver turns it on.
+This adds the PMIC path from the A5 fork's 0123 (same SoC, PMIC, controller, LDO33;
+touch worked on the A5): hsi2c@104c0000, 7-bit 0x66, polled AUTO mode.
+
+a3touchpwr=0 (default): PMIC bus untouched. 1: read ID and L33CTRL (0x4e), log.
+2: if ID == 0x02 and the voltage field is 0x3c (3.3 V), write L33CTRL | 0xc0 and
+read it back. No other PMIC register is written.
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index 2c1ded3..b9120fb 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -8,7 +8,7 @@
+  *  - Chip: address 0x50, interrupt gpa1-1 falling edge (DTS:425-433,
+  *    ist30xxc.c:1653); gpa1 is bank 0x20 of pinctrl@139B0000.
+  *  - Power: tsp_avdd = S2MPU03 LDO33, 3.3 V, regulator-boot-on (DTS:885-890).
+- *    This file does not touch the PMIC; it relies on the boot loader's rail.
++ *    The boot loader leaves it off (chip NACKs, boot 8); a3touchpwr below turns it on.
+  *
+  * Chip protocol, from the register behaviour of Samsung's GPLv2 ist30xxc
+  * driver (reference only, no code taken): write a 4-byte big-endian address,
+@@ -22,7 +22,7 @@
+  *
+  * Boot-args: a3touch=0 disables; a3touchlog=N logs the first N reports (20);
+  * a3touchcon=0xNN sets IICCON (default 0xe3, the A5 value: 66 MHz/512/4 = 32 kHz);
+- * a3touchbb=0 never uses the GPIO bit-bang fallback.
++ * a3touchbb=0 never uses the GPIO bit-bang fallback; a3touchpwr=1/2 reads/enables LDO33 (see there).
+  */
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ #include <sys/param.h>
+@@ -99,6 +99,223 @@ a3t_sleep_ms(unsigned ms)
+ 	thread_block(THREAD_CONTINUE_NULL);
+ }
+ 
++/*
++ * Touch power: S2MPU03 LDO33 ("tsp_avdd") through the PMIC on MIF HSI2C3.
++ *  - Bus: hsi2c@104c0000 (exynos7580.dtsi:749-761), PMIC s2mpu03_pmic@66 under it (DTS:631,666-667).
++ *    TWRP on this phone: /sys/devices/104c0000.hsi2c/i2c-3, client 3-a066 "s2mpu03-pmic";
++ *    tsp_avdd there reads enabled, 3300000 uV (Linux turns it on; XNU so far did not).
++ *  - Pins gpm0-0/gpm0-1, function 2, pull-up 3 (exynos7580-pinctrl.dtsi:461-475), pinctrl@104E0000.
++ *  - Clock gate pclk_hsi2c3: EN_PCLK_MIF (CMU_MIF 0x10430000 + 0x900) bit 27
++ *    (clk-exynos7580.c:1397-1398, regs-clock-exynos7580.h:315). Read only here.
++ *  - Registers: ID = 0x00, L33CTRL = 0x4e (s2mpu03.h:18-19,69,80: L22CTRL 0x43 + 11);
++ *    enable bits 7:6 (s2mpu03.h:148,160), voltage 5:0 = 1.8 V + n * 25 mV (s2mpu03.c:395,
++ *    s2mpu03.h:140,145), so 0x3c = 3.3 V.
++ * The transfer sequence is the A5 fork's patch 0123 (same SoC, PMIC, controller and LDO33;
++ * touch worked on the A5 with it): Exynos7 HSI2C in AUTO mode, polled, 400 kHz timing.
++ *
++ * The only PMIC write is to L33CTRL, and only when ID reads 0x02 and the voltage field
++ * already reads 0x3c (3.3 V): the value written is the read value with bits 7:6 set.
++ * a3touchpwr=0 (default) never touches the PMIC bus; 1 = read ID and L33CTRL and log;
++ * 2 = read, then enable LDO33 under the checks above and read it back.
++ */
++#define A3P_HSI_PA      0x104c0000u
++#define A3P_GPM0_PA     0x104e0000u
++#define A3P_CMU_MIF_PA  0x10430000u
++#define A3P_ADDR        0x66u
++#define A3P_REG_ID      0x00u
++#define A3P_REG_L33CTRL 0x4eu
++#define A3P_ID          0x02u
++#define A3P_VSEL_3V3    0x3cu
++#define A3P_EN          0xc0u
++/* Exynos7 HSI2C (register names as in Samsung's i2c-exynos5.c) */
++#define HSI_CTL         0x00u
++#define HSI_FIFO_CTL    0x04u
++#define HSI_TRAIL_CTL   0x08u
++#define HSI_INT_EN      0x20u
++#define HSI_INT_STAT    0x24u
++#define HSI_FIFO_STAT   0x30u
++#define HSI_TX          0x34u
++#define HSI_RX          0x38u
++#define HSI_CONF        0x40u
++#define HSI_AUTO_CONF   0x44u
++#define HSI_TIMEOUT     0x48u
++#define HSI_TRANS_STAT  0x50u
++#define HSI_FS1         0x60u
++#define HSI_FS2         0x64u
++#define HSI_FS3         0x68u
++#define HSI_SLA         0x6cu
++#define HSI_ADDR        0x70u
++
++static vm_offset_t a3p_hsi;
++
++static void
++a3p_bus_init(void)
++{
++	a3t_wr(a3p_hsi, HSI_CTL, 0x80000009u);  /* soft reset | master | I2C function */
++	a3t_wr(a3p_hsi, HSI_CTL, 0x00000009u);
++	a3t_wr(a3p_hsi, HSI_TIMEOUT, 0);
++	a3t_wr(a3p_hsi, HSI_FS1, 0x78787800u);  /* 400 kHz from the 100 MHz MIF clock */
++	a3t_wr(a3p_hsi, HSI_FS2, 0x3c007878u);
++	a3t_wr(a3p_hsi, HSI_FS3, 0x000000f0u);
++	a3t_wr(a3p_hsi, HSI_SLA, 0x3cu);
++	a3t_wr(a3p_hsi, HSI_TRAIL_CTL, 0xfu);
++	a3t_wr(a3p_hsi, HSI_CONF, 0x80000000u); /* AUTO mode */
++	a3t_wr(a3p_hsi, HSI_INT_EN, 0);         /* polled: no XNU interrupt handler */
++}
++
++/* One message to the PMIC (1..4 bytes). INT_STATUS bit 7 = transfer done, bits 11:8 = errors. */
++static bool
++a3p_msg(bool rx, uint8_t *b, unsigned n, bool stop)
++{
++	uint32_t seen = 0;
++	unsigned done = 0;
++	bool xfer_done = false;
++	if (!n || n > 4) {
++		return false;
++	}
++	a3t_wr(a3p_hsi, HSI_INT_STAT, a3t_rd(a3p_hsi, HSI_INT_STAT));
++	a3t_wr(a3p_hsi, HSI_FIFO_CTL, 3u | (n << (rx ? 4 : 16)));
++	a3t_wr(a3p_hsi, HSI_ADDR, A3P_ADDR << 10);
++	a3t_wr(a3p_hsi, HSI_CTL, 9u | (rx ? 0x40u : 0x80u));
++	a3t_wr(a3p_hsi, HSI_INT_EN, 0xf80u | (rx ? 0x42u : 1u));
++	a3t_wr(a3p_hsi, HSI_AUTO_CONF, n | (rx ? 0x10000u : 0) | (stop ? 0x20000u : 0) | 0x80000000u);
++	for (unsigned us = 0; us < 100000; us++) {
++		uint32_t irq = a3t_rd(a3p_hsi, HSI_INT_STAT);
++		if (irq) {
++			seen |= irq;
++			a3t_wr(a3p_hsi, HSI_INT_STAT, irq);
++		}
++		if (irq & 0xf00u) {
++			printf("A3XELTE TOUCH: PMIC bus error rx=%d %u/%u irq=%#x state=%#x\n",
++			    rx, done, n, seen, a3t_rd(a3p_hsi, HSI_TRANS_STAT));
++			goto fail;
++		}
++		if (irq & 0x80u) {
++			xfer_done = true;
++		}
++		if (rx) {
++			while (done < n && ((a3t_rd(a3p_hsi, HSI_FIFO_STAT) >> 16) & 0x7fu)) {
++				b[done++] = (uint8_t)a3t_rd(a3p_hsi, HSI_RX);
++			}
++		} else {
++			while (done < n && !(a3t_rd(a3p_hsi, HSI_FIFO_STAT) & 0x80u)) {
++				a3t_wr(a3p_hsi, HSI_TX, b[done++]);
++			}
++			if (done == n) {
++				a3t_wr(a3p_hsi, HSI_INT_EN, 0xf80u);
++			}
++		}
++		if (done == n && xfer_done) {
++			a3t_wr(a3p_hsi, HSI_INT_EN, 0);
++			if (!stop) {
++				return true;
++			}
++			for (unsigned w = 0; w < 100000; w++) {
++				if (!(a3t_rd(a3p_hsi, HSI_TRANS_STAT) & (1u << 17))) {
++					return true;
++				}
++				delay(1);
++			}
++			printf("A3XELTE TOUCH: PMIC bus stays busy after STOP state=%#x\n",
++			    a3t_rd(a3p_hsi, HSI_TRANS_STAT));
++			goto fail;
++		}
++		delay(1);
++	}
++	printf("A3XELTE TOUCH: PMIC bus timeout rx=%d %u/%u irq=%#x state=%#x fifo=%#x\n",
++	    rx, done, n, seen | a3t_rd(a3p_hsi, HSI_INT_STAT),
++	    a3t_rd(a3p_hsi, HSI_TRANS_STAT), a3t_rd(a3p_hsi, HSI_FIFO_STAT));
++fail:
++	a3t_wr(a3p_hsi, HSI_INT_EN, 0);
++	a3p_bus_init();
++	return false;
++}
++
++static bool
++a3p_read(uint8_t reg, uint8_t *v)
++{
++	for (int i = 0; i < 3; i++) {
++		uint8_t r = reg;
++		if (a3p_msg(false, &r, 1, false) && a3p_msg(true, v, 1, true)) {
++			return true;
++		}
++		delay(1000);
++	}
++	return false;
++}
++
++static bool
++a3p_write(uint8_t reg, uint8_t v)
++{
++	for (int i = 0; i < 3; i++) {
++		uint8_t b[2] = { reg, v };
++		if (a3p_msg(false, b, 2, true)) {
++			return true;
++		}
++		delay(1000);
++	}
++	return false;
++}
++
++/* Returns true when LDO33 reads enabled at 3.3 V. mode: 1 = read only, 2 = may enable. */
++static bool
++a3p_touch_power(int mode)
++{
++	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
++	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
++	uint8_t id = 0xff, l33 = 0xff, chk = 0xff;
++	a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	if (!gpm0 || !mif || !a3p_hsi) {
++		printf("A3XELTE TOUCH: PMIC mapping failed\n");
++		return false;
++	}
++	uint32_t gate = a3t_rd(mif, 0x900), con = a3t_rd(gpm0, 0), pud = a3t_rd(gpm0, 8);
++	printf("A3XELTE TOUCH: PMIC bus: EN_PCLK_MIF=%#x (hsi2c3 gate bit 27), gpm0 con=%#x dat=%#x pud=%#x\n",
++	    gate, con, a3t_rd(gpm0, 4), pud);
++	if (!(gate & (1u << 27))) {
++		printf("A3XELTE TOUCH: hsi2c3 clock gated; PMIC left alone\n");
++		return false;
++	}
++	/* gpm0-0/1: function 2, pull-up 3, as Linux's hs_i2c3_bus; other gpm0 pins kept. */
++	a3t_wr(gpm0, 8, (pud & ~0xfu) | 0xfu);
++	a3t_wr(gpm0, 0, (con & ~0xffu) | 0x22u);
++	delay(100);
++	a3p_bus_init();
++	if (!a3p_read(A3P_REG_ID, &id) || !a3p_read(A3P_REG_L33CTRL, &l33)) {
++		printf("A3XELTE TOUCH: PMIC read failed; PMIC not written\n");
++		goto restore;
++	}
++	printf("A3XELTE TOUCH: S2MPU03 ID=%#x L33CTRL=%#x (enable bits %u, vsel %#x)\n",
++	    id, l33, l33 >> 6, l33 & 0x3fu);
++	if (id != A3P_ID || (l33 & 0x3fu) != A3P_VSEL_3V3) {
++		printf("A3XELTE TOUCH: not ID 0x02 with LDO33 at 3.3 V; PMIC not written\n");
++		goto restore;
++	}
++	if ((l33 & A3P_EN) == A3P_EN) {
++		printf("A3XELTE TOUCH: LDO33 already on\n");
++		return true;
++	}
++	if (mode < 2) {
++		printf("A3XELTE TOUCH: LDO33 off; a3touchpwr=1 is read only, PMIC not written\n");
++		goto restore;
++	}
++	printf("A3XELTE TOUCH: writing L33CTRL %#x -> %#x\n", l33, l33 | A3P_EN);
++	if (!a3p_write(A3P_REG_L33CTRL, l33 | A3P_EN)) {
++		printf("A3XELTE TOUCH: LDO33 write failed\n");
++		goto restore;
++	}
++	if (!a3p_read(A3P_REG_L33CTRL, &chk) || chk != (l33 | A3P_EN)) {
++		printf("A3XELTE TOUCH: LDO33 readback %#x, wanted %#x\n", chk, l33 | A3P_EN);
++		goto restore;
++	}
++	printf("A3XELTE TOUCH: LDO33 on at 3.3 V, readback %#x\n", chk);
++	return true;
++restore:
++	a3t_wr(gpm0, 0, con);
++	a3t_wr(gpm0, 8, pud);
++	return false;
++}
++
+ /* Wait for the byte/address phase to finish (IRQ pending), bounded to ~20 ms. */
+ static bool
+ a3t_wait(void)
+@@ -514,6 +731,11 @@ a3t_thread(void *arg, wait_result_t result)
+ 	(void)result;
+ 	/* Let the HID services register and userland start before the first transfer. */
+ 	a3t_sleep_ms(20000);
++	int pwr = 0;
++	(void)PE_parse_boot_argn("a3touchpwr", &pwr, sizeof(pwr));
++	if (pwr > 0 && a3p_touch_power(pwr)) {
++		a3t_sleep_ms(100);      /* Linux waits 60 ms after power-on (ist30xxc_sys.c:401-405) */
++	}
+ 	uint32_t con = a3t_rd(a3t_top, A3T_GPC5_CON), pud = a3t_rd(a3t_top, A3T_GPC5_PUD);
+ 	printf("A3XELTE TOUCH: gpc5 con=%#x pud=%#x dat=%#x, gpa1 con=%#x dat=%#x, "
+ 	    "i2c con=%#x stat=%#x lc=%#x\n", con, pud, a3t_rd(a3t_top, A3T_GPC5_DAT),
