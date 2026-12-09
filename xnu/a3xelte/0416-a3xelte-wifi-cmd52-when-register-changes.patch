@@ -1,0 +1,28 @@
+a3xelte: Wi-Fi - pick CMD52 register writes when the register changes
+
+Boot 29 (SYSTEM log): CMD53 writes to SDIO core hostintmask (+0x24) and intmask (+0x28) are
+lost, while a CMD52 write to intmask landed except for read-only bits (0x005a0f00 -> 0x420f00).
+0414 required an exact read-back and therefore stayed on CMD53. Decide on "the register
+changed" instead; boot-arg a3wifi_wr52=1/0 overrides. SOCRAM RESET_CTL=0 (written by
+CMD53) never took, which this should fix.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index a33316f..471cc21 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -3062,8 +3062,13 @@ w_diag_0338(const struct w_core *sd, const struct w_core *cm3, const struct w_co
+ 		int w52 = w_w32_cmd52(sd->base + 0x28u, 0x005a0f00u);
+ 		(void)w_bp_rd32(sd->base + 0x28u, &r52);
+ 		(void)w_w32_cmd52(sd->base + 0x28u, im0);
+-		bool ok53 = r53 == 0x00f000a5u, ok52 = r52 == 0x005a0f00u;
+-		w_wr52 = !ok53 && ok52;
++		/* 0416: intmask has read-only bits (boot 29: CMD52 0x005a0f00 read back 0x420f00), so a
++		 * write "took" when the register changed, not when it reads back exactly. Boot-arg
++		 * a3wifi_wr52=1/0 overrides. */
++		bool ok53 = r53 != im0, ok52 = r52 != im0 && r52 != r53;
++		int force52 = -1;
++		(void)PE_parse_boot_argn("a3wifi_wr52", &force52, sizeof(force52));
++		w_wr52 = force52 >= 0 ? force52 != 0 : (!ok53 && ok52);
+ 		printf("A3XELTE WIFI: 0414 intmask write test: was %#x; CMD53 wrote 0x00f000a5 (%d) read %#x %s; "
+ 		    "CMD52 wrote 0x005a0f00 (%d) read %#x %s -> register writes by %s\n", im0, w53, r53,
+ 		    ok53 ? "ok" : "LOST", w52, r52, ok52 ? "ok" : "LOST", w_wr52 ? "CMD52" : "CMD53");
