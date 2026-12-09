@@ -86,6 +86,14 @@ a3cpu=1500`, sampler SpringBoard,backboardd). First boot rebuilds LaunchServices
   full-panel Mali presentation at 0146 on its hardware.
 - CI run 48300919633 builds both. Boot 15 plan: `a3cpu=1500 a5gpu=8 a5fb_gpu=1 a5fb_perf=1`,
   sampler + backboardd. If the screen freezes (GPU DMA uncertain), drop `a5fb_gpu=1`. iOS Metal (A5 0156+, userland provider) needs the Mac iPhoneOS SDK.
+Boot 15 result (`hwlogs/boot15-20261209-135719`): `0319` logs S-Boot CPU clock 806 MHz (CPU_PLL con
+0xa00f8041), raised to 1495 MHz (con 0xa00e6040, BUCK2 0x7d -> 0x8e). Full-frame Mali jobs completed without
+faults, but the screen froze on console text: the fragment job bounds were 0 (tile 0,0 only). Fix `0321`
+(bounds 44x79 tiles), kernel CI run 48307341661.
+Boot 15c (`hwlogs/boot15c-20261209-142447`, GPU off, `a3cpu=1500`): owner "noticeably faster". CPU copy
+baseline: ~9.5 fps while touching, avg copy ~2.5 ms, avg wait ~18 ms.
+Boot 16 written: BOOT sha256 `0a9f2373…` (0321 kernel, cmdline of boot 15). Expect the whole screen to switch to
+the iOS picture once backboardd presents; if console text stays, check GPU write memory attributes/panel mapping.
 
 | Area | State | Evidence |
 |---|---|---|

@@ -1,0 +1,17 @@
+record at file offset 0x16f64f
+CurrentEL / SCTLR    EL1 / 0x30c5183e
+x0 (FDT) / Image     0x48000000 / 0x40205000
+status               0x5  boot_args ready, jumping to XNU
+initrd               0x42000000..0x42fd0bd0
+phys_base / mem_size 0x68000000 / 0x28000000
+entry PA / segs      0x69419488 / 10
+boot_args PA         0x6a4c2000
+last segment         10 (segment done)
+WTCON at entry       0x8021
+WDT after arming     WTCON 0xff39 WTDAT 0xffff WTCNT 0xffff
+display result       0x1  console drawn
+DSIM step / addrmode 9 / 0x0
+display regs         state=0x5 power=0x3000f dsim_status=0x8010040f dsim_config=0x1440707f dsim_size=0x850002d0 decon=0x7 fb_start=0x67000000 sysmmu=0x0 clk_gate=0x7a7 dsim_status_after=0x8010010f decon_after=0x7 fb_start_after=0x67000000 sysmmu_after=0x0
+a3ram window / ESS   0x46800000 / 0x468ccd1e
+XNU console copy     no A3XLOG01 header at 0x46800000 (XNU did not reach fbcon_probe, or the ring was overwritten): 413358444f473031
+XNU marker           XNUELTE1 present: XNU's first instructions ran
