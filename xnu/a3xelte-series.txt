@@ -257,3 +257,4 @@ xnu/a3xelte/0432-a3xelte-wifi-linux-bus-trim-launchd.patch
 xnu/a3xelte/0433-a3xelte-wifi-dma-small-writes-pio-inflight.patch
 xnu/a3xelte/0434-a3xelte-fragment-tile-bounds-gpu-pll-wifi-linux-dma-rule.patch
 xnu/a3xelte/0435-a3xelte-cpu-dvfs-voltage-per-step.patch
+xnu/a3xelte/0436-a3xelte-gpu-dvfs-thermal-caps.patch

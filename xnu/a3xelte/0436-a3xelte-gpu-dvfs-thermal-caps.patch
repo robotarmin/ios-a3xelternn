@@ -1,0 +1,259 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0436: GPU DVFS with voltage and thermal caps
+
+The Mali clock follows GPU load over the A3 kernel's DVFS steps (160-800 MHz, G3D_PLL PMS from
+clk-exynos7580.c table_g3d, BUCK4 0.9/1.0/1.1 V from gpu_exynos7580.c): utilisation = GPU job
+time / wall time per >= 100 ms window, checked by the native queue while it holds the queue
+and no job runs. Up a step above 85 %, to the top above 95 %, down below 60 %. Voltage before
+the clock going up, after it going down. The SoC thermal level caps it (1: 534 MHz, 2:
+350 MHz). A failed relock parks the core on TOP 400 MHz. a3gpu_dvfs=0 keeps the boot rate.
+The PMIC rail setter is shared with the CPU governor (0435).
+
+---
+diff --git a/bsd/dev/a3xelte_thermal.c b/bsd/dev/a3xelte_thermal.c
+index f495e20..9591980 100644
+--- a/bsd/dev/a3xelte_thermal.c
++++ b/bsd/dev/a3xelte_thermal.c
+@@ -64,6 +64,13 @@ static vm_offset_t a3h_tmu, a3h_cmu;
+ static uint32_t a3h_hot = 70, a3h_log_s = 60;
+ static int a3h_trim = 50, a3h_chan;
+ static unsigned a3h_level;      /* thermal: 0 none, 1 cap 500 MHz, 2 cap 300 MHz */
++/* 0436: the GPU DVFS (A5XELTEGPU.cpp) caps its clock by the same SoC thermal level */
++unsigned a3xelte_thermal_level(void);
++unsigned
++a3xelte_thermal_level(void)
++{
++	return a3h_level;
++}
+ 
+ /* Samsung table_cpu (p, m, s), highest first */
+ static const struct { uint16_t mhz, p, m, s; } a3f_tab[] = {
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index ac4e7c8..a8efe4c 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -537,12 +537,27 @@ a3c_mux(vm_offset_t cmu, unsigned sel)
+ 	return false;
+ }
+ 
++/* 0436: GPU DVFS (A5XELTEGPU.cpp a5g3d_dvfs_tick): BUCK4 "vdd_g3d" (B4CTRL2 0x21), verified. */
++bool a3xelte_gpu_buck4_set(uint8_t sel, bool raising);
++static bool a3p_buck_set(uint8_t reg, uint8_t sel, bool raising);
++bool
++a3xelte_gpu_buck4_set(uint8_t sel, bool raising)
++{
++	return a3p_buck_set(0x21u, sel, raising);
++}
++
+ /* 0435: CPU DVFS for the governor (a3xelte_thermal.c): set BUCK2 (B2CTRL2 0x1d) to sel and
+  * verify. Raising waits for the 12 mV/us ramp (DTS:710); lowering needs no wait, the frequency
+  * already went down. Returns false if the bus or the write fails (rail unchanged or unknown). */
+ bool a3xelte_cpu_buck2_set(uint8_t sel, bool raising);
+ bool
+ a3xelte_cpu_buck2_set(uint8_t sel, bool raising)
++{
++	return a3p_buck_set(0x1du, sel, raising);
++}
++
++static bool
++a3p_buck_set(uint8_t reg, uint8_t sel, bool raising)
+ {
+ 	uint8_t chk = 0xff;
+ 	bool ok = false;
+@@ -556,7 +571,7 @@ a3xelte_cpu_buck2_set(uint8_t sel, bool raising)
+ 		a3t_wr(gpm0, 0, (con & ~0xffu) | 0x22u);
+ 		delay(100);
+ 		a3p_bus_init();
+-		ok = a3p_write(0x1du, sel) && a3p_read(0x1du, &chk) && chk == sel;
++		ok = a3p_write(reg, sel) && a3p_read(reg, &chk) && chk == sel;
+ 		if (ok && raising) {
+ 			delay(100);     /* <= 437.5 mV at 12 mV/us is < 40 us */
+ 		}
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index 2130acd..f6b3719 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -121,6 +121,141 @@ struct A5G3DWriteValueJob {
+ } __attribute__((packed));
+ static_assert(sizeof(A5G3DWriteValueJob) == 48, "Mali job descriptor size");
+ 
++static uint32_t gA5G3DPllMHz;   /* 0434/0436: G3D_PLL rate in use, 0 = TOP 400 MHz */
++extern "C" bool a3xelte_gpu_buck4_set(uint8_t sel, bool raising);
++extern "C" unsigned a3xelte_thermal_level(void);
++
++/*
++ * 0436: GPU DVFS as the A3's Mali platform code does it (gpu_exynos7580.c DVFS table, PLL
++ * PMS from clk-exynos7580.c table_g3d). Utilisation = GPU job time / wall time over >= 100 ms
++ * windows. The native queue calls the tick with the queue reserved and no job running, so the
++ * clock never changes under a running shader. Up one step above 85 %, to the top above 95 %,
++ * down one step below 60 % (a long idle gap counts as 0 %). Voltage first when going up, after
++ * the clock when going down. The core runs from aclk_g3d_400 while the PLL relocks. Any
++ * failure parks the GPU on TOP 400 MHz and stops DVFS. a3gpu_dvfs=0 keeps the boot rate.
++ */
++static const struct { uint16_t mhz, m, s; uint8_t buck4; } kA5G3DSteps[] = {
++    { 800, 400, 0, 0x70 }, { 734, 367, 0, 0x70 }, { 668, 334, 0, 0x70 }, { 534, 267, 0, 0x60 },
++    { 440, 440, 1, 0x60 }, { 350, 350, 1, 0x60 }, { 266, 266, 1, 0x50 }, { 160, 320, 2, 0x50 },
++};
++static const unsigned kA5G3DStepCount = sizeof(kA5G3DSteps) / sizeof(kA5G3DSteps[0]);
++static int gA5G3DDvfs = -1;
++static unsigned gA5G3DStep, gA5G3DTop;
++static uint8_t gA5G3DBuck4;
++static vm_offset_t gA5G3DDvfsCMU;
++static uint64_t gA5G3DBusyNS, gA5G3DWindowStart, gA5G3DSwitches, gA5G3DStepNS[8], gA5G3DStepAt;
++
++extern "C" void
++a5g3d_dvfs_busy(uint64_t ns)
++{
++    gA5G3DBusyNS += ns;
++}
++
++static bool
++a5g3d_dvfs_wait(uint32_t off, uint32_t mask, uint32_t want)
++{
++    for (unsigned us = 0; us < 10000; ++us) {
++        if ((a5g3d_read32(gA5G3DDvfsCMU, off) & mask) == want)
++            return true;
++        IODelay(1);
++    }
++    return false;
++}
++
++static bool
++a5g3d_dvfs_clock(unsigned i)
++{
++    const vm_offset_t cmu = gA5G3DDvfsCMU;
++    a5g3d_write32(cmu, 0x208, a5g3d_read32(cmu, 0x208) | 1u);          /* core on aclk_g3d_400 */
++    if (!a5g3d_dvfs_wait(0x408, 7u, 2u))
++        return false;
++    const uint32_t con = a5g3d_read32(cmu, 0x100) & ~((0x3ffu << 12) | (0x3fu << 4) | 7u);
++    a5g3d_write32(cmu, 0x000, 13u * 200u);
++    a5g3d_write32(cmu, 0x100, con | (1u << 31) | ((uint32_t)kA5G3DSteps[i].m << 12) | (13u << 4) |
++        kA5G3DSteps[i].s);
++    if (!a5g3d_dvfs_wait(0x100, 1u << 29, 1u << 29))
++        return false;                                                    /* stays on TOP 400 */
++    a5g3d_write32(cmu, 0x208, a5g3d_read32(cmu, 0x208) & ~1u);         /* back to G3D_PLL */
++    return a5g3d_dvfs_wait(0x408, 7u, 1u);
++}
++
++extern "C" void
++a5g3d_dvfs_tick(void)
++{
++    if (gA5G3DDvfs < 0) {
++        int on = 1;
++        PE_parse_boot_argn("a3gpu_dvfs", &on, sizeof(on));
++        gA5G3DDvfs = 0;
++        if (!on || !gA5G3DPllMHz)
++            return;
++        for (unsigned i = 0; i < kA5G3DStepCount; ++i)
++            if (kA5G3DSteps[i].mhz == gA5G3DPllMHz) { gA5G3DStep = gA5G3DTop = i; gA5G3DDvfs = 1; }
++        gA5G3DBuck4 = kA5G3DSteps[gA5G3DStep].buck4;
++        gA5G3DDvfsCMU = ml_io_map(0x11460000, 0x1000);
++        if (!gA5G3DDvfsCMU)
++            gA5G3DDvfs = 0;
++        gA5G3DWindowStart = gA5G3DStepAt = mach_absolute_time();
++        gA5G3DBusyNS = 0;
++        IOLog("A5XELTE G3D DVFS: %s, top %u MHz\n", gA5G3DDvfs ? "on" : "off", gA5G3DPllMHz);
++        return;
++    }
++    if (!gA5G3DDvfs)
++        return;
++    const uint64_t now = mach_absolute_time();
++    uint64_t elapsed = 0;
++    absolutetime_to_nanoseconds(now - gA5G3DWindowStart, &elapsed);
++    if (elapsed < 100000000ull)
++        return;
++    const uint64_t util = elapsed > 1000000000ull ? 0 : gA5G3DBusyNS * 100ull / elapsed;
++    gA5G3DBusyNS = 0;
++    gA5G3DWindowStart = now;
++    /* SoC thermal level (a3xelte_thermal.c, TMU): 1 caps at 534 MHz, 2 at 350 MHz */
++    const unsigned level = a3xelte_thermal_level();
++    unsigned top = gA5G3DTop;
++    if (level >= 2 && top < 5) top = 5;
++    else if (level == 1 && top < 3) top = 3;
++    unsigned next = gA5G3DStep;
++    if (next < top)
++        next = top;
++    else if (util > 95)
++        next = top;
++    else if (util > 85 && next > top)
++        --next;
++    else if (util < 60 && next + 1 < kA5G3DStepCount)
++        ++next;
++    if (next == gA5G3DStep)
++        return;
++    const uint8_t want = kA5G3DSteps[next].buck4;
++    if (want > gA5G3DBuck4) {
++        if (!a3xelte_gpu_buck4_set(want, true))
++            return;                                                      /* try again later */
++        gA5G3DBuck4 = want;
++    }
++    uint64_t at = 0;
++    absolutetime_to_nanoseconds(now - gA5G3DStepAt, &at);
++    gA5G3DStepNS[gA5G3DStep] += at;
++    gA5G3DStepAt = now;
++    if (!a5g3d_dvfs_clock(next)) {
++        a5g3d_write32(gA5G3DDvfsCMU, 0x208, a5g3d_read32(gA5G3DDvfsCMU, 0x208) | 1u);
++        gA5G3DDvfs = 0;
++        IOLog("A5XELTE G3D DVFS: %u MHz switch failed; parked on TOP 400 MHz, DVFS off\n",
++            kA5G3DSteps[next].mhz);
++        return;
++    }
++    gA5G3DStep = next;
++    if (want < gA5G3DBuck4 && a3xelte_gpu_buck4_set(want, false))
++        gA5G3DBuck4 = want;
++    if (++gA5G3DSwitches <= 8 || !(gA5G3DSwitches & 127)) {
++        char hist[128];
++        int o = 0;
++        for (unsigned i = 0; i < kA5G3DStepCount && o < (int)sizeof(hist) - 24; ++i)
++            o += snprintf(hist + o, sizeof(hist) - (size_t)o, " %u:%llu", kA5G3DSteps[i].mhz,
++                gA5G3DStepNS[i] / 1000000ull);
++        IOLog("A5XELTE G3D DVFS: %u MHz at %u uV (util %llu%%, %llu switches); ms at MHz:%s\n",
++            kA5G3DSteps[next].mhz, 400000u + gA5G3DBuck4 * 6250u, util, gA5G3DSwitches, hist);
++    }
++}
++
+ static bool
+ a5g3d_power_cores(IOService *service, vm_offset_t gpu, vm_offset_t cmu)
+ {
+@@ -215,6 +350,8 @@ a5g3d_power_cores(IOService *service, vm_offset_t gpu, vm_offset_t cmu)
+                     locked = false;
+                 }
+             }
++            if (locked)
++                gA5G3DPllMHz = pllMHz;
+             IOLog("A5XELTE G3D: 0434 G3D_PLL %u MHz %s: con0=%08x mux0=%08x mux2=%08x stat=%08x/%08x div=%08x\n",
+                 pllMHz, locked ? "running" : "not used (stays TOP 400)",
+                 a5g3d_read32(cmu, 0x100), a5g3d_read32(cmu, 0x200), a5g3d_read32(cmu, 0x208),
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index d832c05..e19ea61 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -949,6 +949,8 @@ a5g3d_as1_submit(A5G3DAS1Context *ctx,
+     return status;
+ }
+ 
++extern "C" void a5g3d_dvfs_tick(void);
++extern "C" void a5g3d_dvfs_busy(uint64_t ns);
+ #include "A5XELTENativeQueue.inc"
+ 
+ void
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index 52c9c83..cc90772 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -175,6 +175,7 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     if (!a5g3d_queue_acquire_runtime_wait(&owner,&token,&as0,&gpu)) {
+         return kAS1SubmitBusy;
+     }
++    a5g3d_dvfs_tick();   /* 0436: queue reserved, no job running */
+     /* Nominal native poll delay budget is 2s plus MMIO/loop overhead. Existing
+      * typed operations retain their 200ms delay budget; faults stop immediately. */
+     const uint64_t admissionEnd=mach_absolute_time();
+@@ -194,6 +195,7 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+         status=a5g3d_as1_run_job(ctx,gpu,0,r.fragmentOffset,out,
+             &out->fragmentFence,&started,0,200000,UINT32_MAX,true,!clear);
+     const uint64_t jobsEnd=mach_absolute_time();
++    { uint64_t busy=0; absolutetime_to_nanoseconds(jobsEnd-admissionEnd,&busy); a5g3d_dvfs_busy(busy); }
+     if (status==kAS1SubmitCompleted && flushOutput)
+         for (uint32_t i=0;i<4;i++)
+             if ((writes&(1u<<i)) && ctx->surface[i]->memory->performOperation(
