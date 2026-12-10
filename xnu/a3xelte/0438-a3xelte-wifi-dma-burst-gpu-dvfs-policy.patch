@@ -1,0 +1,101 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0438: Wi-Fi IDMAC burst length as Linux; GPU DVFS jumps to the top at 80 %, drops only after 1 s idle
+
+Boot 42: the 40-byte firmware tail DMA (0434) still never completed (descriptor owned, rint
+0x1c). Linux's dw_mci_idmac_init leaves BMOD PBL = 1 (0x100) and starts with BMOD 0x182; S-Boot
+leaves PBL = 3 (0x300) and we kept it. Linux mode now sets PBL 1.
+
+Boot 42's GPU DVFS sat at 266 MHz with 88-92 % load and dropped to 160 MHz between frames
+(idle power-off 100 ms after each release at ~10 fps). Now: 80 % load = top step, 60 % = one
+up, below 40 % = one down; the shader cores still power off after 100 ms but the clock only
+drops after 1 s without GPU work.
+
+---
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 15d0fdc..e4c618f 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -922,7 +922,15 @@ w_dma_xfer(bool write, unsigned fn, uint32_t arg, uint8_t *buf, uint32_t n, uint
+ 	w_wr(w_mmc, M_BLKSIZ, blksz);
+ 	w_wr(w_mmc, M_BYTCNT, n);
+ 	w_wr(w_mmc, M_CTRL, w_rd(w_mmc, M_CTRL) | MC_DMA_ENABLE | MC_USE_IDMAC);
+-	w_wr(w_mmc, M_BMOD, w_rd(w_mmc, M_BMOD) | MB_DE | MB_FB);
++	if (w_linux) {
++		/* 0438: Linux dw_mci_idmac_init leaves PBL = 1 (4 transfers, BMOD 0x100) and starts
++		 * with BMOD 0x182 (traced for the 40-byte tail). S-Boot leaves PBL = 3 (BMOD 0x300):
++		 * 16-transfer bursts. 2 KiB blocks finished with it; the 40-byte write never did
++		 * (boot 42: descriptor still owned, rint 0x1c). */
++		w_wr(w_mmc, M_BMOD, (w_rd(w_mmc, M_BMOD) & ~(7u << 8)) | (1u << 8) | MB_DE | MB_FB);
++	} else {
++		w_wr(w_mmc, M_BMOD, w_rd(w_mmc, M_BMOD) | MB_DE | MB_FB);
++	}
+ 	__builtin_arm_dsb(0xf);
+ 	if (w_linux) {
+ 		w_wr(w_mmc, 0x084u, 1u);                              /* 0432: PLDMND, as Linux */
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index 7f14783..dc76336 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -218,11 +218,13 @@ a5g3d_dvfs_tick(void)
+     unsigned next = gA5G3DStep;
+     if (next < top)
+         next = top;
+-    else if (util > 95)
++    /* 0438: boot 42 sat at 266 MHz with 88-92 % load (one step per window up to 95 %):
++     * jump to the top at 80 %, one step up from 60 %, one down below 40 %. */
++    else if (util >= 80)
+         next = top;
+-    else if (util > 85 && next > top)
++    else if (util >= 60 && next > top)
+         --next;
+-    else if (util < 60 && next + 1 < kA5G3DStepCount)
++    else if (util < 40 && next + 1 < kA5G3DStepCount)
+         ++next;
+     if (next == gA5G3DStep)
+         return;
+@@ -472,6 +474,7 @@ static thread_call_t gA5G3DIdleCall;
+ static volatile uint32_t gA5G3DCoresOff;
+ static int gA5G3DIdleOn = -1;
+ static bool gA5G3DIdleCaller;
++static uint64_t gA5G3DLastRelease;
+ static uint64_t gA5G3DIdleOffs, gA5G3DIdleWakes;
+ extern "C" void a5g3d_dvfs_idle(void);
+ 
+@@ -505,7 +508,7 @@ bool a5g3d_queue_release(IOService *owner, uint64_t token);
+ static void
+ a5g3d_idle_fire(thread_call_param_t, thread_call_param_t)
+ {
+-    if (gA5G3DIdleOn != 1 || gA5G3DCoresOff || !gA5G3DQueueOwner)
++    if (gA5G3DIdleOn != 1 || !gA5G3DQueueOwner)
+         return;
+     uint64_t token = 0; IOBufferMemoryDescriptor *backing = nullptr; vm_offset_t gpu = 0;
+     gA5G3DIdleCaller = true;
+@@ -515,8 +518,19 @@ a5g3d_idle_fire(thread_call_param_t, thread_call_param_t)
+         return;                         /* busy: the next release re-arms */
+     }
+     const uint32_t mask = a5g3d_read32(gpu, 0x100);
+-    if (!a5g3d_read32(gpu, 0x1010) && !a5g3d_read32(gpu, 0x1824) && !a5g3d_read32(gpu, 0x18a4)) {
++    /* 0438: cores off after 100 ms (1 us to wake), but the clock only drops after 1 s idle:
++     * boot 42 dropped to 160 MHz between frames at ~10 fps. */
++    uint64_t since = 0;
++    absolutetime_to_nanoseconds(mach_absolute_time() - gA5G3DLastRelease, &since);
++    if (since >= 1000000000ull)
+         a5g3d_dvfs_idle();
++    else if (gA5G3DIdleCall) {
++        uint64_t deadline = 0;
++        clock_interval_to_deadline(1000 - (uint32_t)(since / 1000000ull), kMillisecondScale, &deadline);
++        thread_call_enter_delayed(gA5G3DIdleCall, deadline);
++    }
++    if (!gA5G3DCoresOff && !a5g3d_read32(gpu, 0x1010) && !a5g3d_read32(gpu, 0x1824) &&
++        !a5g3d_read32(gpu, 0x18a4)) {
+         a5g3d_write32(gpu, 0x1c0, mask);
+         unsigned us = 0;
+         for (; us < 5000 && ((a5g3d_read32(gpu, 0x140) & mask) || (a5g3d_read32(gpu, 0x200) & mask)); ++us)
+@@ -539,6 +553,7 @@ a5g3d_idle_arm(void)
+     }
+     if (gA5G3DIdleOn != 1 || !gA5G3DIdleCall || gA5G3DIdleCaller)
+         return;
++    gA5G3DLastRelease = mach_absolute_time();
+     uint64_t deadline = 0;
+     clock_interval_to_deadline(100, kMillisecondScale, &deadline);
+     thread_call_enter_delayed(gA5G3DIdleCall, deadline);
