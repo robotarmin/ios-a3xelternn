@@ -396,3 +396,7 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
 - Runner options discussed: Intel queue can stall for an hour+. Owner is considering a self-hosted
   runner (2015 MacBook Pro with OpenCore Legacy Patcher + Sequoia + Xcode 26.3, the CI toolchain;
   or a macOS VM). Not set up.
+- 2026-12-10 20:50: userland run 48627757565 green; ios-midgard-plugin downloaded to out/plugin-48627757565
+  (SHA256SUMS ok). Payload regenerated with it plus the three --trim-job entries -> patch 0451 (commit 696cfae;
+  applies on 0445+0446-0450, verified with git apply --check). Kernel: xnu.yml run 48632680348 (macos-15-intel,
+  0442-0451) started. Next: when green, build boot 45 with the boot 44 cmdline, flash BOOT p10, read the USB log live.
