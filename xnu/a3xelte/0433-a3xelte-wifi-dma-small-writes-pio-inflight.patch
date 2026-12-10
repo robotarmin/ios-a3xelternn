@@ -1,0 +1,65 @@
+a3xelte 0433: Wi-Fi small writes as Linux: DMA from 8 bytes, PIO fed while the command runs
+
+Boot 40: with the Linux bus (0432) CMD53 writes land (register and RAM tests ok) and the
+whole firmware went in by DMA, but the 36-byte PIO tail before 0x59564 failed (R5 ERROR),
+as did the 64-byte PIO retry. Linux (dw_mci_pre_dma_transfer) uses DMA for any write of
+>= 4 bytes with an aligned block size (traced: 40-byte writes by DMA, FIFOTH 0x10030004),
+and its TXDR interrupt feeds PIO data before CMD_DONE. Both now in a3wifi_linux mode.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index f4087e6..7a00790 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -257,6 +257,12 @@ w_set_clk(uint32_t div)
+ }
+ 
+ /* One command without data. Returns 0, ETIMEDOUT (no response) or EIO. */
++/* 0433: PIO write data fed while the command is still in flight, as Linux's TXDR interrupt
++ * does (boot 40: multi-unit PIO writes fed only after CMD_DONE failed with R5 ERROR). */
++static const uint8_t *w_pio_buf;
++static uint32_t w_pio_n, *w_pio_put;
++static void w_fill(const uint8_t *buf, uint32_t n, uint32_t *put);
++
+ static int
+ w_cmd(uint32_t idx, uint32_t arg, uint32_t flags, uint32_t *resp)
+ {
+@@ -269,7 +275,13 @@ w_cmd(uint32_t idx, uint32_t arg, uint32_t flags, uint32_t *resp)
+ 	}
+ 	uint64_t d = w_deadline(100);
+ 	uint32_t r;
++	if (w_pio_buf) {
++		w_fill(w_pio_buf, w_pio_n, w_pio_put);
++	}
+ 	while (!((r = w_rd(w_mmc, M_RINTSTS)) & I_CD)) {
++		if (w_pio_buf) {
++			w_fill(w_pio_buf, w_pio_n, w_pio_put);
++		}
+ 		if (mach_absolute_time() > d) {
+ 			printf("A3XELTE WIFI: CMD%u no CMD_DONE rint=%#x\n", idx, r);
+ 			return ETIMEDOUT;
+@@ -1065,7 +1077,10 @@ w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t
+ 	}
+ 	uint32_t arg = (1u << 31) | ((fn & 7u) << 28) | (1u << 26) | ((addr & 0x1ffffu) << 9) |
+ 	    (bsz ? ((1u << 27) | ((n / bsz) & 0x1ffu)) : (n & 0x1ffu));
+-	if (w_dma_fits(n, bsz ? bsz : n)) {
++	if (w_dma_fits(n, bsz ? bsz : n) ||
++	    (w_linux && w_dma_on && n >= 8u && n <= W_DMA_MAX && !(n & 3u) && !((bsz ? bsz : n) & 3u))) {
++		/* 0433: Linux (dw_mci_pre_dma_transfer) takes DMA for every write of >= 4 bytes with
++		 * an aligned block size; boot 40's 36-byte PIO firmware tail failed. */
+ 		return w_dma_xfer(true, fn, arg, (uint8_t *)(uintptr_t)buf, n, bsz ? bsz : n);
+ 	}
+ 	/* 0429: boot 34b: CMD53 writes deliver the FIFO's previous contents (the last read's data),
+@@ -1098,7 +1113,13 @@ w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t
+ 		    "after %u bytes (STATUS %#x)\n", fn, addr, n, ctrl0, bmod0, w_rd(w_mmc, M_CTRL), w_rd(w_mmc, M_BMOD),
+ 		    (st_before >> 17) & 0x1fffu, (w_rd(w_mmc, M_STATUS) >> 17) & 0x1fffu, put, w_rd(w_mmc, M_STATUS));
+ 	}
++	if (w_linux) {
++		w_pio_buf = buf;
++		w_pio_n = n;
++		w_pio_put = &put;
++	}
+ 	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (1u << 10), &r);
++	w_pio_buf = NULL;
+ 	w_last_r5 = r;
+ 	w_last_rint = 0;
+ 	if (e) {
