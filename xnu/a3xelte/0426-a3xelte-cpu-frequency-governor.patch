@@ -1,0 +1,395 @@
+a3xelte: CPU frequency governor (load-based PLL steps 200-800 MHz) with thermal cap
+
+Owner: "a full cpu governor is needed that manages multiple frequencies and idling".
+Every 100 ms the busiest CPU's load (processor_cpu_load_info) picks a step from Samsung's
+table_cpu (schedutil style: cur * load / 75 %, top above 90 %, down after two low samples).
+A change runs the CPU at /4 on the bus PLL while the CPU PLL relocks, then switches back.
+Boot 33's PLL 0xa00f8041 is table_cpu's 800 MHz (p 4, m 248, s 1; the old log decoded the
+wrong fields and printed 0 MHz). The CPU voltage (S2MPU03 BUCK2) is not changed yet, so the
+top step is the boot frequency. Thermal levels cap it at 500 / 300 MHz. Logs frequency,
+load and seconds per step every a3thermal_log seconds. a3cpufreq=0, a3cpu_max, a3cpu_min.
+
+diff --git a/bsd/dev/a3xelte_thermal.c b/bsd/dev/a3xelte_thermal.c
+index e4f184c..18f2214 100644
+--- a/bsd/dev/a3xelte_thermal.c
++++ b/bsd/dev/a3xelte_thermal.c
+@@ -1,5 +1,16 @@
+ /*
+- * SM-A310F (a3xelte): CPU thermal throttling under XNU.
++ * SM-A310F (a3xelte): CPU frequency governor and thermal throttling under XNU.
++ *
++ * 0426 (owner: "a full cpu governor is needed that manages multiple frequencies and idling"):
++ * every 100 ms the busiest CPU's load (XNU's per-processor user/system/idle times) picks the
++ * CPU PLL frequency, schedutil style (next = cur * load / 75 %, straight to the top above
++ * 90 %, down only after two low samples). Frequencies come from Samsung's table_cpu
++ * (clk-exynos7580.c: 4/248/1 = 800 MHz ... 4/240/3 = 200 MHz). A change runs the CPU at /4
++ * on the bus PLL (MUX_SEL_CPU_2 bit 0) while the CPU PLL relocks, then switches back, so the
++ * clock never exceeds the old one during the change. Boot 33 decoded the boot loader's PLL
++ * (0xa00f8041) as 800 MHz; the CPU voltage (S2MPU03 BUCK2) is not touched yet, so the top
++ * stays at the boot frequency, whose voltage covers every lower step. Idle CPUs already
++ * wait in WFI (clock gated). The thermal steps below cap the governor's top frequency.
+  *
+  * The phone gets very hot in iOS (owner, 2026-12-10): XNU never lowers the CPU clock, so the
+  * cluster stays at the boot loader's frequency. This thread reads the CPU temperature every
+@@ -12,11 +23,14 @@
+  *  - TMU (CPU) at 0x10030000 (exynos7580.dtsi:554-558): TRIMINFO 0x00 (bits 7:0 = 25 C code),
+  *    CONTROL 0x20 (bit 0 core enable), CURRENT_TEMP 0x40 (bits 7:0). One-point trimming:
+  *    T = code - trim25 + 25; trim25 0 -> efuse default 50 (exynos_tmu_data.c:540-549).
+- *  - CMU_CPU 0x10900000: CPU_PLL_CON0 0x100 (M 25:16, P 13:8, S 2:0, 26 MHz input),
++ *  - CMU_CPU 0x10900000: CPU_PLL_CON0 0x100 (pll_2555x: M 21:12, P 9:4, S 2:0, enable 31,
++ *    locked 29, 26 MHz input), MUX_SEL_CPU_2 0x208 / MUX_STAT_CPU_2 0x408 (bit 0: CPU PLL or
++ *    bus PLL user mux),
+  *    DIV_CPU_0 0x600 (bits 3:0 DIV_CPU1, 7:4 DIV_CPU2, ...), DIV_STAT_CPU_0 0x700
+  *    (regs-clock-exynos7580.h:99-115; exynos-smp-cpufreq.c apll_freq[] keeps both at 0).
+  *
+- * Boot-args: a3thermal=0 disables; a3thermal_hot=<C> first throttle step (default 70, below
++ * Boot-args: a3cpufreq=0 keeps the boot frequency (thermal steps only); a3cpu_max=<MHz>,
++ * a3cpu_min=<MHz> (default 200) bound the governor; a3thermal=0 disables everything; a3thermal_hot=<C> first throttle step (default 70, below
+  * Linux's 76 because the owner finds the phone too hot); a3thermal_log=<s> logs the
+  * temperature every <s> seconds (default 60).
+  */
+@@ -26,23 +40,42 @@
+ #include <kern/thread.h>
+ #include <kern/clock.h>
+ #include <pexpert/pexpert.h>
++#include <mach/machine.h>
++#include <libkern/libkern.h>
+ 
+ extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+ extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
+ extern void thread_deallocate(thread_t);
+ extern int hz;
++extern processor_t processor_array[];
++extern void processor_cpu_load_info(processor_t processor, natural_t ticks[CPU_STATE_MAX]);
+ 
+ #define A3H_TMU_PA      0x10030000u
+ #define A3H_CMU_CPU_PA  0x10900000u
+ #define A3H_PLL_CON0    0x100u
++#define A3H_MUX_SEL2    0x208u
++#define A3H_MUX_STAT2   0x408u
+ #define A3H_DIV_CPU0    0x600u
+ #define A3H_DIV_STAT0   0x700u
++#define A3H_NCPU        8
+ 
+ static vm_offset_t a3h_tmu, a3h_cmu;
+ static uint32_t a3h_hot = 70, a3h_log_s = 60;
+ static int a3h_trim = 50, a3h_chan;
+-static unsigned a3h_level;      /* 0 full speed, 1 half, 2 quarter */
+-static uint32_t a3h_pll_mhz;
++static unsigned a3h_level;      /* thermal: 0 none, 1 cap 500 MHz, 2 cap 300 MHz */
++
++/* Samsung table_cpu (p, m, s), highest first */
++static const struct { uint16_t mhz, p, m, s; } a3f_tab[] = {
++	{ 1500, 4, 230, 0 }, { 1400, 4, 216, 0 }, { 1300, 4, 200, 0 }, { 1200, 4, 368, 1 },
++	{ 1100, 4, 340, 1 }, { 1000, 4, 308, 1 }, { 900, 4, 276, 1 }, { 800, 4, 248, 1 },
++	{ 700, 4, 216, 1 }, { 600, 4, 368, 2 }, { 500, 4, 312, 2 }, { 400, 4, 248, 2 },
++	{ 300, 4, 368, 3 }, { 200, 4, 240, 3 },
++};
++#define A3F_N (sizeof(a3f_tab) / sizeof(a3f_tab[0]))
++static unsigned a3f_cur, a3f_top, a3f_bottom;     /* table indices (0 = fastest) */
++static uint32_t a3f_switches, a3f_fail;
++static uint64_t a3f_res[A3F_N];                   /* 100 ms samples spent at each step */
++static bool a3f_on, a3f_hard, a3f_divok;   /* hard: stuck on the bus PLL, hands off */
+ 
+ static uint32_t
+ a3h_rd(vm_offset_t base, uint32_t off)
+@@ -66,50 +99,206 @@ a3h_temp(void)
+ 	return (int)(a3h_rd(a3h_tmu, 0x40) & 0xffu) - a3h_trim + 25;
+ }
+ 
+-/* DIV_CPU1 (bits 3:0): 0 = /1, 1 = /2, 3 = /4 for the whole CPU clock tree below the PLL. */
++static uint32_t
++a3f_pll_mhz(uint32_t con0)
++{
++	uint32_t m = (con0 >> 12) & 0x3ffu, p = (con0 >> 4) & 0x3fu, s = con0 & 7u;
++	return p ? (26u * m / p) >> s : 0;
++}
++
++static bool
++a3f_wait(uint32_t off, uint32_t mask, uint32_t want)
++{
++	for (int i = 0; i < 5000; i++) {
++		if ((a3h_rd(a3h_cmu, off) & mask) == want) {
++			return true;
++		}
++		delay(1);
++	}
++	return false;
++}
++
+ static void
+-a3h_set_level(unsigned level, int t)
++a3f_div(uint32_t d)
+ {
+-	static const uint32_t div[3] = { 0, 1, 3 };
+-	if (level == a3h_level) {
+-		return;
++	a3h_wr(a3h_cmu, A3H_DIV_CPU0, (a3h_rd(a3h_cmu, A3H_DIV_CPU0) & ~0xfu) | d);
++	(void)a3f_wait(A3H_DIV_STAT0, 0xfu, 0);
++}
++
++/* Change the CPU PLL to table step i: /4 on the bus PLL while the CPU PLL relocks. */
++static bool
++a3f_set(unsigned i)
++{
++	if (i == a3f_cur) {
++		return true;
+ 	}
+-	uint32_t v = (a3h_rd(a3h_cmu, A3H_DIV_CPU0) & ~0xfu) | div[level];
+-	a3h_wr(a3h_cmu, A3H_DIV_CPU0, v);
+-	for (int i = 0; i < 1000 && (a3h_rd(a3h_cmu, A3H_DIV_STAT0) & 0x0fffffffu); i++) {
+-		delay(1);
++	uint32_t old = a3h_rd(a3h_cmu, A3H_PLL_CON0);
++	uint32_t pms = ((uint32_t)a3f_tab[i].m << 12) | ((uint32_t)a3f_tab[i].p << 4) | a3f_tab[i].s;
++	uint32_t want = (old & ~((0x3ffu << 12) | (0x3fu << 4) | 7u)) | pms;
++	bool ok = true;
++	a3f_div(3);
++	a3h_wr(a3h_cmu, A3H_MUX_SEL2, a3h_rd(a3h_cmu, A3H_MUX_SEL2) | 1u);
++	if (!a3f_wait(A3H_MUX_STAT2, 7u, 2u)) {
++		/* the CPU is still on its PLL: do not touch the PLL, undo */
++		a3h_wr(a3h_cmu, A3H_MUX_SEL2, a3h_rd(a3h_cmu, A3H_MUX_SEL2) & ~1u);
++		(void)a3f_wait(A3H_MUX_STAT2, 7u, 1u);
++		a3f_div(0);
++		printf("A3XELTE CPUFREQ: bus PLL mux did not switch (stat %#x); governor off\n",
++		    a3h_rd(a3h_cmu, A3H_MUX_STAT2));
++		a3f_fail++;
++		a3f_on = false;
++		return false;
++	}
++	a3h_wr(a3h_cmu, A3H_PLL_CON0, want);
++	if (!a3f_wait(A3H_PLL_CON0, 1u << 29, 1u << 29)) {
++		printf("A3XELTE CPUFREQ: PLL %#x did not lock; back to %#x\n", want, old);
++		a3h_wr(a3h_cmu, A3H_PLL_CON0, old);
++		ok = a3f_wait(A3H_PLL_CON0, 1u << 29, 1u << 29);
++		a3f_fail++;
++		if (!ok) {
++			/* stay on the bus PLL at /4: slow but running */
++			printf("A3XELTE CPUFREQ: old PLL setting did not lock either; staying on the bus PLL\n");
++			a3f_on = false;
++			a3f_hard = true;
++			return false;
++		}
++		i = a3f_cur;
++		ok = false;
++	}
++	a3h_wr(a3h_cmu, A3H_MUX_SEL2, a3h_rd(a3h_cmu, A3H_MUX_SEL2) & ~1u);
++	(void)a3f_wait(A3H_MUX_STAT2, 7u, 1u);
++	a3f_div(0);
++	a3f_cur = i;
++	a3f_switches++;
++	return ok;
++}
++
++/* Busiest CPU's load in percent over the last period (-1 before the first sample). */
++static int
++a3f_load(int *avg)
++{
++	static natural_t last[A3H_NCPU][CPU_STATE_MAX];
++	static bool have;
++	int max = 0, sum = 0, n = 0;
++	for (unsigned c = 0; c < A3H_NCPU; c++) {
++		processor_t pr = processor_array[c];
++		if (!pr) {
++			continue;
++		}
++		natural_t t[CPU_STATE_MAX] = { 0 };
++		processor_cpu_load_info(pr, t);
++		natural_t busy = (t[CPU_STATE_USER] - last[c][CPU_STATE_USER]) +
++		    (t[CPU_STATE_SYSTEM] - last[c][CPU_STATE_SYSTEM]);
++		natural_t idle = t[CPU_STATE_IDLE] - last[c][CPU_STATE_IDLE];
++		memcpy(last[c], t, sizeof(t));
++		if (busy + idle == 0) {
++			continue;
++		}
++		int l = (int)(busy * 100u / (busy + idle));
++		max = l > max ? l : max;
++		sum += l;
++		n++;
++	}
++	*avg = n ? sum / n : 0;
++	if (!have) {
++		have = true;
++		return -1;
+ 	}
+-	printf("A3XELTE THERMAL: %d C -> CPU %u MHz (level %u, DIV_CPU_0 %#x)\n", t,
+-	    a3h_pll_mhz / (div[level] + 1u), level, a3h_rd(a3h_cmu, A3H_DIV_CPU0));
+-	a3h_level = level;
++	return max;
++}
++
++static unsigned
++a3f_index_for(uint32_t mhz)
++{
++	/* slowest step at or above mhz, within [top, bottom] */
++	unsigned i = a3f_bottom;
++	while (i > a3f_top && a3f_tab[i].mhz < mhz) {
++		i--;
++	}
++	return i;
+ }
+ 
+ static void
+ a3h_thread(__unused void *arg, __unused wait_result_t wr)
+ {
+-	uint32_t n = 0;
++	uint32_t n = 0, low = 0;
++	int t = a3h_temp(), lmax = 0, lavg = 0;
++	uint64_t lsum = 0, lcnt = 0;
+ 	for (;; n++) {
+-		int t = a3h_temp();
+-		unsigned want = a3h_level;
+-		/* steps: hot -> 1/2, hot+10 -> 1/4; 8 C hysteresis down */
+-		if (t >= (int)a3h_hot + 10) {
+-			want = 2;
+-		} else if (t >= (int)a3h_hot) {
+-			want = want > 1 ? want : 1;
++		if ((n % 20u) == 0) {            /* temperature every 2 s */
++			t = a3h_temp();
++			unsigned want = a3h_level;
++			if (t >= (int)a3h_hot + 10) {
++				want = 2;
++			} else if (t >= (int)a3h_hot) {
++				want = want > 1 ? want : 1;
++			}
++			if (want == 2 && t < (int)a3h_hot + 2) {
++				want = 1;
++			}
++			if (want == 1 && t < (int)a3h_hot - 8) {
++				want = 0;
++			}
++			if (t > -20 && t < 150 && want != a3h_level) {
++				printf("A3XELTE THERMAL: %d C -> level %u\n", t, want);
++				a3h_level = want;
++			}
+ 		}
+-		if (want == 2 && t < (int)a3h_hot + 2) {
+-			want = 1;
++		unsigned cap = a3f_top;
++		if (a3h_level) {
++			unsigned c = a3f_index_for(a3h_level == 1 ? 500 : 300);
++			cap = c > cap ? c : cap;
+ 		}
+-		if (want == 1 && t < (int)a3h_hot - 8) {
+-			want = 0;
++		int l = a3f_load(&lavg);
++		if (l >= 0) {
++			lmax = l;
++			lsum += (uint64_t)l;
++			lcnt++;
+ 		}
+-		if (t > -20 && t < 150) {      /* ignore implausible codes */
+-			a3h_set_level(want, t);
++		if (a3f_on && l >= 0) {
++			unsigned next;
++			if (l >= 90) {
++				next = cap;
++			} else {
++				next = a3f_index_for((uint32_t)a3f_tab[a3f_cur].mhz * (uint32_t)l / 75u);
++			}
++			next = next < cap ? cap : next;
++			if (a3f_cur < cap) {
++				low = 0;                  /* above the thermal cap: down now */
++			} else if (next > a3f_cur) {
++				if (++low < 2) {
++					next = a3f_cur;   /* otherwise down only after two low samples */
++				} else {
++					low = 0;
++				}
++			} else {
++				low = 0;
++			}
++			(void)a3f_set(next);
++		} else if (!a3f_on && !a3f_hard && a3f_divok) {
++			/* governor off: thermal caps with the divider only */
++			static uint32_t lastdiv;
++			uint32_t d = a3h_level == 2 ? 3u : a3h_level == 1 ? 1u : 0u;
++			if (d != lastdiv) {
++				a3f_div(d);
++				lastdiv = d;
++			}
+ 		}
+-		if (a3h_log_s && (n % ((a3h_log_s + 1) / 2)) == 0) {
+-			printf("A3XELTE THERMAL: CPU %d C, level %u\n", t, a3h_level);
++		a3f_res[a3f_cur]++;
++		if (a3h_log_s && (n % (a3h_log_s * 10u)) == 0) {
++			char hist[160];
++			int o = 0;
++			for (unsigned i = a3f_top; i <= a3f_bottom && o < (int)sizeof(hist) - 16; i++) {
++				o += snprintf(hist + o, sizeof(hist) - (size_t)o, " %u:%llu", a3f_tab[i].mhz,
++				    a3f_res[i] / 10u);
++			}
++			printf("A3XELTE CPUFREQ: %u MHz (PLL %u), CPU %d C, thermal level %u, load now %d%% avg %d%% "
++			    "mean %llu%%, %u switches %u failed; seconds at MHz:%s\n",
++			    a3f_tab[a3f_cur].mhz, a3f_pll_mhz(a3h_rd(a3h_cmu, A3H_PLL_CON0)), t, a3h_level, lmax,
++			    lavg, lcnt ? lsum / lcnt : 0, a3f_switches, a3f_fail, hist);
++			lsum = lcnt = 0;
+ 		}
+-		(void)tsleep(&a3h_chan, PZERO, "a3therm", hz * 2);
++		(void)tsleep(&a3h_chan, PZERO, "a3cpufreq", hz / 10 > 0 ? hz / 10 : 1);
+ 	}
+ }
+ 
+@@ -119,7 +308,7 @@ void
+ a3xelte_thermal_start(void)
+ {
+ 	static int started;
+-	uint32_t enable = 1;
++	uint32_t enable = 1, gov = 1, maxmhz = 0, minmhz = 200;
+ 	thread_t thread;
+ 
+ 	if (started) {
+@@ -129,6 +318,9 @@ a3xelte_thermal_start(void)
+ 	(void)PE_parse_boot_argn("a3thermal", &enable, sizeof(enable));
+ 	(void)PE_parse_boot_argn("a3thermal_hot", &a3h_hot, sizeof(a3h_hot));
+ 	(void)PE_parse_boot_argn("a3thermal_log", &a3h_log_s, sizeof(a3h_log_s));
++	(void)PE_parse_boot_argn("a3cpufreq", &gov, sizeof(gov));
++	(void)PE_parse_boot_argn("a3cpu_max", &maxmhz, sizeof(maxmhz));
++	(void)PE_parse_boot_argn("a3cpu_min", &minmhz, sizeof(minmhz));
+ 	if (!enable) {
+ 		printf("A3XELTE THERMAL: disabled by a3thermal=0\n");
+ 		return;
+@@ -148,13 +340,37 @@ a3xelte_thermal_start(void)
+ 		a3h_wr(a3h_tmu, 0x20, (ctl & ~((0x1fu << 24) | (0xfu << 8))) | (16u << 24) | (5u << 8) | 1u);
+ 		delay(1000);
+ 	}
+-	uint32_t pll = a3h_rd(a3h_cmu, A3H_PLL_CON0);
+-	uint32_t m = (pll >> 16) & 0x3ffu, p = (pll >> 8) & 0x3fu, s = pll & 7u;
+-	a3h_pll_mhz = p ? (26u * m / p) >> s : 0;
+-	uint32_t div0 = a3h_rd(a3h_cmu, A3H_DIV_CPU0);
+-	a3h_level = (div0 & 0xfu) == 0 ? 0 : (div0 & 0xfu) == 1 ? 1 : 2;
+-	printf("A3XELTE THERMAL: TMU trim %#x ctl %#x -> %#x, CPU %d C; CPU PLL %#x = %u MHz, DIV_CPU_0 %#x; "
+-	    "throttle at %u C\n", trim, ctl, a3h_rd(a3h_tmu, 0x20), a3h_temp(), pll, a3h_pll_mhz, div0, a3h_hot);
++	uint32_t pll = a3h_rd(a3h_cmu, A3H_PLL_CON0), div0 = a3h_rd(a3h_cmu, A3H_DIV_CPU0);
++	uint32_t boot = a3f_pll_mhz(pll);
++	/* the boot step: the table entry with the boot loader's exact PMS */
++	int bi = -1;
++	for (unsigned i = 0; i < A3F_N; i++) {
++		uint32_t pms = ((uint32_t)a3f_tab[i].m << 12) | ((uint32_t)a3f_tab[i].p << 4) | a3f_tab[i].s;
++		if ((pll & ((0x3ffu << 12) | (0x3fu << 4) | 7u)) == pms) {
++			bi = (int)i;
++		}
++	}
++	printf("A3XELTE THERMAL: TMU trim %#x ctl %#x -> %#x, CPU %d C; CPU PLL %#x = %u MHz (table step %d), "
++	    "DIV_CPU_0 %#x, MUX_SEL_CPU_2 %#x STAT %#x; throttle at %u C\n", trim, ctl, a3h_rd(a3h_tmu, 0x20),
++	    a3h_temp(), pll, boot, bi, div0, a3h_rd(a3h_cmu, A3H_MUX_SEL2), a3h_rd(a3h_cmu, A3H_MUX_STAT2), a3h_hot);
++	a3f_cur = bi >= 0 ? (unsigned)bi : 0;
++	a3f_bottom = A3F_N - 1;
++	a3f_top = a3f_cur;      /* no voltage control yet: never above the boot frequency */
++	if (maxmhz) {
++		unsigned i = a3f_bottom;
++		while (i > a3f_top && a3f_tab[i - 1].mhz <= maxmhz) {
++			i--;
++		}
++		a3f_top = i;
++	}
++	while (a3f_bottom > a3f_top && a3f_tab[a3f_bottom].mhz < minmhz) {
++		a3f_bottom--;
++	}
++	a3f_divok = !(div0 & 0xfu) && !(a3h_rd(a3h_cmu, A3H_MUX_SEL2) & 1u);
++	a3f_on = gov && bi >= 0 && !(div0 & 0xfu) && !(a3h_rd(a3h_cmu, A3H_MUX_SEL2) & 1u) &&
++	    (pll & (1u << 31)) && (pll & (1u << 29));
++	printf("A3XELTE CPUFREQ: governor %s, %u-%u MHz, 100 ms samples, target load 75%%\n",
++	    a3f_on ? "on" : "off", a3f_tab[a3f_bottom].mhz, a3f_tab[a3f_top].mhz);
+ 	if (kernel_thread_start(a3h_thread, NULL, &thread) != KERN_SUCCESS) {
+ 		printf("A3XELTE THERMAL: thread start failed\n");
+ 		return;
