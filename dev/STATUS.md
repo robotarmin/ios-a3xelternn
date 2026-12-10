@@ -412,3 +412,8 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
   storage -> every command buffer threw -> backboardd and SpringBoard sig 6, SpringBoard re-exec'd. Preceded by dynamic
   shader uploads (fixed_frag_lph_cph). Guess (unverified): stale CPU-cached shader/job bytes seen by the GPU with 0447
   a5cache=1 or 0448 in-place (no kernel copy). Test without a rebuild: cmdline + a5cache=0, then a5inplace=0.
+- Boot 45 SYSTEM ring pulled (`hwlogs/boot45-sys/system_log.txt`, read only). **Wi-Fi firmware loads on hardware**: written
+  in 39 ms (179 DMA transfers), readback ok, ARM released, HT clock, F2 ready, firmware 7.119.13 banner, scan: 6 APs;
+  join (WPA2-PSK): AUTH/JOIN/SET_SSID status 0, pairwise + group key installed, but never link up (no LINK up / ASSOC
+  event), 22 s timeout -> DISASSOC reason 8. Open: why the firmware never reports link after the host 4-way.
+- Boot 46 written 2026-12-10 21:16: BOOT `18896516…` = boot 45 kernel, cmdline + `a5cache=0` (tests the GPU hang theory).
