@@ -1,0 +1,108 @@
+a3xelte: charger: cable presence from VBUS, "not charging" while the level falls, USB limit
+
+Boot 32 (0418): charger, MUIC and fuel gauge all answer; charging state 2 on a PC port
+(SM5504 DEVT1 0x04 = USB, 500 mA input), iOS shows the measured level (23 %). But:
+- after unplugging, iOS still showed charging: whether a cable is in now comes from the
+  charger's input-good bits (STATUS1 3:2); the MUIC only names the cable type;
+- on a 500 mA port the charger charges but iOS draws more and the level falls
+  (23.26 -> 21.94 % in 4 min): report charging only while the gauge level has not fallen
+  over the last minute, like an iPhone's "Not Charging";
+- a3chg_usb_ma=<mA> raises the plain-USB input limit (default 500);
+- before the first sample SweetBattery no longer claims a charger.
+
+diff --git a/bsd/dev/a3xelte_charger.c b/bsd/dev/a3xelte_charger.c
+index 348ac50..bb5a8f7 100644
+--- a/bsd/dev/a3xelte_charger.c
++++ b/bsd/dev/a3xelte_charger.c
+@@ -26,7 +26,8 @@
+  *  - Battery: float voltage 4350 mV, end-of-charge 200 mA; input limits USB 500 mA,
+  *    wall charger 1500 mA (a3xelte_battery_rev01.dtsi:67-69,144).
+  *
+- * Boot-args: a3chg=0 disables this driver; a3chg_ma=<mA> fast-charge current (default 1000,
++ * Boot-args: a3chg=0 disables this driver; a3chg_usb_ma=<mA> input limit on a plain USB port
++ * (default 500, the USB 2.0 limit; many PC ports give 900+); a3chg_ma=<mA> fast-charge current (default 1000,
+  * kept below the Linux 1700 mA because the phone already runs hot in iOS); a3chg_log=N logs
+  * the first N samples (default 30, then only changes).
+  */
+@@ -78,7 +79,7 @@ enum { A3C_NONE = 0, A3C_USB, A3C_CDP, A3C_DCP, A3C_VBUS };
+ static const char *const a3c_cable_name[] = { "none", "usb", "cdp", "wall", "vbus?" };
+ 
+ static vm_offset_t a3c_hsi, a3c_pinc;
+-static uint32_t a3c_fast_ma = 1000, a3c_log = 30;
++static uint32_t a3c_fast_ma = 1000, a3c_usb_ma = 500, a3c_log = 30;
+ static uint8_t a3c_devid;
+ static int a3c_chan;
+ 
+@@ -369,7 +370,7 @@ a3c_aicr(uint32_t ma)
+ static void
+ a3c_attach(int cable)
+ {
+-	uint32_t in = cable == A3C_DCP ? 1500 : cable == A3C_CDP ? 1000 : 500;
++	uint32_t in = cable == A3C_DCP ? 1500 : cable == A3C_CDP ? 1000 : a3c_usb_ma;
+ 	uint32_t fast = a3c_fast_ma < 700 ? 700 : a3c_fast_ma > 2000 ? 2000 : a3c_fast_ma;
+ 
+ 	(void)a3c_chg_upd(0x8a, 0x20, 0x20);                       /* charging path on */
+@@ -426,11 +427,17 @@ a3c_thread(__unused void *arg, __unused wait_result_t wr)
+ 		bool muic_ok = a3c_bb_read(&a3c_muic, 0x0a, &devt1, 1) && a3c_bb_read(&a3c_muic, 0x07, &adc, 1);
+ 		int now;
+ 
+-		if (muic_ok) {
++		/* 0421: boot 32: after unplugging, the phone still showed charging. Whether a cable is
++		 * in comes from the charger's input-good bits (STATUS1 3:2); the MUIC only names it
++		 * (its DEVT1 may keep the last type). No charger answer = treat as unplugged. */
++		bool vbus = chg_ok && (st1 & 0x0c);
++		if (!vbus) {
++			now = A3C_NONE;
++		} else if (muic_ok) {
+ 			now = (devt1 & 0x40) ? A3C_DCP : (devt1 & 0x20) ? A3C_CDP :
+-			    (devt1 & 0x04) ? A3C_USB : (chg_ok && (st1 & 0x0c)) ? A3C_VBUS : A3C_NONE;
++			    (devt1 & 0x04) ? A3C_USB : A3C_VBUS;
+ 		} else {
+-			now = (chg_ok && (st1 & 0x0c)) ? A3C_VBUS : A3C_NONE;
++			now = A3C_VBUS;
+ 		}
+ 		if (chg_ok && now != cable) {
+ 			if (now == A3C_NONE) {
+@@ -470,7 +477,19 @@ a3c_thread(__unused void *arg, __unused wait_result_t wr)
+ 		a3c_state.mv = mv;
+ 		a3c_state.centipct = centi;
+ 		a3c_state.cable = (uint32_t)(cable < 0 ? A3C_NONE : cable);
+-		a3c_state.charging = chg_ok && cable > A3C_NONE && state == 2;
++		/* 0421: boot 32: on a 500 mA PC port the charger charges (state 2) but iOS draws more,
++		 * so the level falls while the icon said charging. Report charging only while the gauge
++		 * level is not falling (last 6 samples = 1 min), as an iPhone shows "Not Charging". */
++		static uint32_t hist[6];
++		static unsigned hn;
++		bool falling = false;
++		if (soc_ok) {
++			if (hn >= 6) {
++				falling = centi + 5 < hist[hn % 6];  /* more than 0.05 % down in a minute */
++			}
++			hist[hn++ % 6] = centi;
++		}
++		a3c_state.charging = chg_ok && cable > A3C_NONE && state == 2 && !falling;
+ 		a3c_state.full = chg_ok && cable > A3C_NONE && (state == 1 || (st2 & 0x20));
+ 		a3c_state.soc_valid = soc_ok;
+ 		a3c_state.valid = mv_ok;
+@@ -526,6 +545,7 @@ a3xelte_charger_start(void)
+ 	(void)PE_parse_boot_argn("a3chg", &enable, sizeof(enable));
+ 	(void)PE_parse_boot_argn("a3chg_ma", &a3c_fast_ma, sizeof(a3c_fast_ma));
+ 	(void)PE_parse_boot_argn("a3chg_log", &a3c_log, sizeof(a3c_log));
++	(void)PE_parse_boot_argn("a3chg_usb_ma", &a3c_usb_ma, sizeof(a3c_usb_ma));
+ 	if (!enable) {
+ 		printf("A3XELTE CHG: disabled by a3chg=0\n");
+ 		return;
+diff --git a/iokit/Kernel/arm/SweetBattery.cpp b/iokit/Kernel/arm/SweetBattery.cpp
+index b2a8053..7ca77ac 100644
+--- a/iokit/Kernel/arm/SweetBattery.cpp
++++ b/iokit/Kernel/arm/SweetBattery.cpp
+@@ -224,7 +224,8 @@ SweetBattery::poll(void)
+ 		uint32_t mv, percent;
+ 		bool external, charging, full, socMeasured;
+ 		if (!a3xelte_battery_sample(&mv, &percent, &external, &charging, &full, &socMeasured)) {
+-			publish(100, 4200, 0, true, true, false, true, false, false);
++			/* no sample yet: do not claim a charger (0421) */
++			publish(100, 4200, 0, false, false, false, false, false, false);
+ 			return;
+ 		}
+ 		/* A gauge-less (voltage) estimate never reports a critical level; see publish(). */
