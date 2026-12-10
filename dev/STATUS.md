@@ -334,3 +334,18 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
 | TWRP keeps settings on CACHE, no `/data` (RECOVERY rebuilt, owner-approved) | works on hardware | Booted from RECOVERY (`bootmode=2`): `Settings storage is '/cache'`, `InfoManager loading from '/cache/TWRP/.twrps'`. RECOVERY readback sha256 `a54b3d4c…40d5`. `tools/a3xelte-twrp-settings-on-cache.py` reproduces it byte-for-byte. |
 | XNU RAM window 0x68000000 + 640 MiB (now default; A2/A3 used 0x80000000 + 256 MiB) | works on hardware | `hwlogs/a4-root-20261208-233540/system_log.txt`: `vm_page_bootstrap: 151842 free pages` (was 55167), boot through launchd and backboardd. Needs patch `0305`: without it the A5 early framebuffer mapping replaced the VA=PA table of the kernel (`hwlogs/a4-root-20261208-224033`: `XNUELTE1`, then `WDT2_RST`). Kernel run 48171648037 (123 patches). |
 | Kernel watchdog service thread (patch `0302`, `a3wdt_max=`) | works on hardware | `hwlogs/a4-root-20261208-225250/system_log.txt`: `A3XELTE WDT: a3wdt_max=600 s reached, letting the watchdog reset the phone`; TWRP back 683 s after `adb reboot` (S-Boot `WDT2_RST`, then our redirect). |
+
+## Handoff 2026-12-10 (boots 42-43, patches 0434-0441)
+- Boot 42: GPU PLL 800 MHz, GPU DVFS + BUCK4 per step, GPU idle core power-off, CPU BUCK2 per step all worked. Wi-Fi 40-byte firmware tail DMA (0x59540) still times out (rint 0x1c, IDSTS 0, des0 still owned).
+- Boot 43 (0439 off-screen default layer surface): tile-by-tile drawing on the live panel gone. ~6 fps when active.
+  It panicked after ~9 min: kmem_alloc(io_submap) KERN_NO_SPACE, caused by ml_io_map on every PMIC bus use (0435/0436 voltage writes). Fixed in 0441 (map once).
+- 0438 (Linux BMOD PBL 1) did not fix the Wi-Fi tail. 0440 adds a register trace (XWT lines) for DMA below 64 bytes; diff it against hwlogs/linux-wtrace2/wtrace/raw.txt (Linux tail sequence at line ~128700).
+- 0440 also adds a GPU wake boost: first frames after idle ran at 160 MHz (15-71 ms per draw).
+- Kernel with 0434-0441: CI run 48588231994 (not yet flashed). Next boot = boot 44 with the boot 42 cmdline.
+- Speed: per draw ~2.4 ms kernel submit + ~2 ms plugin vs 0.3-0.8 ms GPU work. Next big task: one job chain per render pass:
+  - per-draw 256 KiB arenas under one shared FBD/tiler heap;
+  - vertex/tiler jobs chained;
+  - one preload and one fragment job;
+  - kernel job window larger than A5NativeJobBytes.
+  Encoder: userland/a5xelte-air-translation/families/runtime_misc_encode.c. Submit: A5MaliMetalAPI.m ~line 2063.
+- Blurs are still wrong on screen though passes 100/103 report success. Plan: read back blur source/destination to files and compare with a CPU reference.
