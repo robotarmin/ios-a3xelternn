@@ -158,3 +158,34 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-midgard-plugin, path: out/ }
+
+  # On-device shader compiler package (/usr/libexec/a5shader-compile + tools). The 602-606
+  # recipe JSONs in userland/a5xelte-air-translation/ios/prevalidated were validated on the
+  # owner's PC against the stock QuartzCore metallib (prepare_package.py --resources-only);
+  # this job builds and signs the binaries. Apple silicon: the paired host translator
+  # (aarch64-apple-darwin) must run for the no-timeout provenance check.
+  compiler-package:
+    needs: [air-translator, spirv-val, midgard-and-plugin]
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ios-air-translator, path: art/air }
+      - uses: actions/download-artifact@v4
+        with: { name: ios-spirv-val, path: art/spirv }
+      - uses: actions/download-artifact@v4
+        with: { name: ios-midgard-plugin, path: art/midgard }
+      - name: Build and sign the compiler package
+        run: |
+          set -o pipefail
+          chmod +x art/air/metal2vulkan-* art/spirv/spirv-val art/midgard/midgard*
+          python3 userland/a5xelte-air-translation/ios/prepare_package.py \
+            art/air/metal2vulkan-ios art/midgard/midgard art/spirv/spirv-val \
+            art/air/vk12-floor.json "$RUNNER_TEMP/pkg/compiler" \
+            --generic602 art/midgard/midgard-generic602 \
+            --prevalidated userland/a5xelte-air-translation/ios/prevalidated
+          mkdir -p out
+          (cd "$RUNNER_TEMP/pkg" && tar czf "$GITHUB_WORKSPACE/out/a5shader-compiler.tgz" compiler compiler-package-manifest.json)
+          ls -la out; tar tzvf out/a5shader-compiler.tgz
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-shader-compiler, path: out/ }

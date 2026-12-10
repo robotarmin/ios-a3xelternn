@@ -80,6 +80,58 @@ def verified_generic_backend(path, src):
         'generic_helper_sha256', 'generic_602_executable_sha256')}
 
 
+RESOURCE_JSONS = ('pairs.json', 'generic602.json', 'generic603.json', 'generic604.json',
+                  'generic605.json', 'generic606.json', 'profile.json')
+TOOL_NAMES = ('metal2vulkan', 'midgard-compile', 'midgard-generic602', 'spirv-val')
+
+
+def copy_tools(args, resources):
+    for name, path in [('metal2vulkan', args.air), ('midgard-compile', args.midgard),
+                       ('midgard-generic602', args.generic602),
+                       ('spirv-val', args.validator)]:
+        device_macho(path)
+        shutil.copyfile(path, resources / name)
+
+
+def sign_tools(src, out, resources):
+    runner = out / 'a5shader-compile'
+    subprocess.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-target', 'arm64-apple-ios16.0',
+        '-mcpu=cortex-a53', '-march=armv8-a+crypto', '-fobjc-arc', '-fblocks',
+        '-Wall', '-Wextra', '-Werror', '-Wno-deprecated-declarations',
+        str(src / 'a5shader_compile.m'), '-framework', 'Foundation', '-framework', 'IOKit', '-o', str(runner)], check=True)
+    for path in [runner, *(resources / n for n in TOOL_NAMES)]:
+        device_macho(path)
+        path.chmod(0o755)
+        subprocess.run(['codesign', '--force', '--sign', '-', '--pagesize', '4096',
+            '--identifier', 'com.orhunnx.a5shader.' + path.name,
+            '--entitlements', str(src / 'compiler-entitlements.plist'), str(path)], check=True)
+        subprocess.run(['codesign', '--verify', '--strict', str(path)], check=True)
+    verifier = src.parent.parent / 'a5mali-metal/StockMetalPlugin/verify_signature_pages.py'
+    subprocess.run(['python3', str(verifier), str(runner),
+        *(str(resources / n) for n in TOOL_NAMES)], check=True)
+    return runner
+
+
+def build_and_sign(args, src, out, resources):
+    """CI half: binaries from this run, recipe JSONs validated on the owner's PC."""
+    air_proof = verified_no_timeout_air(args.air, src)
+    backend_proof = verified_generic_backend(args.generic602, src)
+    for name in RESOURCE_JSONS:
+        shutil.copyfile(args.prevalidated / name, resources / name)
+    shutil.copyfile(src / 'compiler-launchdaemon.plist', out / 'compiler-launchdaemon.plist')
+    copy_tools(args, resources)
+    runner = sign_tools(src, out, resources)
+    (out.parent / (out.name + '-package-manifest.json')).write_text(json.dumps({
+        'schema': 1, 'translator': air_proof, 'generic_backend': backend_proof,
+        'runner_sha256': sha(runner), 'recipes_validated_on': 'owner PC (--resources-only)',
+        'generic602_midgard_sha256': sha(resources / 'midgard-generic602'),
+        **{f'{n[:-5]}_sha256': sha(resources / n) for n in RESOURCE_JSONS},
+        'device_runtime_verified': False,
+    }, indent=2) + '\n')
+    print(json.dumps({'output': str(out), 'device_runtime_verified': False,
+        'bytes': sum(p.stat().st_size for p in out.rglob('*') if p.is_file())}, indent=2))
+
+
 def load(path, name):
     spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
@@ -126,28 +178,43 @@ def main():
     ap.add_argument('output', type=Path)
     ap.add_argument('--generic602', type=Path, required=True,
                     help='device Midgard backend for exact captured generic pair')
-    ap.add_argument('--receipt602', type=Path, required=True)
-    ap.add_argument('--fragment-capture602', type=Path, required=True)
-    ap.add_argument('--vertex-capture602', type=Path, required=True)
-    ap.add_argument('--receipt603', type=Path, required=True)
-    ap.add_argument('--fragment-capture603', type=Path, required=True)
-    ap.add_argument('--receipt604', type=Path, required=True)
-    ap.add_argument('--fragment-capture604', type=Path, required=True)
-    ap.add_argument('--receipt605', type=Path, required=True)
-    ap.add_argument('--fragment-capture605', type=Path, required=True)
-    ap.add_argument('--receipt606', type=Path, required=True)
-    ap.add_argument('--fragment-capture606', type=Path, required=True)
-    ap.add_argument('--metallib', type=Path, required=True)
+    ap.add_argument('--receipt602', type=Path)
+    ap.add_argument('--fragment-capture602', type=Path)
+    ap.add_argument('--vertex-capture602', type=Path)
+    ap.add_argument('--receipt603', type=Path)
+    ap.add_argument('--fragment-capture603', type=Path)
+    ap.add_argument('--receipt604', type=Path)
+    ap.add_argument('--fragment-capture604', type=Path)
+    ap.add_argument('--receipt605', type=Path)
+    ap.add_argument('--fragment-capture605', type=Path)
+    ap.add_argument('--receipt606', type=Path)
+    ap.add_argument('--fragment-capture606', type=Path)
+    ap.add_argument('--metallib', type=Path)
+    # A3: the Apple-derived validation inputs (metallib, captures, receipts) stay on the
+    # owner's PC. --resources-only runs there: it validates them and writes only the recipe
+    # JSONs. The macOS CI job then runs with --prevalidated DIR: it builds and signs the
+    # binaries and takes the JSONs from DIR instead of re-validating.
+    ap.add_argument('--resources-only', action='store_true')
+    ap.add_argument('--prevalidated', type=Path)
     args = ap.parse_args()
     src = Path(__file__).resolve().parent
-    air_proof = verified_no_timeout_air(args.air, src)
-    backend_proof = verified_generic_backend(args.generic602, src)
     out = args.output.resolve()
     if out == src or src in out.parents:
         ap.error('generated files must stay outside source')
     out.mkdir(parents=True, exist_ok=True)
     resources = out / 'a5shader'
     resources.mkdir(exist_ok=True)
+    if args.prevalidated:
+        build_and_sign(args, src, out, resources)
+        return
+    if not all((args.receipt602, args.fragment_capture602, args.vertex_capture602,
+                args.receipt603, args.fragment_capture603, args.receipt604,
+                args.fragment_capture604, args.receipt605, args.fragment_capture605,
+                args.receipt606, args.fragment_capture606, args.metallib)):
+        ap.error('receipts, captures and --metallib are required unless --prevalidated')
+    if not args.resources_only:
+        air_proof = verified_no_timeout_air(args.air, src)
+        backend_proof = verified_generic_backend(args.generic602, src)
     generic_recipe = load(src.parent / 'generic' / 'compile_0185.py', 'generic_recipe')
     receipt = generic_recipe.validate_receipt(args.receipt602,
         args.fragment_capture602, args.metallib, args.vertex_capture602)
@@ -171,27 +238,9 @@ def main():
         args.fragment_capture606, args.metallib)
     if candidate606['profile_id'] != 606 or candidate606['vertex_candidate'] is not True:
         raise ValueError('exact 0204 profile 606 receipt required')
-    for name, path in [('metal2vulkan', args.air), ('midgard-compile', args.midgard),
-                       ('midgard-generic602', args.generic602),
-                       ('spirv-val', args.validator)]:
-        device_macho(path)
-        shutil.copyfile(path, resources / name)
-    runner = out / 'a5shader-compile'
-    subprocess.run(['xcrun', '--sdk', 'iphoneos', 'clang', '-target', 'arm64-apple-ios16.0',
-        '-mcpu=cortex-a53', '-march=armv8-a+crypto', '-fobjc-arc', '-fblocks',
-        '-Wall', '-Wextra', '-Werror', '-Wno-deprecated-declarations',
-        str(src / 'a5shader_compile.m'), '-framework', 'Foundation', '-framework', 'IOKit', '-o', str(runner)], check=True)
-    tool_names = ('metal2vulkan','midgard-compile','midgard-generic602','spirv-val')
-    for path in [runner, *(resources / n for n in tool_names)]:
-        device_macho(path)
-        path.chmod(0o755)
-        subprocess.run(['codesign', '--force', '--sign', '-', '--pagesize', '4096',
-            '--identifier', 'com.orhunnx.a5shader.' + path.name,
-            '--entitlements', str(src / 'compiler-entitlements.plist'), str(path)], check=True)
-        subprocess.run(['codesign', '--verify', '--strict', str(path)], check=True)
-    verifier = src.parent.parent / 'a5mali-metal/StockMetalPlugin/verify_signature_pages.py'
-    subprocess.run(['python3', str(verifier), str(runner),
-        *(str(resources / n) for n in tool_names)],check=True)
+    if not args.resources_only:
+        copy_tools(args, resources)
+        runner = sign_tools(src, out, resources)
     translation = load(src.parent / 'translate_stock_quartzcore.py', 'translation')
     pairs = {p: translation.PAIRS[p] for p in ('read_surf','downsample_4')}
     known = load(src.parent / 'test_compiler_profiles.py', 'known').EXPECTED
@@ -255,6 +304,10 @@ def main():
         (resources / f'generic{profile}.json').write_text(json.dumps(known, indent=2)+'\n')
     shutil.copyfile(args.profile, resources / 'profile.json')
     shutil.copyfile(src / 'compiler-launchdaemon.plist', out / 'compiler-launchdaemon.plist')
+    if args.resources_only:
+        print(json.dumps({'resources': str(resources), 'files': sorted(
+            p.name for p in resources.iterdir())}, indent=2))
+        return
     # Keep provenance beside the payload. The device embedder has an exact
     # member allowlist and must not gain a new installed file by accident.
     (out.parent / (out.name + '-package-manifest.json')).write_text(json.dumps({

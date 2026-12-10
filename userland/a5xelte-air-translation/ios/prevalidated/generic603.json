@@ -1,0 +1,700 @@
+{
+  "schema": 1,
+  "profile_id": 603,
+  "metallib_sha256": "11c74cc42ce5137b73d44d427f75764f886656d4ddb374422d56b609ed2762d9",
+  "vertex_function": "fixed_vert_lph_spc",
+  "fragment_function": "fixed_frag_lph_cph",
+  "vertex_candidate": true,
+  "device_pair_verified": false,
+  "pipeline_compatible": false,
+  "vertex_constants": [
+    {
+      "name": "fc_generic",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_texcoord_count0",
+      "type": 49,
+      "bytes": 1,
+      "raw": "01"
+    },
+    {
+      "name": "fc_texcoord_count1",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_vertex_layout",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    }
+  ],
+  "fragment_constants": [
+    {
+      "name": "fc_attachment_count",
+      "type": 49,
+      "bytes": 1,
+      "raw": "01"
+    },
+    {
+      "name": "fc_blend_function",
+      "type": 49,
+      "bytes": 1,
+      "raw": "36"
+    },
+    {
+      "name": "fc_clamp_color",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_color_inputs0",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_color_inputs1",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_color_opaque0",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_color_opaque1",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_color_opcodes0",
+      "type": 51,
+      "bytes": 3,
+      "raw": "000000"
+    },
+    {
+      "name": "fc_color_opcodes1",
+      "type": 51,
+      "bytes": 3,
+      "raw": "000000"
+    },
+    {
+      "name": "fc_coord_function0",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_coord_function1",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_debug_xr",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_dest_count",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_dest_index",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_destination_function",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_extended_range",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_filter0",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_filter1",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_framebuffer_fetch",
+      "type": 53,
+      "bytes": 1,
+      "raw": "01"
+    },
+    {
+      "name": "fc_framebuffer_sample",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_generic",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_asg_77_weights",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_attachment_0",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_attachment_1",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_attachment_2",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_color_cube0",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_color_cube1",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_color_params",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_color_trc0",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_color_trc1",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_edr_factor",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_gamma_luts",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_hdr_scale",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_image_0A",
+      "type": 53,
+      "bytes": 1,
+      "raw": "01"
+    },
+    {
+      "name": "fc_has_image_0B",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_image_0C",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_image_1A",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_image_1B",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_image_1C",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_lod_bias",
+      "type": 53,
+      "bytes": 1,
+      "raw": "01"
+    },
+    {
+      "name": "fc_has_lut_tex",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_noise_scale",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_noise_tex",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_premultiply",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_has_ycbcr_matrix",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_image_count",
+      "type": 49,
+      "bytes": 1,
+      "raw": "01"
+    },
+    {
+      "name": "fc_image_function0",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_image_function1",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_memoryless_index0",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_memoryless_index1",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_noise_width",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_plane_count0",
+      "type": 49,
+      "bytes": 1,
+      "raw": "01"
+    },
+    {
+      "name": "fc_plane_count1",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_texcoord_count0",
+      "type": 49,
+      "bytes": 1,
+      "raw": "01"
+    },
+    {
+      "name": "fc_texcoord_count1",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_texture_function",
+      "type": 49,
+      "bytes": 1,
+      "raw": "01"
+    },
+    {
+      "name": "fc_unbounded_range",
+      "type": 53,
+      "bytes": 1,
+      "raw": "00"
+    },
+    {
+      "name": "fc_vertex_layout",
+      "type": 49,
+      "bytes": 1,
+      "raw": "00"
+    }
+  ],
+  "configured_vertex_packing0": {
+    "layouts": {
+      "1": {
+        "stride": 48,
+        "step_function": "PerVertex",
+        "step_rate": 1
+      }
+    },
+    "attributes": {
+      "0": {
+        "format": "Float4",
+        "offset": 0,
+        "buffer_index": 1
+      },
+      "1": {
+        "format": "Float2",
+        "offset": 16,
+        "buffer_index": 1
+      },
+      "2": {
+        "format": "Float2",
+        "offset": 24,
+        "buffer_index": 1
+      },
+      "3": {
+        "format": "Half4",
+        "offset": 32,
+        "buffer_index": 1
+      }
+    }
+  },
+  "reflected_vertex_input": {
+    "bindings": [
+      {
+        "binding": 0,
+        "buffer_index": 1,
+        "input_rate": 0,
+        "divisor": 1,
+        "stride": {
+          "Static": 48
+        }
+      }
+    ],
+    "attributes": [
+      {
+        "location": 0,
+        "binding": 0,
+        "format": 109,
+        "offset": 0
+      },
+      {
+        "location": 1,
+        "binding": 0,
+        "format": 103,
+        "offset": 16
+      },
+      {
+        "location": 2,
+        "binding": 0,
+        "format": 97,
+        "offset": 32
+      }
+    ],
+    "pulled": [],
+    "variant_pulled": []
+  },
+  "reflected_layout": {
+    "sets": [
+      {
+        "set": 0,
+        "bindings": [
+          {
+            "binding": 0,
+            "ty": 6,
+            "count": 1,
+            "stages": 1,
+            "source": {
+              "Buffer": {
+                "stage": "Vertex",
+                "class": "Buffer",
+                "index": 2
+              }
+            },
+            "immutable_sampler": null,
+            "flags": 0
+          },
+          {
+            "binding": 1,
+            "ty": 6,
+            "count": 1,
+            "stages": 1,
+            "source": {
+              "Buffer": {
+                "stage": "Vertex",
+                "class": "Buffer",
+                "index": 3
+              }
+            },
+            "immutable_sampler": null,
+            "flags": 0
+          },
+          {
+            "binding": 2,
+            "ty": 6,
+            "count": 1,
+            "stages": 16,
+            "source": {
+              "Buffer": {
+                "stage": "Fragment",
+                "class": "Buffer",
+                "index": 1
+              }
+            },
+            "immutable_sampler": null,
+            "flags": 0
+          },
+          {
+            "binding": 3,
+            "ty": 6,
+            "count": 1,
+            "stages": 16,
+            "source": {
+              "Buffer": {
+                "stage": "Fragment",
+                "class": "Buffer",
+                "index": 2
+              }
+            },
+            "immutable_sampler": null,
+            "flags": 0
+          },
+          {
+            "binding": 4,
+            "ty": 7,
+            "count": 1,
+            "stages": 16,
+            "source": {
+              "Synthetic": {
+                "stage": "Fragment",
+                "binding": "ConstantBlob"
+              }
+            },
+            "immutable_sampler": null,
+            "flags": 0
+          },
+          {
+            "binding": 5,
+            "ty": 1,
+            "count": 1,
+            "stages": 16,
+            "source": {
+              "CombinedTextureSampler": {
+                "texture": {
+                  "stage": "Fragment",
+                  "class": "Texture",
+                  "index": 3
+                },
+                "sampler": {
+                  "sampler": {
+                    "Slot": 0
+                  },
+                  "compare": false,
+                  "integer": false,
+                  "cube_gradient": false,
+                  "raw": false
+                }
+              }
+            },
+            "immutable_sampler": null,
+            "flags": 0
+          }
+        ],
+        "flags": 0
+      }
+    ],
+    "push_constants": [
+      {
+        "stages": 1,
+        "offset": 0,
+        "size": 8
+      },
+      {
+        "stages": 16,
+        "offset": 64,
+        "size": 12
+      }
+    ],
+    "push_descriptor_eligible": false
+  },
+  "reflected_color_write_rules": [
+    [
+      0,
+      8738
+    ]
+  ],
+  "native_contract": {
+    "vertex_live_buffers": [
+      {
+        "metal_index": 2,
+        "binding": 0,
+        "native_ubo": 1,
+        "bytes": 64,
+        "push_offset": 0
+      },
+      {
+        "metal_index": 3,
+        "binding": 1,
+        "native_ubo": 2,
+        "bytes": 16,
+        "push_offset": 4
+      }
+    ],
+    "fragment_live_buffers": [
+      {
+        "metal_index": 2,
+        "binding": 3,
+        "native_ubo": 4,
+        "bytes": 8,
+        "push_offset": 68,
+        "live_offset": 0,
+        "purpose": "LOD bias"
+      }
+    ],
+    "fragment_texture": {
+      "metal_index": 3,
+      "binding": 5,
+      "native_texture": 0,
+      "type": "2D float sample",
+      "uv_transform": "normalized UV passed directly to sampler"
+    },
+    "fragment_sampler": {
+      "metal_index": 0,
+      "binding": 5,
+      "native_sampler": 0,
+      "source": "runtime Slot0"
+    },
+    "push_color_write_rule": {
+      "offset": 72,
+      "bytes": 4,
+      "value": 8738
+    },
+    "vertex_attributes": [
+      "Float4@0",
+      "Float2@16 UV",
+      "Half4@32 color"
+    ],
+    "vertex_outputs": [
+      "POS float4",
+      "PSIZ float1",
+      "VAR0 UV vec2",
+      "VAR1 color vec4"
+    ],
+    "fragment_live_inputs": [
+      "VAR0 UV vec2"
+    ],
+    "fragment_output": "RT0 float4",
+    "fragment_declared_but_dead": [
+      "Metal Fragment Buffer1 168 bytes",
+      "SyntheticConstantBlob"
+    ],
+    "sampler_state_live_capture": false,
+    "sampler_state_spec_id": 0,
+    "sampler_state_read_mask": 7,
+    "sampler_state_word": 0,
+    "equivalent_normalized_sampler_words": [
+      0,
+      2,
+      4,
+      6
+    ],
+    "sampler_required_state": "normalized coordinates; nearest/linear min and mag; ClampToEdge S/T/R at runtime"
+  },
+  "spirv": {
+    "vert": {
+      "bytes": 5336,
+      "sha256": "b0a1ca6c74470282b84f1d513c8498ea7f04840aa5d0f3800cb63b4c4f20a8bf"
+    },
+    "frag": {
+      "bytes": 808432,
+      "sha256": "f5e9e9b98a6758205f6235cc972a5338b41c60ded9197b5e517724607ed16341"
+    }
+  },
+  "midgard": {
+    "vert": {
+      "bytes": 2192,
+      "sha256": "e0c51d2171b28c891677cdb1f1c98032bee0f03bb64af694a8321d711159fc96",
+      "native_info": {
+        "bytes": 2192,
+        "first_tag": 5,
+        "textures": 0,
+        "work_regs": 8,
+        "tls": 0,
+        "wls": 0,
+        "attributes": 3,
+        "ubos": 3,
+        "samplers": 0
+      }
+    },
+    "frag": {
+      "bytes": 880,
+      "sha256": "e4cf4d31a87bde096cc7cc57a12818f79296e3998d22d9c6c5139a9887f30047",
+      "native_info": {
+        "bytes": 880,
+        "first_tag": 5,
+        "textures": 1,
+        "work_regs": 5,
+        "tls": 0,
+        "wls": 0,
+        "attributes": 0,
+        "ubos": 5,
+        "samplers": 1
+      }
+    }
+  }
+}

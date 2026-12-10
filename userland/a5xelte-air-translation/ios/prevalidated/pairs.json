@@ -1,0 +1,215 @@
+{
+  "read_surf": {
+    "vertex": "read_surf_vert",
+    "fragment": "read_surf_frag",
+    "slots": [
+      [
+        "Fragment",
+        "Texture",
+        0
+      ]
+    ],
+    "buffer_windows": [],
+    "push": [
+      [
+        "Fragment",
+        64,
+        4
+      ]
+    ],
+    "write_mask": 15,
+    "expected_output": {
+      "vert": {
+        "bytes": 208,
+        "sha256": "c6ee709a69f08c5d556399155fd881b648f50ba368f630ccf315824aa467eef7"
+      },
+      "frag": {
+        "bytes": 1232,
+        "sha256": "a87ae5aef8fd86863bf2d62b57924243107defddcb2da91ae172affc646a3b23"
+      }
+    }
+  },
+  "downsample_4": {
+    "vertex": "downsample_blur_vert_lph",
+    "fragment": "downsample_4_frag_lph",
+    "slots": [
+      [
+        "Vertex",
+        "Buffer",
+        2
+      ],
+      [
+        "Vertex",
+        "Buffer",
+        3
+      ],
+      [
+        "Fragment",
+        "Buffer",
+        1
+      ],
+      [
+        "Fragment",
+        "Buffer",
+        6
+      ],
+      [
+        "Fragment",
+        "Texture",
+        3
+      ],
+      [
+        "Fragment",
+        "Sampler",
+        0
+      ]
+    ],
+    "buffer_windows": [
+      [
+        "UniformWords",
+        64
+      ],
+      [
+        "UniformWords",
+        16
+      ],
+      [
+        "UniformWords",
+        72
+      ],
+      [
+        "UniformWords",
+        2
+      ]
+    ],
+    "push": [
+      [
+        "Vertex",
+        0,
+        8
+      ],
+      [
+        "Fragment",
+        64,
+        12
+      ]
+    ],
+    "write_mask": 15,
+    "sampled_texture": true,
+    "vertex_descriptor": {
+      "layouts": {
+        "1": {
+          "stride": 48,
+          "step_function": "PerVertex",
+          "step_rate": 1
+        }
+      },
+      "attributes": {
+        "0": {
+          "format": "Float4",
+          "offset": 0,
+          "buffer_index": 1
+        },
+        "1": {
+          "format": "Float2",
+          "offset": 16,
+          "buffer_index": 1
+        },
+        "2": {
+          "format": "Float2",
+          "offset": 24,
+          "buffer_index": 1
+        },
+        "3": {
+          "format": "Half4",
+          "offset": 32,
+          "buffer_index": 1
+        }
+      }
+    },
+    "specialization": [
+      [
+        {
+          "id": 1,
+          "key": {
+            "RangeAtBindOffset": {
+              "stage": "Vertex",
+              "class": "Buffer",
+              "index": 2
+            }
+          },
+          "size": 4,
+          "default": 0,
+          "unread_bits": 0
+        },
+        {
+          "id": 2,
+          "key": {
+            "RangeAtBindOffset": {
+              "stage": "Vertex",
+              "class": "Buffer",
+              "index": 3
+            }
+          },
+          "size": 4,
+          "default": 0,
+          "unread_bits": 0
+        }
+      ],
+      [
+        {
+          "id": 0,
+          "key": {
+            "SamplerState": {
+              "slot": {
+                "stage": "Fragment",
+                "class": "Sampler",
+                "index": 0
+              },
+              "fields": 2147483655
+            }
+          },
+          "size": 4,
+          "default": 0,
+          "unread_bits": 4294967288
+        },
+        {
+          "id": 3,
+          "key": {
+            "RangeAtBindOffset": {
+              "stage": "Fragment",
+              "class": "Buffer",
+              "index": 1
+            }
+          },
+          "size": 4,
+          "default": 0,
+          "unread_bits": 0
+        },
+        {
+          "id": 4,
+          "key": {
+            "RangeAtBindOffset": {
+              "stage": "Fragment",
+              "class": "Buffer",
+              "index": 6
+            }
+          },
+          "size": 4,
+          "default": 0,
+          "unread_bits": 0
+        }
+      ]
+    ],
+    "expected_output": {
+      "vert": {
+        "bytes": 2048,
+        "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1"
+      },
+      "frag": {
+        "bytes": 3472,
+        "sha256": "1771f55d5bf91525734b33166e001bdf2b402e7467988c366016c8c1f8ff2a82"
+      }
+    }
+  }
+}
