@@ -1,0 +1,61 @@
+a3xelte: issue file sandbox extensions (20H392 type 0), so tccd can grant assetsd Photos
+
+Boot 31 (0417 dump) decoded the 56-byte issue arguments as {class, type, resource, flags,
+token, pid, pidversion} with type 0 and resource = a path pointer: file extensions. tccd
+issues them for assetsd (pid 118, flags 0x30000 = by pid and pidversion), other daemons
+without a pid. The donor 0202 accepted only generic (type 3, no resource) extensions, so
+every one was refused and assetsd died on "Failed to issue Sandbox Extension for
+kTCCServicePhotos" (photo wallpapers in PosterBoard).
+
+Accept type 0 with a path from platform binaries for com.apple.* classes on this
+permissive policy (bearer token, same consume/release path); log the first issued ones.
+
+diff --git a/bsd/kern/a5xelte_sandbox_extensions.inc b/bsd/kern/a5xelte_sandbox_extensions.inc
+index 6e6f8a3..6f07901 100644
+--- a/bsd/kern/a5xelte_sandbox_extensions.inc
++++ b/bsd/kern/a5xelte_sandbox_extensions.inc
+@@ -134,13 +134,30 @@ a5_sb_issue(proc_t p, user_addr_t address)
+             rawb[32],rawb[33],rawb[34],rawb[35],rawb[36],rawb[37],rawb[38],rawb[39],rawb[40],rawb[41],rawb[42],rawb[43],rawb[44],rawb[45],rawb[46],rawb[47],
+             rawb[48],rawb[49],rawb[50],rawb[51],rawb[52],rawb[53],rawb[54],rawb[55]);
+     }
+-    if (a.type != 3 || a.resource || (a.flags & ~0x30010ULL) ||
++    /* 0420: boot 31 decoded the 20H392 calls: {class, type 0, resource = path, flags 0 or
++     * 0x30000, token, pid, pidversion}: FILE extensions (type 0, a path), from tccd for
++     * assetsd's Photos access (pid 118) and from other daemons (pid 0). Accept them on this
++     * permissive policy like the generic (type 3) ones; the token is still a bearer token. */
++    bool file = a.type == 0 && a.resource;
++    char path[160] = "";
++    if ((!file && (a.type != 3 || a.resource)) || (a.flags & ~0x30010ULL) ||
+         (a.flags & 0x30000) == 0x20000) A5_SB_REJECT(ENOTSUP, "type/resource/flags");
+     if (!a.extension_class || !a.token) A5_SB_REJECT(EFAULT, "null class/token");
+     error = copyinstr(a.extension_class, extension_class, sizeof(extension_class), &copied);
+     if (error) A5_SB_REJECT(error, "class copyinstr");
+-    if (!a5_sb_class_valid(extension_class)) { printf("A3XELTE TCC: class '%.80s'\n", extension_class); A5_SB_REJECT(ENOTSUP, "class"); }
+-    if (!a5_sb_issuer_allowed(p)) A5_SB_REJECT(EPERM, "issuer");
++    if (file) {
++        size_t plen = 0;
++        error = copyinstr(a.resource, path, sizeof(path), &plen);
++        if (error == ENAMETOOLONG) { path[sizeof(path) - 1] = 0; error = 0; }
++        if (error) A5_SB_REJECT(error, "path copyinstr");
++        if (strncmp(extension_class, "com.apple.", 10) || !csproc_get_platform_binary(p)) {
++            printf("A3XELTE TCC: file class '%.80s' platform %d\n", extension_class, csproc_get_platform_binary(p));
++            A5_SB_REJECT(EPERM, "file class/issuer");
++        }
++    } else {
++        if (!a5_sb_class_valid(extension_class)) { printf("A3XELTE TCC: class '%.80s'\n", extension_class); A5_SB_REJECT(ENOTSUP, "class"); }
++        if (!a5_sb_issuer_allowed(p)) A5_SB_REJECT(EPERM, "issuer");
++    }
+     uint32_t pid = 0, version = 0;
+     if (a.flags & 0x10000) {
+         if (!a.pid || a.pid > INT32_MAX || a.pidversion > UINT32_MAX) A5_SB_REJECT(EINVAL, "pid range");
+@@ -190,6 +207,10 @@ a5_sb_issue(proc_t p, user_addr_t address)
+     lck_mtx_unlock(&a5_sb_lock);
+     bzero(token, sizeof(token));
+     if (!error) a5_sb_log("issue", extension_class);
++    if (!error && file && a5_sb_reject_logs < 24) {
++        a5_sb_reject_logs++;
++        printf("A3XELTE TCC: file extension issued class %s pid %u path %.120s\n", extension_class, pid, path);
++    }
+     return error;
+ }
+ 

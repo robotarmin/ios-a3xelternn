@@ -241,3 +241,4 @@ xnu/a3xelte/0416-a3xelte-wifi-cmd52-when-register-changes.patch
 xnu/a3xelte/0417-a3xelte-wifi-cmd52-high-to-low-tcc-args.patch
 xnu/a3xelte/0418-a3xelte-s2mu003-charger-fuel-gauge.patch
 xnu/a3xelte/0419-a3xelte-wifi-ram-write-method-probe.patch
+xnu/a3xelte/0420-a3xelte-tcc-file-extensions.patch
