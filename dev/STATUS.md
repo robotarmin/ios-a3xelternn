@@ -424,3 +424,11 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
   while the GPU still uses them, i.e. in-place block reuse in the plugin (guess, unverified).
 - 0452 (commit d931d70, not built): Wi-Fi link taken as up after a good 4-way 3/4; log frames on SDPCM channel != 0-2.
 - Boot 47 image built: out/b47, boot 45 cmdline + `a5inplace=0` (tests the in-place theory).
+- Boot 46 SYSTEM ring: `hwlogs/boot46-sys/`. Boot 47 (`hwlogs/live-boot47-20261210-212011.txt`, BOOT `aa29b427…`,
+  a5inplace=0): GPU failed within the first minute: `fault snapshot slot=0 js_status=0x59 (TILE_RANGE_FAULT)
+  js_head=0x181c0000` = fragment job of a clear (profile 0) in job block 7, item 8 of 8; just before it a pass on a
+  small surface (tiles 0,0..3,3) and a `fragbound` shrink. So in-place (0448) is not the cause; the common factor of
+  boots 45-47 is multi-block batches (0442 blocks 1-7). Code read: one AS1 owner (backboardd), batch under the device
+  lock, encoders memset the whole block - no cross-process/thread clobbering. Suspects: fragment bounds written per
+  block (a5g3d_native_write_bounds with base) or block-k encodings.
+- Boot 48 image (out/b48): boot 45 cmdline + `a5pass=0` (one block, no merging, no in-place).
