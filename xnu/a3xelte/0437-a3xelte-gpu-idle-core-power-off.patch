@@ -1,0 +1,189 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0437: GPU shader cores off when idle, DVFS to the lowest step
+
+100 ms after the last GPU queue release the shader cores are powered off (SHADER_PWROFF) and
+the GPU clock drops to 160 MHz / 0.9 V; L2, tiler and MMU stay on (kbase coarse-demand).
+Every queue owner powers the cores back on (SHADER_PWRON, wait SHADER_READY, as at boot)
+before touching a job slot; DVFS then ramps on load (above 95 % straight to the top). A core
+that does not come back ready turns idle power-off off for the rest of the boot.
+a3gpu_idle=0 keeps the cores on. Memory stays at S-Boot's 825 MHz (PLL_MEM0), already the
+top MIF OPP.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index f6b3719..1f49143 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -23,6 +23,7 @@
+ #include <IOKit/IOKitKeys.h>
+ #include <IOKit/IOLib.h>
+ #include <kern/clock.h>
++#include <kern/thread_call.h>
+ #include "A5XELTEGPUPoll.h"
+ #include <IOKit/IOBufferMemoryDescriptor.h>
+ #include <pexpert/pexpert.h>
+@@ -256,6 +257,32 @@ a5g3d_dvfs_tick(void)
+     }
+ }
+ 
++/* 0436: called by the idle power-off with the queue held: lowest step (voltage after clock). */
++extern "C" void
++a5g3d_dvfs_idle(void)
++{
++    const unsigned bottom = kA5G3DStepCount - 1;
++    if (gA5G3DDvfs != 1 || gA5G3DStep == bottom)
++        return;
++    const uint64_t now = mach_absolute_time();
++    uint64_t at = 0;
++    absolutetime_to_nanoseconds(now - gA5G3DStepAt, &at);
++    gA5G3DStepNS[gA5G3DStep] += at;
++    gA5G3DStepAt = now;
++    if (!a5g3d_dvfs_clock(bottom)) {
++        a5g3d_write32(gA5G3DDvfsCMU, 0x208, a5g3d_read32(gA5G3DDvfsCMU, 0x208) | 1u);
++        gA5G3DDvfs = 0;
++        IOLog("A5XELTE G3D DVFS: idle switch failed; parked on TOP 400 MHz, DVFS off\n");
++        return;
++    }
++    gA5G3DStep = bottom;
++    if (kA5G3DSteps[bottom].buck4 < gA5G3DBuck4 &&
++        a3xelte_gpu_buck4_set(kA5G3DSteps[bottom].buck4, false))
++        gA5G3DBuck4 = kA5G3DSteps[bottom].buck4;
++    gA5G3DBusyNS = 0;
++    gA5G3DWindowStart = now;
++}
++
+ static bool
+ a5g3d_power_cores(IOService *service, vm_offset_t gpu, vm_offset_t cmu)
+ {
+@@ -433,6 +460,90 @@ a5g3d_queue_unbind(IOService *owner)
+     return true;
+ }
+ 
++/*
++ * 0436: GPU idle power (kbase "coarse demand" for the shader cores). 100 ms after the last
++ * queue release the shader cores are powered off (SHADER_PWROFF 0x1c0) and DVFS drops to the
++ * lowest step; L2, tiler and the MMU stay on. Every queue owner powers them back on
++ * (SHADER_PWRON 0x180, SHADER_READY 0x140, as at boot) before it touches a job slot. A core
++ * that does not come back ready turns the feature off and leaves the cores on from then.
++ * a3gpu_idle=0 keeps them on.
++ */
++static thread_call_t gA5G3DIdleCall;
++static volatile uint32_t gA5G3DCoresOff;
++static int gA5G3DIdleOn = -1;
++static bool gA5G3DIdleCaller;
++static uint64_t gA5G3DIdleOffs, gA5G3DIdleWakes;
++extern "C" void a5g3d_dvfs_idle(void);
++
++static bool
++a5g3d_cores_wake(vm_offset_t gpu)
++{
++    if (!gA5G3DCoresOff)
++        return true;
++    const uint32_t mask = a5g3d_read32(gpu, 0x100);
++    a5g3d_write32(gpu, 0x180, mask);
++    unsigned us = 0;
++    for (; us < 5000 && (a5g3d_read32(gpu, 0x140) & mask) != mask; ++us)
++        IODelay(1);
++    if (us == 5000) {
++        gA5G3DIdleOn = 0;
++        IOLog("A5XELTE G3D idle: shader cores %08x not ready after power-on (ready %08x); idle power off\n",
++            mask, a5g3d_read32(gpu, 0x140));
++        return false;
++    }
++    gA5G3DCoresOff = 0;
++    if (++gA5G3DIdleWakes <= 4 || !(gA5G3DIdleWakes & 255))
++        IOLog("A5XELTE G3D idle: cores on in %u us (%llu wakes, %llu power-offs)\n", us,
++            gA5G3DIdleWakes, gA5G3DIdleOffs);
++    return true;
++}
++
++bool a5g3d_queue_acquire(IOService *owner, uint64_t *token,
++    IOBufferMemoryDescriptor **backing, vm_offset_t *gpuMMIO);
++bool a5g3d_queue_release(IOService *owner, uint64_t token);
++
++static void
++a5g3d_idle_fire(thread_call_param_t, thread_call_param_t)
++{
++    if (gA5G3DIdleOn != 1 || gA5G3DCoresOff || !gA5G3DQueueOwner)
++        return;
++    uint64_t token = 0; IOBufferMemoryDescriptor *backing = nullptr; vm_offset_t gpu = 0;
++    gA5G3DIdleCaller = true;
++    const bool got = a5g3d_queue_acquire(gA5G3DQueueOwner, &token, &backing, &gpu);
++    if (!got) {
++        gA5G3DIdleCaller = false;
++        return;                         /* busy: the next release re-arms */
++    }
++    const uint32_t mask = a5g3d_read32(gpu, 0x100);
++    if (!a5g3d_read32(gpu, 0x1010) && !a5g3d_read32(gpu, 0x1824) && !a5g3d_read32(gpu, 0x18a4)) {
++        a5g3d_dvfs_idle();
++        a5g3d_write32(gpu, 0x1c0, mask);
++        unsigned us = 0;
++        for (; us < 5000 && ((a5g3d_read32(gpu, 0x140) & mask) || (a5g3d_read32(gpu, 0x200) & mask)); ++us)
++            IODelay(1);
++        gA5G3DCoresOff = 1;
++        if (++gA5G3DIdleOffs <= 4 || !(gA5G3DIdleOffs & 255))
++            IOLog("A5XELTE G3D idle: shader cores off in %u us (ready %08x)\n", us, a5g3d_read32(gpu, 0x140));
++    }
++    a5g3d_queue_release(gA5G3DQueueOwner, token);
++    gA5G3DIdleCaller = false;
++}
++
++static void
++a5g3d_idle_arm(void)
++{
++    if (gA5G3DIdleOn < 0) {
++        int on = 1;
++        PE_parse_boot_argn("a3gpu_idle", &on, sizeof(on));
++        gA5G3DIdleOn = on ? 1 : 0;
++    }
++    if (gA5G3DIdleOn != 1 || !gA5G3DIdleCall || gA5G3DIdleCaller)
++        return;
++    uint64_t deadline = 0;
++    clock_interval_to_deadline(100, kMillisecondScale, &deadline);
++    thread_call_enter_delayed(gA5G3DIdleCall, deadline);
++}
++
+ bool
+ a5g3d_queue_acquire(IOService *owner, uint64_t *token,
+     IOBufferMemoryDescriptor **backing, vm_offset_t *gpuMMIO)
+@@ -450,6 +561,11 @@ a5g3d_queue_acquire(IOService *owner, uint64_t *token,
+     *token = next;
+     *backing = gA5G3DQueueBacking;
+     *gpuMMIO = gA5G3DQueueGPU;
++    if (!gA5G3DIdleCaller && !a5g3d_cores_wake(gA5G3DQueueGPU)) {
++        gA5G3DReservationActive = 0;
++        __sync_bool_compare_and_swap(&gA5G3DQueueState, 3u, 0u);
++        return false;
++    }
+     return true;
+ }
+ 
+@@ -507,6 +623,7 @@ a5g3d_queue_release(IOService *owner, uint64_t token)
+         !__sync_bool_compare_and_swap(&gA5G3DReservationActive, token, 0u) ||
+         !__sync_bool_compare_and_swap(&gA5G3DQueueState, 3u, 0u))
+         return false;
++    a5g3d_idle_arm();
+     return true;
+ }
+ 
+@@ -589,6 +706,11 @@ a5g3d_queue_submit(IOService *service, vm_offset_t gpu,
+         service->setProperty("A5G3DFenceResult", "queue-busy-or-halted");
+         return kA5G3DQueueBusy;
+     }
++    if (!a5g3d_cores_wake(gpu)) {
++        gA5G3DQueueState = 0;
++        service->setProperty("A5G3DFenceResult", "cores-not-ready");
++        return kA5G3DQueueBusy;
++    }
+     gA5G3DReservationActive = 0;
+     /* Linux Panfrost: clearing an IRQ refreshes sampled JS_STATE. */
+     a5g3d_write32(gpu, 0x1004, slotMask);
+@@ -1054,6 +1176,8 @@ a5g3d_probe_existing_power(IOService *service, int mode,
+         gA5G3DRuntimePMU = pmu;
+         gA5G3DRuntimeCMU = cmu;
+         gA5G3DRuntimeReady = true;
++        if (!gA5G3DIdleCall)
++            gA5G3DIdleCall = thread_call_allocate(a5g3d_idle_fire, nullptr);
+         service->setProperty("A5G3DQueueStage", "private-runtime-ready");
+         IOLog("A5XELTE G3D: private runtime queue ready; AS0/backing pinned\\n");
+     } else {
