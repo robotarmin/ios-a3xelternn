@@ -1,0 +1,116 @@
+a3xelte: Wi-Fi firmware RAM write method probe (CMD53 4-byte / CMD53 byte / CMD52)
+
+Boot 31 (0417): wrapper writes high byte first work: D11 and SOCRAM reset cleanly (ioctl
+0x505 / 0x101, resetctl 0), the chip is passive with SOCRAM up (512 KiB). The firmware
+then fails to verify: DMA readback timed out at 0x3000, the PIO retry mismatched at 0.
+CMD53 writes are still lost (intmask test), so RAM writes by CMD53 with the 4-byte flag
+likely never land.
+
+Before the download, write 8 bytes at RAM 0 with each method (CMD53 with the 0x8000
+4-byte flag, CMD53 without it, CMD52 bytes), read back with the working CMD53 read, log
+each, and download the firmware with the first that reads back (a3wifi_ramw=0/1/2 forces
+one). A verify failure now logs the bytes read and expected.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 528228d..b4ce7d4 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -1140,10 +1140,40 @@ w_w32(uint32_t addr, uint32_t v)
+ 	return e;
+ }
+ 
++/* 0419: boot 31: with 0417 the cores reset correctly and SOCRAM comes up, but firmware
++ * written by CMD53 (DMA and PIO) does not verify, as CMD53 register writes were lost. RAM
++ * write method, picked by w_ram_probe() before the download: 0 CMD53 with the 4-byte access
++ * flag (0x8000, brcmfmac), 1 CMD53 without the flag (byte accesses, as the CMD52 writes that
++ * land), 2 CMD52 one byte at a time. Boot-arg a3wifi_ramw=0/1/2 forces one. */
++static unsigned w_ram_wmode;
++static const char *const w_ram_wname[] = { "CMD53 4-byte", "CMD53 byte", "CMD52" };
++
++static int
++w_ram_wr52(uint32_t addr, const uint8_t *buf, uint32_t n)
++{
++	while (n) {
++		uint32_t left_in_win = 0x8000u - (addr & 0x7fffu), chunk = n < left_in_win ? n : left_in_win;
++		int e = w_setwin(addr);
++		for (uint32_t i = 0; !e && i < chunk; i++) {
++			e = w_cmd52(true, 1, (addr & 0x7fffu) + i, buf[i], NULL);
++		}
++		if (e) {
++			return e;
++		}
++		addr += chunk;
++		buf += chunk;
++		n -= chunk;
++	}
++	return 0;
++}
++
+ /* RAM read/write in 64-byte pieces that never cross a 32 KiB window. n multiple of 4. */
+ static int
+ w_ram(bool write, uint32_t addr, uint8_t *buf, uint32_t n)
+ {
++	if (write && w_ram_wmode == 2) {
++		return w_ram_wr52(addr, buf, n);
++	}
+ 	while (n) {
+ 		/* 0333: up to 2 KiB per CMD53 in F1 block mode (64-byte blocks, FBR 0x110), as
+ 		 * brcmf_sdiod_ramrw does; byte mode (n <= 64) only for an unaligned head or tail.
+@@ -1166,7 +1196,7 @@ w_ram(bool write, uint32_t addr, uint8_t *buf, uint32_t n)
+ 		}
+ 		int e = w_setwin(addr);
+ 		if (!e) {
+-			e = write ? w_cmd53_wrb(1, (addr & 0x7fffu) | 0x8000u, buf, chunk, bsz) :
++			e = write ? w_cmd53_wrb(1, (addr & 0x7fffu) | (w_ram_wmode ? 0u : 0x8000u), buf, chunk, bsz) :
+ 			    w_cmd53_rdb(1, (addr & 0x7fffu) | 0x8000u, true, buf, chunk, bsz);
+ 		}
+ 		if (e) {
+@@ -3199,6 +3229,36 @@ w_stage2(void)
+ 	if (w_clk_wait(0x08, 0x40, 100)) {
+ 		return false;
+ 	}
++	{
++		/* 0419: try each RAM write method on 8 bytes at RAM 0 and keep the first that reads back */
++		static const uint8_t pat[3][8] = { { 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88 },
++			                           { 0xa1, 0xb2, 0xc3, 0xd4, 0xe5, 0xf6, 0x07, 0x18 },
++			                           { 0x3c, 0x4d, 0x5e, 0x6f, 0x70, 0x81, 0x92, 0xa3 } };
++		int force = -1;
++		bool dma = w_dma_on, blk = w_f1_blocks;
++		(void)PE_parse_boot_argn("a3wifi_ramw", &force, sizeof(force));
++		w_dma_on = false;
++		w_f1_blocks = false;
++		int pick = -1;
++		for (unsigned m = 0; m < 3; m++) {
++			uint8_t rb[8] = { 0 };
++			w_ram_wmode = m;
++			int we = w_ram(true, 0, (uint8_t *)(uintptr_t)pat[m], 8);
++			int re = w_ram(false, 0, rb, 8);
++			bool ok = !we && !re && memcmp(rb, pat[m], 8) == 0;
++			printf("A3XELTE WIFI: 0419 RAM write %s: (%d/%d) read %02x%02x%02x%02x %02x%02x%02x%02x %s\n",
++			    w_ram_wname[m], we, re, rb[0], rb[1], rb[2], rb[3], rb[4], rb[5], rb[6], rb[7],
++			    ok ? "ok" : "LOST");
++			if (ok && pick < 0) {
++				pick = (int)m;
++			}
++		}
++		w_ram_wmode = force >= 0 && force <= 2 ? (unsigned)force : pick >= 0 ? (unsigned)pick : 0;
++		w_dma_on = dma;
++		w_f1_blocks = blk;
++		w_win = 0xffffffffu;
++		printf("A3XELTE WIFI: 0419 firmware RAM writes by %s\n", w_ram_wname[w_ram_wmode]);
++	}
+ 	uint32_t fwpad = fwlen & ~3u;
+ 	/* 0333: a failed download or readback with DMA / F1 block mode on is redone once in
+ 	 * 64-byte PIO pieces (the 0332 path) */
+@@ -3224,7 +3284,10 @@ w_stage2(void)
+ 		for (uint32_t off = 0; good && off < fwpad; off += sizeof(w_cmp)) {
+ 			uint32_t n = fwpad - off < sizeof(w_cmp) ? fwpad - off : (uint32_t)sizeof(w_cmp);
+ 			if (w_ram(false, off, w_cmp, n) || memcmp(w_cmp, fw + off, n) != 0) {
+-				printf("A3XELTE WIFI: firmware verify failed at %#x\n", off);
++				printf("A3XELTE WIFI: firmware verify failed at %#x: read %02x%02x%02x%02x %02x%02x%02x%02x "
++				    "want %02x%02x%02x%02x %02x%02x%02x%02x\n", off, w_cmp[0], w_cmp[1], w_cmp[2], w_cmp[3],
++				    w_cmp[4], w_cmp[5], w_cmp[6], w_cmp[7], fw[off], fw[off + 1], fw[off + 2], fw[off + 3],
++				    fw[off + 4], fw[off + 5], fw[off + 6], fw[off + 7]);
+ 				good = false;
+ 			}
+ 		}
