@@ -1,0 +1,92 @@
+a3xelte: Wi-Fi: scan the host drive phase (and a 1-bit bus) for CMD53 writes
+
+Boot 32 (0419): RAM writes by CMD52 land, by CMD53 (4-byte flag or not) they do not; the
+firmware loaded by CMD52 (4.2 s, 86 KB/s), verified and ran ("firmware running, F2
+ready", mailbox 0x40008 / 0x40002), but every ioctl got no response: control frames go to
+F2 by CMD53 writes, which are lost. The host sees no CRC-status error for those writes.
+
+The 0333 bus tuning scanned only the SAMPLE phase (reads). When CMD52 was picked for RAM,
+scan the DRIVE phase (CLKSEL 18:16) with an 8-byte CMD53 RAM write and read-back, logging
+R5 and RINTSTS; keep the first phase that works (then CMD53 is used again). If none does,
+try the same write on a 1-bit bus and restore 4-bit.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index b4ce7d4..5f8a941 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -1010,6 +1010,7 @@ w_fill(const uint8_t *buf, uint32_t n, uint32_t *put)
+ /* CMD53 write, incrementing address: byte mode for n <= 512 (multiple of 4); above that block
+  * mode with 512-byte blocks (F2's block size, FBR 0x210), n a multiple of 512 (0332: one SDPCM
+  * frame must be one transfer, as brcmf_sdiod_send_pkt sends it). */
++static uint32_t w_last_r5, w_last_rint;   /* 0422: last PIO CMD53 write: R5 response, RINTSTS at DTO */
+ static int
+ w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t bsz)
+ {
+@@ -1027,6 +1028,8 @@ w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t
+ 	w_wr(w_mmc, M_BYTCNT, n);
+ 	w_fill(buf, n, &put);
+ 	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (1u << 10), &r);
++	w_last_r5 = r;
++	w_last_rint = 0;
+ 	if (e) {
+ 		w_host_recover(fn);
+ 		return e;
+@@ -1046,6 +1049,7 @@ w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t
+ 			return EIO;
+ 		}
+ 		if (s & I_DTO) {
++			w_last_rint = s;
+ 			w_wr(w_mmc, M_RINTSTS, I_DTO);
+ 			break;
+ 		}
+@@ -3253,6 +3257,50 @@ w_stage2(void)
+ 				pick = (int)m;
+ 			}
+ 		}
++		if (pick != 0) {
++			/* 0422: boot 32: CMD53 writes never land (PIO and DMA, with and without the 4-byte
++			 * flag) and the host sees no CRC-status error, while CMD52 writes and all reads work.
++			 * Scan the host DRIVE phase (CLKSEL 18:16; the 0333 scan tuned only the sample phase),
++			 * then try a 1-bit bus, logging R5 and RINTSTS of each CMD53 write. */
++			uint32_t cs = w_rd(w_mmc, M_CLKSEL);
++			int dpick = -1;
++			for (unsigned dp = 0; dp < 8; dp++) {
++				uint8_t p8[8] = { 0x5a, (uint8_t)dp, 0xc3, 0x3c, 0x96, 0x69, (uint8_t)(0xf0 | dp), 0x0f }, rb[8] = { 0 };
++				w_set_clksel((cs & ~(7u << 16)) | (dp << 16));
++				w_win = 0xffffffffu;
++				w_ram_wmode = 0;
++				int we = w_ram(true, 0x100, p8, 8);
++				uint32_t r5 = w_last_r5, ri = w_last_rint;
++				int re = w_ram(false, 0x100, rb, 8);
++				bool ok = !we && !re && memcmp(rb, p8, 8) == 0;
++				printf("A3XELTE WIFI: 0422 drive phase %u: CMD53 wr (%d) R5 %#x rint %#x read (%d) %02x%02x%02x%02x %s\n",
++				    dp, we, (r5 >> 8) & 0xffu, ri, re, rb[0], rb[1], rb[2], rb[3], ok ? "ok" : "LOST");
++				if (ok && dpick < 0) {
++					dpick = (int)dp;
++				}
++			}
++			w_set_clksel(dpick >= 0 ? ((cs & ~(7u << 16)) | ((uint32_t)dpick << 16)) : cs);
++			w_win = 0xffffffffu;
++			if (dpick >= 0) {
++				pick = 0;
++				printf("A3XELTE WIFI: 0422 CMD53 writes work with drive phase %d (CLKSEL %#x)\n", dpick,
++				    w_rd(w_mmc, M_CLKSEL));
++			} else {
++				uint8_t bic = 0, p8[8] = { 0x1b, 0x17, 0x1b, 0x17, 0x01, 0x02, 0x03, 0x04 }, rb[8] = { 0 };
++				if (w_cmd52(false, 0, 0x07, 0, &bic) == 0 && w_cmd52(true, 0, 0x07, (uint8_t)(bic & ~3u), NULL) == 0) {
++					w_wr(w_mmc, M_CTYPE, 0);
++					int we = w_ram(true, 0x100, p8, 8);
++					uint32_t r5 = w_last_r5, ri = w_last_rint;
++					int re = w_ram(false, 0x100, rb, 8);
++					bool ok = !we && !re && memcmp(rb, p8, 8) == 0;
++					printf("A3XELTE WIFI: 0422 1-bit bus: CMD53 wr (%d) R5 %#x rint %#x read (%d) %02x%02x%02x%02x %s\n",
++					    we, (r5 >> 8) & 0xffu, ri, re, rb[0], rb[1], rb[2], rb[3], ok ? "ok" : "LOST");
++					(void)w_cmd52(true, 0, 0x07, bic, NULL);
++					w_wr(w_mmc, M_CTYPE, 1);
++					w_win = 0xffffffffu;
++				}
++			}
++		}
+ 		w_ram_wmode = force >= 0 && force <= 2 ? (unsigned)force : pick >= 0 ? (unsigned)pick : 0;
+ 		w_dma_on = dma;
+ 		w_f1_blocks = blk;
