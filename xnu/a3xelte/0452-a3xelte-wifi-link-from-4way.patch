@@ -1,0 +1,41 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0452: Wi-Fi link taken as up after a good 4-way 3/4
+
+Boots 45 and 46: firmware runs, scan, AUTH/JOIN/SET_SSID status 0, the whole host 4-way and
+both keys installed, but no ASSOC (7) or LINK (16) event arrived, so the join loop waited
+22 s for w_linked and then left the network itself (DISASSOC reason 8). An AP sends 1/4 and
+3/4 only to an associated station: a 3/4 with a good MIC now sets the link. Frames on SDPCM
+channels other than 0-2 (3 = glom) are logged (first 16) instead of dropped silently.
+
+---
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 41649cf..945d07e 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -2319,6 +2319,14 @@ w_eapol(const uint8_t *src, const uint8_t *p, uint32_t n)
+ 			w_set_key(keyid, gtk, tkip ? 32u : 16u, tkip, NULL, false);
+ 		}
+ 		w_keys_done = true;
++		if (!w_linked) {
++			/* 0452: boots 45/46 saw AUTH, JOIN, SET_SSID and the whole 4-way but no ASSOC or LINK
++			 * event, so the join timed out and left a working association. The AP only sends
++			 * 1/4 and 3/4 to an associated station, so a 3/4 with a good MIC is proof of the link. */
++			printf("A3XELTE WIFI: 0452 no LINK event; 4-way done with %02x:%02x:%02x:..., link taken as up\n",
++			    w_bssid[0], w_bssid[1], w_bssid[2]);
++			w_linked = true;
++		}
+ 	} else {
+ 		printf("A3XELTE WIFI: group key renewal (id %u), sending 2/2\n", keyid);
+ 		w_eapol_send(p + 9, 0x0302u, NULL, NULL, 0);
+@@ -2473,6 +2481,11 @@ w_dispatch(uint32_t len, uint32_t chan, uint32_t doff)
+ 		return;
+ 	}
+ 	if (chan != 2u) {
++		static unsigned w_other_chan_said;
++		if (w_other_chan_said < 16u) {                  /* 0452: e.g. channel 3 = glom, unhandled */
++			w_other_chan_said++;
++			printf("A3XELTE WIFI: 0452 frame on channel %u (len %u, type %#x) dropped\n", chan, len, type);
++		}
+ 		return;
+ 	}
+ 	if (type == 0x888eu) {
