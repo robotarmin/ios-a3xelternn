@@ -36,15 +36,16 @@ def verified_no_timeout_air(path, src):
             ios['sha256'] != sha(path) or ios['bytes'] != path.stat().st_size):
         raise ValueError('packaged iOS translator differs from patched build')
     host_path = path.parent / 'metal2vulkan-host'
-    if (host['target'] != 'aarch64-apple-darwin' or
+    if (host['target'] not in ('aarch64-apple-darwin', 'x86_64-apple-darwin') or
             host['sha256'] != sha(host_path) or host['bytes'] != host_path.stat().st_size):
         raise ValueError('paired host translator differs from patched build')
-    # The host twin is aarch64-apple-darwin: it runs only on an Apple-silicon Mac. On Intel
-    # runners (owner: prefer Intel, Apple silicon is rarely available) the hash bindings above
-    # still tie both binaries to the patched build; the CLI check is recorded as skipped.
+    # The host twin is built for the translator job's runner (Intel by default; owner: prefer
+    # Intel, Apple silicon is rarely available). Its --help check runs when this machine can
+    # execute it; otherwise the hash bindings above still apply and the check is recorded skipped.
     import platform
     cli_verified = False
-    if platform.system() == 'Darwin' and platform.machine() == 'arm64':
+    runnable = {'x86_64-apple-darwin': ('x86_64', 'arm64'), 'aarch64-apple-darwin': ('arm64',)}
+    if platform.system() == 'Darwin' and platform.machine() in runnable[host['target']]:
         help_text = subprocess.check_output([str(host_path), '--help'], text=True)
         if '  --no-timeout ' not in help_text:
             raise ValueError('patched host CLI does not support --no-timeout')
