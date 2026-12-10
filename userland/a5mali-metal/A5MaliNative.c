@@ -11,6 +11,22 @@ _Static_assert(sizeof(A5NativeSubmitRequest)==120,"native submit ABI");
 _Static_assert(sizeof(A5NativeSubmitResult)==40,"native fences ABI");
 _Static_assert(sizeof(A5NativeBatchRequest)==24&&sizeof(A5NativeBatchResult)==352,"native batch ABI");
 static _Thread_local int submissionMayBeActive;
+uint8_t *A5MaliNativeJobMemory(A5MaliClient *c)
+{
+ if(!c||!c->connection||!(c->gpuCommandsSupported&A5NativeInPlaceCapability)||
+    !(c->gpuCommandsSupported&A5NativePassCapability))return NULL;
+ if(!c->nativeJobsAddress&&!c->nativeJobsTried){
+  c->nativeJobsTried=1;
+  mach_vm_address_t address=0;mach_vm_size_t bytes=0;
+  kern_return_t kr=IOConnectMapMemory64(c->connection,A5NativeJobMemoryType,mach_task_self(),&address,&bytes,kIOMapAnywhere);
+  if(!kr&&bytes<(mach_vm_size_t)A5NativeArenaCount*A5NativeJobBytes){
+   (void)IOConnectUnmapMemory64(c->connection,A5NativeJobMemoryType,mach_task_self(),address);kr=kIOReturnNoSpace;}
+  fprintf(stderr,"A5XELTE Metal in-place jobs: map result=%x bytes=%llu\n",(unsigned)kr,(unsigned long long)(kr?0:bytes));
+  if(kr)return NULL;
+  c->nativeJobsAddress=address;c->nativeJobsBytes=bytes;
+ }
+ return c->nativeJobsAddress?(uint8_t*)(uintptr_t)c->nativeJobsAddress:NULL;
+}
 #include "A5MaliNativeBatch.inc"
 
 void A5MaliBeginNativeSubmissionTracking(void){if(!nativeBatch||!nativeBatch->error)submissionMayBeActive=0;if(nativeBatch)nativeBatch->accepted=0;}

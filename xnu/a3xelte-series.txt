@@ -267,3 +267,8 @@ xnu/a3xelte/0442-a3xelte-render-pass-merging.patch
 xnu/a3xelte/0443-a3xelte-blur-evidence-dump.patch
 xnu/a3xelte/0444-a3xelte-wifi-linux-idmac-programming.patch
 xnu/a3xelte/0445-a3xelte-metal-payload-render-pass-plugin.patch
+xnu/a3xelte/0446-a3xelte-wifi-block-mode-padding.patch
+xnu/a3xelte/0447-a3xelte-gpu-windows-cache-state.patch
+xnu/a3xelte/0448-a3xelte-gpu-in-place-jobs.patch
+xnu/a3xelte/0449-a3xelte-iosurface-key-encodings.patch
+xnu/a3xelte/0450-a3xelte-launchd-job-trim.patch

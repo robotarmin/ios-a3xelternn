@@ -1,0 +1,104 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0446: Wi-Fi firmware, NVRAM and frames sent as whole 64/512-byte blocks
+
+Boot 44: the firmware download was correct up to 0x59540 and only the 40-byte byte-mode
+tail failed (DTO set, IDMAC idle, descriptor still owned). Linux pads the image, so no
+byte-mode transfer ever happens. Now the firmware is zero-padded to 64 bytes, an aligned
+64-byte chunk uses block mode, NVRAM is written as a 64-aligned region with leading
+zeros (verify reads back 56 bytes), and F2 frames are padded to 512 bytes so each one is
+a single block. a3wifi_pad64=0 restores the 0444 sizes.
+
+---
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 6cd071f..41649cf 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -144,6 +144,8 @@ static vm_offset_t w_top, w_fsys, w_pinr, w_pintop, w_alive, w_mmc;
+ static bool w_linux = true;
+ /* 0444: IDMAC programmed exactly as the Linux trace of the 40-byte tail (a3wifi_idmac=0: 0438) */
+ static bool w_lx_idmac = true;
++/* 0446: firmware and NVRAM written as whole 64-byte blocks (a3wifi_pad64=0: 0434 4-byte pad) */
++static bool w_pad64 = true;
+ static int w_fifo32;   /* 0425: a3wifi_fifo32=1 restores the paired 32-bit FIFO accesses */
+ static int w_sleep_ev;
+ 
+@@ -496,6 +498,9 @@ w_run(void)
+ 		if (PE_parse_boot_argn("a3wifi_idmac", &v, sizeof(v))) {
+ 			w_lx_idmac = v != 0;
+ 		}
++		if (PE_parse_boot_argn("a3wifi_pad64", &v, sizeof(v))) {
++			w_pad64 = v != 0;
++		}
+ 	}
+ 	uint32_t muxen0 = w_rd(w_top, 0x320);
+ 	w_wr(w_top, 0x224, (w_rd(w_top, 0x224) & ~0x11u) | (w_linux ? 0x1u : 0u));
+@@ -1156,8 +1161,8 @@ static int
+ w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t bsz)
+ {
+ 	uint32_t put = 0, r = 0;
+-	if (!bsz && n > 512u) {
+-		bsz = 512u;
++	if (!bsz && (n > 512u || (w_pad64 && fn == 2u && n == 512u))) {
++		bsz = 512u;                              /* 0446: one 512-byte frame = one block */
+ 	}
+ 	uint32_t arg = (1u << 31) | ((fn & 7u) << 28) | (1u << 26) | ((addr & 0x1ffffu) << 9) |
+ 	    (bsz ? ((1u << 27) | ((n / bsz) & 0x1ffu)) : (n & 0x1ffu));
+@@ -1370,7 +1375,7 @@ w_ram(bool write, uint32_t addr, uint8_t *buf, uint32_t n)
+ 			chunk = left_in_win;
+ 		}
+ 		uint32_t bsz = 0;
+-		if (chunk > 64u && !(addr & 63u)) {
++		if ((chunk > 64u || (w_pad64 && chunk == 64u)) && !(addr & 63u)) {
+ 			chunk &= ~63u;
+ 			bsz = 64u;
+ 		} else if (chunk > 64u) {
+@@ -1813,7 +1818,9 @@ w_tx_frame(uint32_t chan, const uint8_t *pl, uint32_t n)
+ 		}
+ 	}
+ 	uint32_t wlen = (len + 7u) & ~7u;
+-	if (wlen > 512u) {
++	if (wlen > 512u || (w_pad64 && w_f1_blocks)) {
++		/* 0446: every frame as whole 512-byte F2 blocks (block-mode CMD53, the transfer kind
++		 * that works; the SDPCM header carries the real length) */
+ 		wlen = (wlen + 511u) & ~511u;
+ 	}
+ 	memset(w_tx, 0, wlen);
+@@ -3537,8 +3544,13 @@ w_stage2(void)
+ 		 * up to 4 bytes: Linux sends this 365925-byte image's last 37 bytes as one 40-byte
+ 		 * DMA write at 0x59540 (traced). Send the same transfers: the whole image zero-padded
+ 		 * to a multiple of 4 in one w_ram call, so the final piece is 40 bytes. */
+-		if (fwlen & 3u) {
+-			uint32_t fwup = (fwlen + 3u) & ~3u;
++		/* 0446: every boot since 0434 failed on the short tail transfer (40 bytes, DMA never
++		 * completes; PIO retry then loses the bus). Zero-pad the image to whole 64-byte blocks:
++		 * all writes are then F1 block-mode transfers, the kind that always worked. Bytes past
++		 * the image are unused SOCRAM below the NVRAM. */
++		const uint32_t padto = w_pad64 ? 64u : 4u;
++		if (fwlen & (padto - 1u)) {
++			uint32_t fwup = (fwlen + padto - 1u) & ~(padto - 1u);
+ 			uint8_t *pad = kalloc_data(fwup, Z_WAITOK | Z_ZERO);
+ 			if (pad != NULL) {
+ 				memcpy(pad, fw, fwlen);
+@@ -3585,8 +3597,20 @@ w_stage2(void)
+ 	}
+ 	uint32_t nvlen = w_nvram(nvsrc, nvsrclen);
+ 	uint32_t nvaddr = ramsize - nvlen;
+-	if (w_ram(true, nvaddr, w_nv, nvlen) || w_ram(false, nvaddr, w_cmp, 64) ||
+-	    memcmp(w_cmp, w_nv, 64) != 0) {
++	/* 0446: the NVRAM must end at the top of RAM (length token last); write it as a 64-byte
++	 * aligned region with zeros in front so this is block-mode only as well */
++	bool nvbad;
++	uint32_t nva = w_pad64 ? (nvaddr & ~63u) : nvaddr, nvn = nvlen + (nvaddr - nva);
++	uint8_t *nvb = nva != nvaddr ? kalloc_data(nvn, Z_WAITOK | Z_ZERO) : NULL;
++	if (nvb != NULL) {
++		memcpy(nvb + (nvaddr - nva), w_nv, nvlen);
++		nvbad = w_ram(true, nva, nvb, nvn) != 0;
++		kfree_data(nvb, nvn);
++	} else {
++		nvbad = w_ram(true, nvaddr, w_nv, nvlen) != 0;
++	}
++	if (nvbad || w_ram(false, nvaddr & ~7u, w_cmp, 64) ||
++	    memcmp(w_cmp + (nvaddr & 7u), w_nv, 56) != 0) {
+ 		printf("A3XELTE WIFI: NVRAM write/verify failed\n");
+ 		return false;
+ 	}

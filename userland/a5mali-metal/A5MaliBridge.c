@@ -152,6 +152,9 @@ void A5MaliClose(A5MaliClient *client)
 {
     if (!client)
         return;
+    if (client->connection && client->nativeJobsAddress)
+        (void)IOConnectUnmapMemory64(client->connection, A5MaliNativeJobMemoryType,
+            mach_task_self(), client->nativeJobsAddress);
     if (client->ownsConnection && client->connection)
         IOServiceClose(client->connection);
     memset(client, 0, sizeof(*client));

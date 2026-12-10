@@ -12,6 +12,7 @@
 /* This ABI mirrors XNU A5XELTEGPUUserClient.h version 1. */
 enum {
     A5MaliProtocolVersion = 1,
+    A5MaliNativeJobMemoryType = 0x6a6f6273,   /* = A5NativeJobMemoryType (0449) */
     A5MaliSurfaceMaxBytes = 0x2000000,
     A5MaliRead = 1,
     A5MaliWrite = 2,
@@ -80,6 +81,10 @@ typedef struct {
      * The device transport lock serializes sessions and eviction. */
     void *nativeUploadPool;
     unsigned nativeUploadReuse;
+    /* 0449: the kernel's job region mapped into this task (A5NativeInPlaceCapability):
+     * draws are encoded straight into GPU job memory; 0 until first use. */
+    uint64_t nativeJobsAddress, nativeJobsBytes;
+    int nativeJobsTried;
 } A5MaliClient;
 
 /* Open the opt-in, entitlement-gated A5XELTEGPU service. */

@@ -1,0 +1,718 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0447: 32 GPU surface windows with LRU eviction; per-surface cache state
+
+Boot 44: 58 of 101 batches held one draw. AS1 had 4 surface windows, so almost every new
+texture remapped a window, which bumps the mapping epoch and ends the batch (MMU update
+plus GPU drain). Every batch also cleaned/flushed whole surfaces.
+
+Windows (a5windows, default 1): 4 big windows plus 28 small 4 MiB windows (two L3 tables
+each), lock region widened to 29 bits. A new surface takes a free window that fits, small
+first, else evicts the least recently used unprotected surface; only an eviction bumps the
+epoch. Native query flag A5NativeQueryNoEvict returns kIOReturnNoSpace instead of evicting,
+so the plugin can keep its batch. Capability bit A5NativeWindowCapability. a5windows=0 is
+the 4-window layout.
+
+Cache state (a5cache, default 1): each IOSurface tracks Clean / GPUWrote. GPU reads Store
+only CPU-dirty surfaces; GPU writes mark GPUWrote; CPU lock (trap) Flushes only after a GPU
+write; a write lock/unlock marks the surface CPU-dirty. The framebuffer copy, present,
+resource readback, typed submit and diagnostics use the same calls. a5cache=0 keeps the
+old clean/flush on every use.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index e6f9766..6ba51dd 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -30,14 +30,19 @@ static_assert(sizeof(kAS1ReadSurfFixture) == 0x3000,
+ 
+ enum {
+     kAS1Page = 4096,
+-    kAS1Slots = 4,
++    kAS1BigSlots = 4,
++    /* 0447: 28 more 4 MiB surface windows (a5windows, default on): physical slots 4..31 */
++    kAS1SmallSlots = 28,
++    kAS1Slots = kAS1BigSlots + kAS1SmallSlots,
+     kAS1BufferSlots = 4,
+     kAS1PagesPerSlot = 8192,
+     kAS1TablesPerSlot = 16,
+-    kAS1SurfaceTablePages = 3 + kAS1Slots * kAS1TablesPerSlot,
++    kAS1SurfaceTablePages = 3 + kAS1BigSlots * kAS1TablesPerSlot,
+     kAS1JobTablePage = kAS1SurfaceTablePages,
+     kAS1BufferTablePage = kAS1JobTablePage + 1,
+-    kAS1TablePages = kAS1BufferTablePage + 16,
++    kAS1SmallTablesPerSlot = 2,
++    kAS1SmallTablePage = kAS1BufferTablePage + 16,
++    kAS1TablePages = kAS1SmallTablePage + kAS1SmallSlots * kAS1SmallTablesPerSlot,
+     kAS1TableBytes = kAS1TablePages * kAS1Page,
+     kAS1Base = 0x10000000,
+     kAS1Window = 0x2000000,
+@@ -47,11 +52,18 @@ enum {
+     kAS1BufferBase = 0x18200000,
+     kAS1BufferWindow = 0x800000,
+     kAS1LockWidth = 27, /* released log2(size)-1: aligned256MiB */
++    kAS1SmallBase = 0x20000000,
++    kAS1SmallWindow = 0x400000,
++    kAS1WideLockWidth = 29, /* 0447: 1 GiB from VA 0: big, job, buffer and small windows */
+     kAS1BGRA = 0x42475241,
+ };
+ static const uint64_t kAS1PageDescriptor = 0x2c1ULL;
+-static_assert(kAS1TableBytes == 0x54000 &&
+-    kAS1Slots * kAS1Window == kAS1JobVA - kAS1Base &&
++static_assert(kAS1TableBytes == 0x8c000 &&
++    kAS1BigSlots * kAS1Window == kAS1JobVA - kAS1Base &&
++    kAS1Slots <= 32 &&
++    kAS1SmallBase >= kAS1BufferBase + kAS1BufferSlots * kAS1BufferWindow &&
++    kAS1SmallBase + kAS1SmallSlots * kAS1SmallWindow <= (1u << 30) &&
++    kAS1SmallTablesPerSlot * 512 * kAS1Page == kAS1SmallWindow &&
+     kAS1PagesPerSlot * kAS1Page == kAS1Window &&
+     kAS1TablesPerSlot * 512 == kAS1PagesPerSlot &&
+     kAS1JobVA + kAS1JobRegion <= kAS1BufferBase &&
+@@ -62,6 +74,33 @@ static_assert(kAS1TableBytes == 0x54000 &&
+     (kAS1Base & ((1u << (kAS1LockWidth + 1)) - 1)) == 0,
+     "AS1 bounds: four32MiB surfaces, private jobs, four8MiB buffers");
+ 
++/* 0447: surface window pool (a5windows, default 1). 0: the four 32 MiB windows only. */
++static int gAS1WindowMode = -1;
++uint32_t a5g3d_as1_surface_slots()
++{
++    if (gAS1WindowMode < 0) {
++        int on = 1;
++        PE_parse_boot_argn("a5windows", &on, sizeof(on));
++        gAS1WindowMode = on ? 1 : 0;
++    }
++    return gAS1WindowMode == 1 ? (uint32_t)kAS1Slots : (uint32_t)kAS1BigSlots;
++}
++uint32_t a5g3d_as1_slot_window(uint32_t slot)
++{
++    return slot < kAS1BigSlots ? (uint32_t)kAS1Window : (uint32_t)kAS1SmallWindow;
++}
++uint64_t a5g3d_as1_slot_va(uint32_t slot)
++{
++    return slot < kAS1BigSlots ? (uint64_t)kAS1Base + (uint64_t)slot * kAS1Window :
++        (uint64_t)kAS1SmallBase + (uint64_t)(slot - kAS1BigSlots) * kAS1SmallWindow;
++}
++static uint32_t
++a5g3d_as1_slot_table_page(uint32_t slot)
++{
++    return slot < kAS1BigSlots ? 3u + slot * kAS1TablesPerSlot :
++        (uint32_t)kAS1SmallTablePage + (slot - kAS1BigSlots) * kAS1SmallTablesPerSlot;
++}
++
+ /* 0442: render-pass merging (a5pass, default on). */
+ static int gAS1PassMode = -1;
+ bool a5g3d_as1_native_pass_wanted()
+@@ -307,7 +346,7 @@ a5g3d_as1_tables_init(A5G3DAS1Context *ctx)
+     uint64_t *l2 = reinterpret_cast<uint64_t *>(bytes + 2 * kAS1Page);
+     l0[0] = (physical + kAS1Page) | 3u;
+     l1[0] = (physical + 2 * kAS1Page) | 3u;
+-    for (uint32_t slot = 0; slot < kAS1Slots; ++slot) {
++    for (uint32_t slot = 0; slot < kAS1BigSlots; ++slot) {
+         for (uint32_t table = 0; table < kAS1TablesPerSlot; ++table) {
+             const uint32_t index = (kAS1Base >> 21) +
+                 slot * kAS1TablesPerSlot + table;
+@@ -325,6 +364,10 @@ a5g3d_as1_tables_init(A5G3DAS1Context *ctx)
+     for (uint32_t table = 0; table < 16; ++table)
+         l2[(kAS1BufferBase >> 21) + table] =
+             (physical + (kAS1BufferTablePage + table) * kAS1Page) | 3u;
++    /* 0447: small windows, two L3 tables each */
++    for (uint32_t table = 0; table < kAS1SmallSlots * kAS1SmallTablesPerSlot; ++table)
++        l2[(kAS1SmallBase >> 21) + table] =
++            (physical + (kAS1SmallTablePage + table) * kAS1Page) | 3u;
+     return ctx->tables->performOperation(kIOMemoryIncoherentIOStore,
+         0, kAS1TableBytes) == kIOReturnSuccess;
+ }
+@@ -376,7 +419,10 @@ a5g3d_as1_update(A5G3DAS1Context *ctx, bool disable)
+         if (!disable) {
+             /* Released lock_region contract: include all four surface windows,
+              * descriptor pages and four unchanged8MiB buffer windows. */
+-            a5g3d_as1_write(gpu, 0x2450, kAS1Base | kAS1LockWidth);
++            if (a5g3d_as1_surface_slots() > kAS1BigSlots)
++                a5g3d_as1_write(gpu, 0x2450, kAS1WideLockWidth); /* 0447: base 0, 1 GiB */
++            else
++                a5g3d_as1_write(gpu, 0x2450, kAS1Base | kAS1LockWidth);
+             a5g3d_as1_write(gpu, 0x2454, 0);
+             a5g3d_as1_write(gpu, 0x2458, 2u); /* LOCK */
+             if (!a5g3d_as1_mmu_clean(gpu))
+@@ -455,10 +501,11 @@ bool
+ a5g3d_as1_map(A5G3DAS1Context *ctx, uint32_t slot, SweetSurface *surface,
+     uint32_t *mappedBytes)
+ {
+-    if (!ctx || slot >= kAS1Slots || !mappedBytes)
++    if (!ctx || slot >= a5g3d_as1_surface_slots() || !mappedBytes)
+         return false;
+     uint32_t length = 0;
+     if (!a5g3d_as1_surface_valid(surface, &length) ||
++        length > a5g3d_as1_slot_window(slot) ||
+         !a5g3d_as1_pages_valid(surface, length))
+         return false;
+     IOLock *lock = a5g3d_as1_lock();
+@@ -470,7 +517,7 @@ a5g3d_as1_map(A5G3DAS1Context *ctx, uint32_t slot, SweetSurface *surface,
+     surface->retain();
+     uint64_t *l3 = reinterpret_cast<uint64_t *>(
+         static_cast<uint8_t *>(ctx->tables->getBytesNoCopy()) +
+-        (3 + slot * kAS1TablesPerSlot) * kAS1Page);
++        a5g3d_as1_slot_table_page(slot) * kAS1Page);
+     for (uint32_t page = 0; page < length / kAS1Page; ++page) {
+         IOByteCount span = 0;
+         const uint64_t physical = surface->memory->getPhysicalSegment(
+@@ -481,7 +528,7 @@ a5g3d_as1_map(A5G3DAS1Context *ctx, uint32_t slot, SweetSurface *surface,
+     ctx->mappedBytes[slot] = length;
+     const A5G3DAS1Update update = a5g3d_as1_update(ctx, false);
+     if (update == kAS1UpdateBusy) {
+-        bzero(l3, kAS1TablesPerSlot * kAS1Page);
++        bzero(l3, a5g3d_as1_slot_window(slot) / 512u);
+         ctx->surface[slot] = nullptr;
+         ctx->mappedBytes[slot] = 0;
+         surface->release();
+@@ -498,7 +545,7 @@ a5g3d_as1_map(A5G3DAS1Context *ctx, uint32_t slot, SweetSurface *surface,
+ bool
+ a5g3d_as1_unmap(A5G3DAS1Context *ctx, uint32_t slot)
+ {
+-    if (!ctx || slot >= kAS1Slots)
++    if (!ctx || slot >= a5g3d_as1_surface_slots())
+         return false;
+     IOLock *lock = a5g3d_as1_lock();
+     IOLockLock(lock);
+@@ -507,8 +554,8 @@ a5g3d_as1_unmap(A5G3DAS1Context *ctx, uint32_t slot)
+         return false;
+     }
+     uint8_t *l3 = static_cast<uint8_t *>(ctx->tables->getBytesNoCopy()) +
+-        (3 + slot * kAS1TablesPerSlot) * kAS1Page;
+-    bzero(l3, kAS1TablesPerSlot * kAS1Page);
++        a5g3d_as1_slot_table_page(slot) * kAS1Page;
++    bzero(l3, a5g3d_as1_slot_window(slot) / 512u);
+     const A5G3DAS1Update update = a5g3d_as1_update(ctx, false);
+     if (update == kAS1UpdateBusy) {
+         SweetSurface *surface = ctx->surface[slot];
+@@ -636,7 +683,7 @@ a5g3d_as1_image(const A5G3DAS1Context *ctx, uint32_t slot)
+ {
+     SweetSurface *surface = ctx->surface[slot];
+     a5_midgard_image image = {};
+-    image.gpu_va = kAS1Base + static_cast<uint64_t>(slot) * kAS1Window;
++    image.gpu_va = a5g3d_as1_slot_va(slot);
+     image.mapped_bytes = ctx->mappedBytes[slot];
+     image.width = surface->width;
+     image.height = surface->height;
+@@ -910,11 +957,9 @@ a5g3d_as1_submit(A5G3DAS1Context *ctx,
+     }
+     /* Store every CPU dirty page before the GPU reads or overwrites it. */
+     if ((samples &&
+-         ctx->surface[request.sourceSlot]->memory->performOperation(
+-             kIOMemoryIncoherentIOStore, 0,
++         sweet_surface_gpu_will_access(ctx->surface[request.sourceSlot],
+              ctx->mappedBytes[request.sourceSlot]) != kIOReturnSuccess) ||
+-        ctx->surface[request.destinationSlot]->memory->performOperation(
+-            kIOMemoryIncoherentIOStore, 0,
++        sweet_surface_gpu_will_access(ctx->surface[request.destinationSlot],
+             ctx->mappedBytes[request.destinationSlot]) != kIOReturnSuccess) {
+         IOLockUnlock(lock);
+         return kAS1SubmitIOError;
+@@ -954,8 +999,7 @@ a5g3d_as1_submit(A5G3DAS1Context *ctx,
+             completion->fragmentFence = fragmentFence;
+     }
+     if (status == kAS1SubmitCompleted &&
+-        ctx->surface[request.destinationSlot]->memory->performOperation(
+-            kIOMemoryIncoherentIOFlush, 0,
++        sweet_surface_gpu_did_write(ctx->surface[request.destinationSlot],
+             ctx->mappedBytes[request.destinationSlot]) != kIOReturnSuccess)
+         status = kAS1SubmitIOError;
+     if (status == kAS1SubmitCompleted){
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.h b/iokit/Kernel/arm/A5XELTEGPUAS1.h
+index 6841c42..da5ea79 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.h
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.h
+@@ -70,6 +70,11 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *,
+ struct A5NativePhysicalUse {uint32_t reads,writes,buffers,arena;};
+ /* 0442: a5pass boot-arg (default 1): eight job blocks and render-pass merging */
+ bool a5g3d_as1_native_pass_wanted();
++/* 0447: physical surface windows in use (32, or 4 with a5windows=0); window size and GPU VA
++ * of a physical slot (0-3: 32 MiB, 4-31: 4 MiB) */
++uint32_t a5g3d_as1_surface_slots();
++uint32_t a5g3d_as1_slot_window(uint32_t slot);
++uint64_t a5g3d_as1_slot_va(uint32_t slot);
+ void a5g3d_as1_submit_native_batch(A5G3DAS1Context *,const uint8_t *,const A5NativePhysicalUse *,unsigned,
+     uint32_t,uint32_t,uint32_t,A5NativeBatchResult *);
+ /* On an ambiguous MMU update, keep the context and all surfaces pinned. */
+diff --git a/iokit/Kernel/arm/A5XELTEGPUFrameMap.cpp b/iokit/Kernel/arm/A5XELTEGPUFrameMap.cpp
+index ed52efa..d60d8c6 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUFrameMap.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUFrameMap.cpp
+@@ -200,8 +200,8 @@ a5g3d_frame_map_begin(SweetSurface *source, A5G3DFrameMapLease *lease)
+             break;
+         }
+         if (gA5G3DFrameMapValid && gA5G3DMappedSource == source) {
+-            if (source->memory->performOperation(kIOMemoryIncoherentIOStore,
+-                0, kA5G3DFrameSourceBytes) != kIOReturnSuccess)
++            /* 0448: only if the CPU wrote the frame since the last clean */
++            if (sweet_surface_gpu_will_access(source, kA5G3DFrameSourceBytes) != kIOReturnSuccess)
+                 result = kA5G3DFrameMapIOError;
+             break;
+         }
+diff --git a/iokit/Kernel/arm/A5XELTEGPUResources.cpp b/iokit/Kernel/arm/A5XELTEGPUResources.cpp
+index 3212b57..a596743 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUResources.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUResources.cpp
+@@ -144,6 +144,7 @@ a5g3d_resource_stage_bgra16(const A5G3DImportedSurface *resource,
+      * IOBufferMemoryDescriptor::readBytes is not guaranteed for the shared
+      * IOSurface descriptor on this XNU port. Bounds above cover each row.
+      */
++    sweet_surface_cpu_will_access(surface, false);   /* 0448 */
+     const uintptr_t mapped = surface->kernelAddress();
+     if (!mapped)
+         return kA5G3DResourceIOError;
+diff --git a/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp b/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp
+index 65b96c7..fe20f84 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp
+@@ -63,6 +63,7 @@ class A5XELTEGPUUserClient : public IOUserClient {
+         uint32_t usage;
+         bool mapped;
+         uint32_t mappingSlot;
++        uint64_t lastUse;      /* 0447: LRU stamp for window eviction */
+     };
+     struct BufferSlot {
+         IOBufferMemoryDescriptor *buffer;
+@@ -78,6 +79,9 @@ class A5XELTEGPUUserClient : public IOUserClient {
+     uint32_t fLiveResources=0,fPeakResources=0,fQuotaFailures=0;
+     BufferSlot fBuffers[kA5GPUClientBufferSlots] = {};
+     uint32_t fMappingEpoch = 1;
++    uint64_t fUseClock = 0;    /* 0447 */
++    bool fQueryNoEvict = false;  /* 0447: Query17 with A5NativeQueryNoEvict */
++    bool fQueryWouldEvict = false;
+     bool fClosed = false;
+     bool fCompilerOnly = false;
+     A5G3DAS1Context *fAS1 = nullptr;
+@@ -348,7 +352,8 @@ A5XELTEGPUUserClient::query(IOExternalMethodArguments *args)
+     result.gpuCommandsSupported = 15 |
+         (a5g3d_as1_read_surf_available() ? 16 : 0) |
+         (a5g3d_as1_native_available() ? (A5NativeCapability|A5NativeBatchCapability|
+-            (a5g3d_as1_native_pass_wanted() ? A5NativePassCapability : 0)) : 0);
++            (a5g3d_as1_native_pass_wanted() ? A5NativePassCapability : 0) |
++            (a5g3d_as1_surface_slots() > 4 ? A5NativeWindowCapability : 0)) : 0);
+     memcpy(args->structureOutput, &result, sizeof(result));
+     args->structureOutputSize = sizeof(result);
+     return kIOReturnSuccess;
+@@ -467,30 +472,51 @@ bool A5XELTEGPUUserClient::ensureSurfaceMappingLocked(uint32_t index,const A5GPU
+     };
+     if (fClosed || index>=kA5GPUClientMaxResources || !fSlots[index].surface.surface)
+         return failed("invalid-logical",4);
++    fSlots[index].lastUse=++fUseClock;
+     if (fSlots[index].mapped) return true;
+     if (!fAS1) fAS1=a5g3d_as1_create();
+     if (!fAS1) return failed("context-create",4);
++    /* 0447: a free window that fits (small surfaces prefer the 4 MiB windows), else evict the
++     * least recently used unprotected surface whose window fits. Mapped surfaces stay mapped:
++     * the epoch (and so every batch) only changes on an eviction. */
++    uint32_t needed=0;
++    if (!a5g3d_as1_surface_backing_valid(fSlots[index].surface.surface,&needed)) return failed("backing",32);
++    const uint32_t windows=a5g3d_as1_surface_slots();
+     uint32_t occupied=0;
+     for (uint32_t i=0;i<kA5GPUClientMaxResources;i++)
+         if (fSlots[i].mapped) occupied|=1u<<fSlots[i].mappingSlot;
+-    uint32_t physical=4;
+-    for (uint32_t i=0;i<4;i++) if (!(occupied&(1u<<i))) { physical=i;break; }
+-    if (physical==4) {
++    uint32_t physical=32;
++    for (uint32_t pass=0;pass<2 && physical==32;pass++)
++        for (uint32_t w=pass?0u:4u;w<(pass?4u:windows);w++)
++            if (!(occupied&(1u<<w)) && needed<=a5g3d_as1_slot_window(w)) { physical=w;break; }
++    if (physical==32) {
++        uint32_t victimIndex=kA5GPUClientMaxResources;
+         for (uint32_t i=0;i<kA5GPUClientMaxResources;i++) {
+-            ResourceSlot &victim=fSlots[i];
+-            if (victim.mapped && !a5gpu_resource_is_protected(protectedSlots,i)) {
+-                if (!a5g3d_as1_unmap(fAS1,victim.mappingSlot)) return failed("victim-unmap",victim.mappingSlot);
+-                physical=victim.mappingSlot;victim.mapped=false;
+-                if (++fMappingEpoch==0) fMappingEpoch=1;
+-                break;
+-            }
++            const ResourceSlot &v=fSlots[i];
++            if (v.mapped && !a5gpu_resource_is_protected(protectedSlots,i) &&
++                needed<=a5g3d_as1_slot_window(v.mappingSlot) &&
++                (victimIndex==kA5GPUClientMaxResources || v.lastUse<fSlots[victimIndex].lastUse))
++                victimIndex=i;
++        }
++        if (victimIndex<kA5GPUClientMaxResources && fQueryNoEvict) {
++            fQueryWouldEvict=true;     /* the caller flushes its batch and asks again */
++            return false;
++        }
++        if (victimIndex<kA5GPUClientMaxResources) {
++            ResourceSlot &victim=fSlots[victimIndex];
++            if (!a5g3d_as1_unmap(fAS1,victim.mappingSlot)) return failed("victim-unmap",victim.mappingSlot);
++            physical=victim.mappingSlot;victim.mapped=false;
++            if (++fMappingEpoch==0) fMappingEpoch=1;
+         }
+     }
+-    if (physical==4) return failed("protected-capacity",4);
++    if (physical==32) return failed("protected-capacity",32);
+     uint32_t bytes=0;
+     if (!a5g3d_as1_map(fAS1,physical,fSlots[index].surface.surface,&bytes)) return failed("surface-map",physical);
+     fSlots[index].mapped=true;fSlots[index].mappingSlot=physical;
+-    if (++fMappingEpoch==0) fMappingEpoch=1;
++    /* 0447: a fresh mapping into a free window moves nothing that is already mapped, so the
++     * epoch stays (pending batch items keep their VAs); only evictions and releases bump it.
++     * a5windows=0 keeps the old rule. */
++    if (a5g3d_as1_surface_slots()<=4 && ++fMappingEpoch==0) fMappingEpoch=1;
+     return true;
+ }
+ 
+diff --git a/iokit/Kernel/arm/A5XELTENativeABI.h b/iokit/Kernel/arm/A5XELTENativeABI.h
+index 36fd8f8..78d73d9 100644
+--- a/iokit/Kernel/arm/A5XELTENativeABI.h
++++ b/iokit/Kernel/arm/A5XELTENativeABI.h
+@@ -14,6 +14,11 @@ enum { A5NativeQuerySelector=17, A5NativeSubmitSelector=18,
+         * the kernel may run consecutive items that write the same surface as one GPU pass
+         * (one preload, one tiler polygon list, one fragment job). */
+        A5NativePassCapability=128, A5NativeArenaCount=8,
++       /* 0447: 32 physical surface windows. A mapping into a free window keeps the mapping
++        * epoch; only evictions and releases change it. A Query17 whose header.reserved0 is
++        * A5NativeQueryNoEvict never evicts: it fails with kIOReturnNoSpace instead, and the
++        * caller flushes its pending batch and queries again without the flag. */
++       A5NativeWindowCapability=256, A5NativeQueryNoEvict=1,
+        A5NativeBulkWriteMax=0x100000, A5NativeBufferMax=0x800000 };
+ typedef struct { uint32_t version,size,reserved0,reserved1; } A5NativeHeader;
+ typedef struct {
+diff --git a/iokit/Kernel/arm/A5XELTENativeClient.inc b/iokit/Kernel/arm/A5XELTENativeClient.inc
+index 7714b58..609003f 100644
+--- a/iokit/Kernel/arm/A5XELTENativeClient.inc
++++ b/iokit/Kernel/arm/A5XELTENativeClient.inc
+@@ -78,7 +78,8 @@ IOReturn A5XELTEGPUUserClient::nativeTokensLocked(const uint64_t *surfaces,
+                         slot,entry.bytes,fMappingEpoch);
+                     return kIOReturnNoResources;
+                 }
+-                entry.mapped=true;if (++fMappingEpoch==0) fMappingEpoch=1;
++                /* 0447: buffer windows are fixed per token slot; a fresh map moves nothing */
++                entry.mapped=true;if (a5g3d_as1_surface_slots()<=4 && ++fMappingEpoch==0) fMappingEpoch=1;
+             }
+             if (!entry.mapped) return kIOReturnNotFound;
+             A5NativeSpan span={};span.token=buffers[i];span.usage=entry.usage;
+@@ -98,13 +99,20 @@ IOReturn A5XELTEGPUUserClient::nativeQuery(IOExternalMethodArguments *args)
+         !args->structureOutput || args->structureOutputSize<sizeof(A5NativeQueryResult))
+         return kIOReturnBadArgument;
+     A5NativeQueryRequest r={};memcpy(&r,args->structureInput,sizeof(r));
++    /* 0447: header.reserved0 = A5NativeQueryNoEvict: map only into free windows; if a surface
++     * would need an eviction, change nothing that is mapped and return kIOReturnNoSpace */
++    const bool noEvict=r.header.reserved0==A5NativeQueryNoEvict && a5g3d_as1_surface_slots()>4;
++    if (r.header.reserved0==A5NativeQueryNoEvict) r.header.reserved0=0;
+     if (!a5gpu_valid_header(reinterpret_cast<A5GPUClientHeader *>(&r.header),sizeof(r)))
+         return kIOReturnBadArgument;
+     A5NativeQueryResult out={};out.header={1,sizeof(out),0,0};
+     out.jobVA=A5NativeJobVA;out.jobBytes=A5NativeJobBytes;
+     IOLockLock(fLock);
++    fQueryNoEvict=noEvict;fQueryWouldEvict=false;
+     IOReturn kr=nativeTokensLocked(r.surfaces,r.buffers,&out,0,0,0,
+         nullptr,nullptr,nullptr);
++    if (kr!=kIOReturnSuccess && fQueryWouldEvict) kr=kIOReturnNoSpace;
++    fQueryNoEvict=false;fQueryWouldEvict=false;
+     out.flags=fMappingEpoch;
+     IOLockUnlock(fLock);
+     if (kr!=kIOReturnSuccess) return kr;
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index f5eabc6..7335188 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -13,7 +13,7 @@ bool a5g3d_as1_native_available()
+ bool a5g3d_as1_native_span(A5G3DAS1Context *ctx,uint32_t slot,bool buffer,
+     A5NativeSpan *out)
+ {
+-    if (!ctx || !out || slot>=4 || !a5g3d_as1_native_available()) return false;
++    if (!ctx || !out || slot>=(buffer?4u:a5g3d_as1_surface_slots()) || !a5g3d_as1_native_available()) return false;
+     IOLock *lock=a5g3d_as1_lock(); IOLockLock(lock);
+     bool ok=gAS1Owner==ctx && !ctx->poisoned && ctx->installed;
+     if (buffer) {
+@@ -23,7 +23,7 @@ bool a5g3d_as1_native_span(A5G3DAS1Context *ctx,uint32_t slot,bool buffer,
+     } else {
+         ok=ok && ctx->surface[slot] && ctx->mappedBytes[slot];
+         if (ok) { SweetSurface *s=ctx->surface[slot];
+-            out->gpuVA=kAS1Base+slot*kAS1Window;
++            out->gpuVA=a5g3d_as1_slot_va(slot);
+             out->bytes=ctx->mappedBytes[slot];out->width=s->width;
+             out->height=s->height;out->rowBytes=s->bytesPerRow;
+             out->pixelFormat=s->pixelFormat; }
+@@ -168,13 +168,14 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     int chain=A5NativeCheckJobChain(input,r.jobBytes,kAS1JobVA+base,
+         r.vertexOffset,r.tilerOffset,r.fragmentOffset,clear);
+     if (!ctx || !input || !out || !a5g3d_as1_native_available() || !profile ||
+-        (reads|writes|buffers)&~15u || !writes || chain<0) return kAS1SubmitInvalid;
++        (buffers&~15u) || !writes || chain<0) return kAS1SubmitInvalid;
+     if (gAS1Owner!=ctx || ctx->poisoned || !ctx->installed) {
+         return kAS1SubmitInvalid;
+     }
+-    for (uint32_t i=0;i<4;i++) {
++    /* 0447: physical surface masks cover all windows, buffer masks four */
++    for (uint32_t i=0;i<kAS1Slots;i++) {
+         if ((((reads|writes)&(1u<<i)) && !ctx->surface[i]) ||
+-            ((buffers&(1u<<i)) && !ctx->buffer[i])) {
++            (i<4 && (buffers&(1u<<i)) && !ctx->buffer[i])) {
+             return kAS1SubmitInvalid;
+         }
+     }
+@@ -187,10 +188,9 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     if (ctx->jobs->performOperation(kIOMemoryIncoherentIOStore,base,kAS1JobBytes)!=kIOReturnSuccess)
+         return kAS1SubmitIOError;
+     const uint64_t copyEnd=mach_absolute_time();
+-    for (uint32_t i=0;i<4;i++) {
++    for (uint32_t i=0;i<kAS1Slots;i++) {
+         if ((cleanImages&(1u<<i)) &&
+-            ctx->surface[i]->memory->performOperation(kIOMemoryIncoherentIOStore,
+-                0,ctx->mappedBytes[i])!=kIOReturnSuccess) {
++            sweet_surface_gpu_will_access(ctx->surface[i],ctx->mappedBytes[i])!=kIOReturnSuccess) {
+             return kAS1SubmitIOError;
+         }
+     }
+@@ -228,9 +228,9 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     const uint64_t jobsEnd=mach_absolute_time();
+     { uint64_t busy=0; absolutetime_to_nanoseconds(jobsEnd-admissionEnd,&busy); a5g3d_dvfs_busy(busy); }
+     if (status==kAS1SubmitCompleted && flushOutput)
+-        for (uint32_t i=0;i<4;i++)
+-            if ((writes&(1u<<i)) && ctx->surface[i]->memory->performOperation(
+-                kIOMemoryIncoherentIOFlush,0,ctx->mappedBytes[i])!=kIOReturnSuccess)
++        for (uint32_t i=0;i<kAS1Slots;i++)
++            if ((writes&(1u<<i)) &&
++                sweet_surface_gpu_did_write(ctx->surface[i],ctx->mappedBytes[i])!=kIOReturnSuccess)
+                 status=kAS1SubmitIOError;
+     static unsigned costs=0;
+     if(++costs<=8||!(costs&255)||status!=kAS1SubmitCompleted){
+@@ -248,9 +248,10 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+      * Bounded statistics, not caller pixels, go to the kernel log. */
+     static uint32_t pixelReports=0; /* AS1 lock held */
+     if (status==kAS1SubmitCompleted && flushOutput && pixelReports<16) {
+-        for (uint32_t i=0;i<4;i++) if (writes&(1u<<i)) {
++        for (uint32_t i=0;i<kAS1Slots;i++) if (writes&(1u<<i)) {
+             SweetSurface *s=ctx->surface[i];
+             if (s->pixelFormat!=kAS1BGRA || s->bytesPerElement!=4) continue;
++            sweet_surface_cpu_will_access(s,false);   /* 0448: diagnostic CPU read */
+             A5FramePixels pixels={};
+             const bool sampled=a5frame_pixels(
+                 reinterpret_cast<const void *>(s->kernelAddress()),ctx->mappedBytes[i],
+@@ -269,7 +270,7 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+         }
+     }
+     if (status==kAS1SubmitCompleted){
+-        for(unsigned i=0;i<4;i++)if(writes&(1u<<i))sweet_surface_did_write(ctx->surface[i]);
++        for(unsigned i=0;i<kAS1Slots;i++)if(writes&(1u<<i))sweet_surface_did_write(ctx->surface[i]);
+         ctx->completedFence=out->fragmentFence;
+     }
+     if (started || status==kAS1SubmitFault || status==kAS1SubmitTimeout) {
+@@ -310,7 +311,7 @@ static void a5g3d_blur_dump(A5G3DAS1Context*ctx,uint32_t profile,uint32_t reads,
+  const unsigned seq=a5_blurdump_seq++;
+  static const char hexd[]="0123456789abcdef";
+  char line[2*128+1];
+- for(unsigned i=0;i<4;i++){
++ for(unsigned i=0;i<kAS1Slots;i++){
+   if(!((reads|writes)&(1u<<i))||!ctx->surface[i])continue;
+   SweetSurface*sf=ctx->surface[i];
+   const uint64_t bytes=(uint64_t)sf->bytesPerRow*sf->height;
+@@ -319,6 +320,7 @@ static void a5g3d_blur_dump(A5G3DAS1Context*ctx,uint32_t profile,uint32_t reads,
+    bytes>65536||sf->bytesPerElement!=4||bytes>ctx->mappedBytes[i]?" skipped":"");
+   if(bytes>65536||sf->bytesPerElement!=4||bytes>ctx->mappedBytes[i])continue;
+   if(sf->memory->performOperation(kIOMemoryIncoherentIOFlush,0,ctx->mappedBytes[i])!=kIOReturnSuccess)continue;
++  if(writes&(1u<<i))OSBitAndAtomic(~(UInt32)kSweetCacheGPUWrote,&sf->cacheState); /* 0448: just invalidated */
+   const uint8_t*px=reinterpret_cast<const uint8_t*>(sf->kernelAddress());
+   if(!px)continue;
+   const uint32_t rowBytes=sf->width*4u;
+@@ -349,10 +351,10 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_pass_locked(A5G3DAS1Context*
+  bzero(out,sizeof(*out));
+  const size_t stride=sizeof(A5NativeSubmitRequest)+A5NativeJobBytes;
+  if(!ctx||n<2||n>A5NativeArenaCount||first+n>A5NativeArenaCount||
+-    (first+n)*kAS1JobBytes>ctx->jobRegion||(reads|writes|buffers)&~15u||!writes)return kAS1SubmitInvalid;
++    (first+n)*kAS1JobBytes>ctx->jobRegion||(buffers&~15u)||!writes)return kAS1SubmitInvalid;
+  if(gAS1Owner!=ctx||ctx->poisoned||!ctx->installed)return kAS1SubmitInvalid;
+- for(uint32_t i=0;i<4;i++)
+-  if((((reads|writes)&(1u<<i))&&!ctx->surface[i])||((buffers&(1u<<i))&&!ctx->buffer[i]))return kAS1SubmitInvalid;
++ for(uint32_t i=0;i<kAS1Slots;i++)
++  if((((reads|writes)&(1u<<i))&&!ctx->surface[i])||(i<4&&(buffers&(1u<<i))&&!ctx->buffer[i]))return kAS1SubmitInvalid;
+  uint8_t*jb=static_cast<uint8_t*>(ctx->jobs->getBytesNoCopy());
+  A5NativeSubmitRequest rq[A5NativeArenaCount];
+  const uint64_t copyBegin=mach_absolute_time();
+@@ -379,8 +381,8 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_pass_locked(A5G3DAS1Context*
+  }
+  if(ctx->jobs->performOperation(kIOMemoryIncoherentIOStore,b0,n*kAS1JobBytes)!=kIOReturnSuccess)return kAS1SubmitIOError;
+  const uint64_t copyEnd=mach_absolute_time();
+- for(uint32_t i=0;i<4;i++)
+-  if((cleanImages&(1u<<i))&&ctx->surface[i]->memory->performOperation(kIOMemoryIncoherentIOStore,0,ctx->mappedBytes[i])!=kIOReturnSuccess)
++ for(uint32_t i=0;i<kAS1Slots;i++)
++  if((cleanImages&(1u<<i))&&sweet_surface_gpu_will_access(ctx->surface[i],ctx->mappedBytes[i])!=kIOReturnSuccess)
+    return kAS1SubmitIOError;
+  IOService*owner=nullptr;IOBufferMemoryDescriptor*as0=nullptr;vm_offset_t gpu=0;uint64_t token=0;
+  if(!a5g3d_queue_acquire_runtime_wait(&owner,&token,&as0,&gpu))return kAS1SubmitBusy;
+@@ -436,7 +438,7 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_pass_locked(A5G3DAS1Context*
+   IOLog("A5XELTE G3D pass cost: sample=%u draws=%u status=%u snapshot_ns=%llu jobs_ns=%llu\n",costs,n,status,copyNS,jobsNS);
+  }
+  if(status==kAS1SubmitCompleted){
+-  for(unsigned i=0;i<4;i++)if(writes&(1u<<i))sweet_surface_did_write(ctx->surface[i]);
++  for(unsigned i=0;i<kAS1Slots;i++)if(writes&(1u<<i))sweet_surface_did_write(ctx->surface[i]);
+   ctx->completedFence=out->fragmentFence;a5_pass_runs++;a5_pass_draws+=n;
+  }
+  if(started||status==kAS1SubmitFault||status==kAS1SubmitTimeout){
+@@ -514,8 +516,8 @@ void a5g3d_as1_submit_native_batch(A5G3DAS1Context*ctx,const uint8_t*items,
+  }
+  const uint64_t flushBegin=mach_absolute_time();
+  if(out->status==kAS1SubmitCompleted||out->status==kAS1SubmitInvalid||out->status==kAS1SubmitBusy){
+-  for(unsigned i=0;i<4;i++)if(doneWrites&(1u<<i)){
+-   if(ctx->surface[i]->memory->performOperation(kIOMemoryIncoherentIOFlush,0,ctx->mappedBytes[i])!=kIOReturnSuccess){
++  for(unsigned i=0;i<kAS1Slots;i++)if(doneWrites&(1u<<i)){
++   if(sweet_surface_gpu_did_write(ctx->surface[i],ctx->mappedBytes[i])!=kIOReturnSuccess){
+     ctx->poisoned=true;out->status=kAS1SubmitIOError;
+     /* Last completed fence remains real, but the batch cannot be advertised CPU coherent. */
+     if(out->completedCount==count)--out->completedCount;
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index e8103f4..2b8c981 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -838,6 +838,7 @@ AppleCLCD::present(const uint8_t *rec, bool *complete)
+ 				 * At terminal completion compare a bounded grid read-only. */
+ 				static uint32_t pixelReports = 0; /* framebuffer workloop */
+ 				if (status == kA5G3DFramePresentCompleted && pixelReports < 8) {
++					sweet_surface_cpu_will_access(s, false);   /* 0448 */
+ 					A5FramePixels pixels = {};
+ 					const bool sampled = a5frame_pixels(
+ 					    reinterpret_cast<const void *>(s->kernelAddress()),s->allocSize,
+@@ -908,6 +909,9 @@ AppleCLCD::present(const uint8_t *rec, bool *complete)
+ 		}
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 		a5g3d_resource_probe_swap(s->id);
++#endif
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++		sweet_surface_cpu_will_access(s, false);   /* 0448: CPU copy of a GPU-drawn surface */
+ #endif
+ 		uintptr_t src = s->kernelAddress();
+ 		uint32_t bpe = s->bytesPerElement ? s->bytesPerElement : 4;
+diff --git a/iokit/Kernel/arm/SweetSurface.cpp b/iokit/Kernel/arm/SweetSurface.cpp
+index 0eafb9c..b94d4ae 100644
+--- a/iokit/Kernel/arm/SweetSurface.cpp
++++ b/iokit/Kernel/arm/SweetSurface.cpp
+@@ -39,6 +39,8 @@
+ #include <libkern/c++/OSNumber.h>
+ #include <libkern/c++/OSUnserialize.h>
+ #include <sys/proc.h>
++#include <pexpert/pexpert.h>
++#include <libkern/OSAtomic.h>
+ 
+ enum {
+ 	kSweetSurfaceCreate             = 0,
+@@ -877,7 +879,7 @@ sweet_surface_held(IOLock *lock, OSArray *refs, uint32_t id)
+ }
+ 
+ IOReturn
+-IOSurfaceRootUserClient::trapLock(void *id, __unused void *options, void *seedOut,
++IOSurfaceRootUserClient::trapLock(void *id, void *options, void *seedOut,
+     void *, void *, void *)
+ {
+ 	SweetSurface *s = sweet_surface_held(fLock, fRefs, (uint32_t)(uintptr_t)id);
+@@ -888,6 +890,8 @@ IOSurfaceRootUserClient::trapLock(void *id, __unused void *options, void *seedOu
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 	if (ret == kIOReturnSuccess) {
+ 		OSIncrementAtomic64(&sweet_surface_perf_locks);
++		/* 0448: the CPU sees what the GPU wrote; a write lock makes the pixels CPU-dirty */
++		sweet_surface_cpu_will_access(s, !((uintptr_t)options & kIOSurfaceLockReadOnly));
+ 	}
+ #endif
+ 	s->release();
+@@ -910,6 +914,7 @@ IOSurfaceRootUserClient::trapUnlock(void *id, void *options, void *seedOut,
+ 		if (!((uintptr_t)options & kIOSurfaceLockReadOnly)) {
+ 			OSIncrementAtomic64(&sweet_surface_perf_write_unlocks);
+             sweet_surface_did_write(s);
++            sweet_surface_cpu_will_access(s, true);      /* 0448 */
+ 		}
+ 	}
+ #endif
+@@ -955,4 +960,63 @@ IOSurfaceRootUserClient::getTargetAndTrapForIndex(IOService **targetP, UInt32 in
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ uint64_t sweet_surface_write_epoch(SweetSurface *s){return s?(uint64_t)OSAddAtomic64(0,&s->writeEpoch):0;}
+ void sweet_surface_did_write(SweetSurface *s){if(s)OSIncrementAtomic64(&s->writeEpoch);}
++
++static int sweet_cache_mode = -1;
++bool
++sweet_surface_cache_tracking(void)
++{
++	if (sweet_cache_mode < 0) {
++		int on = 1;
++		PE_parse_boot_argn("a5cache", &on, sizeof(on));
++		sweet_cache_mode = on ? 1 : 0;
++	}
++	return sweet_cache_mode == 1;
++}
++
++IOReturn
++sweet_surface_gpu_will_access(SweetSurface *s, uint64_t bytes)
++{
++	if (s == NULL || s->memory == NULL) {
++		return kIOReturnBadArgument;
++	}
++	if (sweet_surface_cache_tracking() && (s->cacheState & kSweetCacheClean)) {
++		return kIOReturnSuccess;
++	}
++	IOReturn r = s->memory->performOperation(kIOMemoryIncoherentIOStore, 0, bytes);
++	if (r == kIOReturnSuccess && sweet_surface_cache_tracking()) {
++		OSBitOrAtomic(kSweetCacheClean, &s->cacheState);
++	}
++	return r;
++}
++
++IOReturn
++sweet_surface_gpu_did_write(SweetSurface *s, uint64_t bytes)
++{
++	if (s == NULL || s->memory == NULL) {
++		return kIOReturnBadArgument;
++	}
++	if (sweet_surface_cache_tracking()) {
++		OSBitOrAtomic(kSweetCacheGPUWrote, &s->cacheState);
++		return kIOReturnSuccess;
++	}
++	return s->memory->performOperation(kIOMemoryIncoherentIOFlush, 0, bytes);
++}
++
++void
++sweet_surface_cpu_will_access(SweetSurface *s, bool write)
++{
++	if (s == NULL || s->memory == NULL || !sweet_surface_cache_tracking()) {
++		return;
++	}
++	if (s->cacheState & kSweetCacheGPUWrote) {
++		/* clean+invalidate: drops lines the CPU may have prefetched while the GPU wrote */
++		if (s->memory->performOperation(kIOMemoryIncoherentIOFlush, 0, s->memory->getLength()) ==
++		    kIOReturnSuccess) {
++			OSBitAndAtomic(~(UInt32)kSweetCacheGPUWrote, &s->cacheState);
++		}
++	}
++	if (write) {
++		OSBitAndAtomic(~(UInt32)kSweetCacheClean, &s->cacheState);
++	}
++}
+ #endif
+diff --git a/iokit/Kernel/arm/SweetSurface.h b/iokit/Kernel/arm/SweetSurface.h
+index 132d816..6b6f2a4 100644
+--- a/iokit/Kernel/arm/SweetSurface.h
++++ b/iokit/Kernel/arm/SweetSurface.h
+@@ -31,6 +31,8 @@ public:
+ 	uint32_t id;
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+     volatile int64_t writeEpoch = 0;
++    /* 0448: CPU cache state of the pixels (kSweetCache* bits); 0 = unknown (clean before GPU) */
++    volatile UInt32 cacheState = 0;
+ #endif
+ 	uint32_t width, height, bytesPerRow, offset, pixelFormat, allocSize;
+ 	uint16_t bytesPerElement;
+@@ -86,6 +88,21 @@ void sweet_surface_perf_snapshot(struct sweet_surface_perf_counts *counts);
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ uint64_t sweet_surface_write_epoch(SweetSurface *);
+ void sweet_surface_did_write(SweetSurface *);
++/*
++ * 0448: cache maintenance only where the other side touched the pixels (a5cache=1, default).
++ * IOSurface lock/unlock are kernel traps here, so every user CPU access is seen.
++ *  gpu_will_access: before a GPU job reads or writes; cleans only if the CPU may hold dirty
++ *                   lines (written since the last clean, or never cleaned).
++ *  gpu_did_write:   after a completed GPU write; marks CPU lines stale (no flush now).
++ *  cpu_will_access: before a CPU (user lock or kernel) access; invalidates once after GPU
++ *                   writes; write access marks the pixels CPU-dirty.
++ * a5cache=0: the old rule (clean before every GPU use, flush after every GPU write).
++ */
++enum { kSweetCacheClean = 1u, kSweetCacheGPUWrote = 2u };
++bool sweet_surface_cache_tracking(void);
++IOReturn sweet_surface_gpu_will_access(SweetSurface *, uint64_t bytes);
++IOReturn sweet_surface_gpu_did_write(SweetSurface *, uint64_t bytes);
++void sweet_surface_cpu_will_access(SweetSurface *, bool write);
+ #endif
+ 
+ #endif /* SWEET */

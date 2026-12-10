@@ -349,3 +349,34 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
   - kernel job window larger than A5NativeJobBytes.
   Encoder: userland/a5xelte-air-translation/families/runtime_misc_encode.c. Submit: A5MaliMetalAPI.m ~line 2063.
 - Blurs are still wrong on screen though passes 100/103 report success. Plan: read back blur source/destination to files and compare with a CPU reference.
+
+## Handoff 2026-12-10 (boot 44, patches 0442-0450: overhaul for the next boot)
+- Boot 44 (kernel 0434-0441, run 48588231994, BOOT `92bb708f…`, `hwlogs/live-boot44-20261210-192534.txt`):
+  SpringBoard up, no panic in ~9,800 lines, GPU idle power-off works, Wi-Fi XWT trace captured.
+  Measured: backboardd 66 draws in 884 ms; GPU 1-19 % busy, CPU 1500 MHz at 90-100 %; 58 of 101
+  batches had one draw (4 surface windows -> remap -> epoch bump -> batch ends); 256 KiB copied
+  three times per draw; whole-surface clean/flush per batch. launchd respawned fairplayd.H2 95,
+  bluetoothd 95, wifip2pd 87 times (604 xpcproxy execs). PosterBoard surface creates fail
+  (`create id 0 0x0 … keys 8 -> 0xe00002bd`) -> Metal import rejected -> pink wallpapers.
+  AegirPoster aborted 90 times (sig 6), right after an unhandled IOSurface selector 40.
+- Patches (committed, not built; every one has an off switch):
+  - 0442 render-pass merging (a5pass), 0443 blur dump (a5blurdump, tools/a3xelte-blurdump.py),
+    0444 Wi-Fi IDMAC as Linux (a3wifi_idmac), 0445 payload with the 0442 plugin.
+  - 0446 Wi-Fi block-mode padding of firmware, NVRAM and F2 frames (a3wifi_pad64).
+  - 0447 32 GPU surface windows + LRU eviction + NoEvict query (a5windows); per-surface cache
+    state (a5cache).
+  - 0448 in-place jobs: job region mapped into the client, no 256 KiB copies (a5inplace; needs a5pass).
+  - 0449 IOSurface number keys from OSNumber/OSData/OSString; logs the keys of a failed create and
+    the first 48 unhandled selectors (diagnostics only, no switch needed).
+  - 0450 installer picks trimmed or full launchd cache (a3jobtrim, default 1).
+- Plugin (userland/a5mali-metal, not yet built on CI): maps the job region and encodes straight
+  into block k; 64-surface/16-buffer span cache per epoch; NoEvict query instead of ending the
+  batch. Local gcc+ASan tests: test_native_batch, test_native_pass, test_native_inplace PASS.
+  It runs only the old paths unless the kernel advertises A5NativeWindowCapability/InPlaceCapability.
+- Embed tool: `--trim-job PLIST` (repeat) keeps launchd-full.plist for a3jobtrim=0. Tested with the
+  0445 plugin: real installer preflight PASS (host compile of the actual installer).
+- No local kernel compile (no clang). Build order still to do (owner approves CI first):
+  1. ios-userland.yml on macos-15-intel -> ios-midgard-plugin artifact.
+  2. regenerate the payload with that plugin plus `--trim-job` for com.apple.bluetoothd.plist,
+     com.apple.fairplayd.H2.plist, com.apple.wifip2pd.plist -> patch 0451 (payload).
+  3. one xnu.yml run with 0442-0451 -> boot 45 with the boot 44 cmdline.

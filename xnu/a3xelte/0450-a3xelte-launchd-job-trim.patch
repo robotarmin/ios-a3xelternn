@@ -1,0 +1,117 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0450: installer chooses a trimmed or full launchd cache (a3jobtrim)
+
+Boot 44: launchd restarted fairplayd.H2 95, bluetoothd 95 and wifip2pd 87 times in ten
+minutes (604 xpcproxy execs), each a full dyld launch on a CPU already at 90-100 %. The
+payload now carries launchd.plist without those jobs and launchd-full.plist with every
+job. a3jobtrim=1 (default) installs the trimmed cache; a3jobtrim=0 installs the full one
+under launchd.plist on that boot. Same content is left untouched.
+
+---
+diff --git a/bsd/kern/a5xelte_metal_bundle_installer.inc b/bsd/kern/a5xelte_metal_bundle_installer.inc
+index c35caaa..5dbf088 100644
+--- a/bsd/kern/a5xelte_metal_bundle_installer.inc
++++ b/bsd/kern/a5xelte_metal_bundle_installer.inc
+@@ -301,6 +301,18 @@ a5metal_install_compiled_parent(const char *path)
+ }
+ #endif
+ 
++/* 0451: the payload carries two launchd caches. launchd.plist leaves out the daemons that
++ * only crash-loop on this hardware (bluetoothd, fairplayd.H2, wifip2pd...); launchd-full.plist
++ * is the untrimmed cache, installed as launchd.plist instead with a3jobtrim=0. */
++#define A5METAL_CACHE_PATH "/System/Library/xpc/launchd.plist"
++#define A5METAL_FULL_CACHE_PATH "/System/Library/xpc/launchd-full.plist"
++static bool a5metal_jobtrim = true;
++__unused static const char *
++a5metal_install_dest(const char *path)
++{
++	return path && !strcmp(path, A5METAL_FULL_CACHE_PATH) ? A5METAL_CACHE_PATH : path;
++}
++
+ static bool
+ a5metal_install_path_allowed(const char *path)
+ {
+@@ -313,6 +325,7 @@ a5metal_install_path_allowed(const char *path)
+ 	    !strcmp(path, "/usr/libexec/a5mali-metal-probe") ||
+ 	    !strcmp(path, "/System/Library/LaunchDaemons/com.orhunnx.a5mali-metal-probe.plist") ||
+ 	    !strcmp(path, "/System/Library/xpc/launchd.plist") ||
++	    !strcmp(path, A5METAL_FULL_CACHE_PATH) ||
+ 	    !strcmp(path, "/usr/libexec/a5shader-compile") ||
+ 	    !strcmp(path, "/usr/libexec/a5shader/metal2vulkan") ||
+ 	    !strcmp(path, "/usr/libexec/a5shader/midgard-compile") ||
+@@ -328,6 +341,30 @@ a5metal_install_path_allowed(const char *path)
+ 	    !strcmp(path, "/System/Library/LaunchDaemons/com.orhunnx.a5shader-compile.plist"));
+ }
+ 
++#if defined(A5METAL_PAYLOAD_PRESENT)
++__unused static bool
++a5metal_install_skip(const struct a5metal_install_file *file)
++{
++	if (!a5metal_install_apps_enabled && a5metal_install_app_path(file->path, false)) {
++		return true;
++	}
++	if (!file->path) {
++		return false;
++	}
++	if (!strcmp(file->path, A5METAL_FULL_CACHE_PATH)) {
++		return a5metal_jobtrim;
++	}
++	if (!a5metal_jobtrim && !strcmp(file->path, A5METAL_CACHE_PATH)) {
++		for (unsigned int j = 0; j < sizeof(a5metal_install_files) / sizeof(a5metal_install_files[0]); j++) {
++			if (a5metal_install_files[j].path && !strcmp(a5metal_install_files[j].path, A5METAL_FULL_CACHE_PATH)) {
++				return true;
++			}
++		}
++	}
++	return false;
++}
++#endif
++
+ /* Preflight every stream before creating directories or changing any file.
+  * Keep raw output, compiled-in payload and per-file bounds independent. */
+ static int
+@@ -543,7 +580,7 @@ a5metal_install_file(const struct a5metal_install_file *file,
+ 	if (error) {
+ 		return error;
+ 	}
+-	error = vnode_open(file->path, FREAD | FWRITE | O_CREAT | O_NOFOLLOW_ANY,
++	error = vnode_open(a5metal_install_dest(file->path), FREAD | FWRITE | O_CREAT | O_NOFOLLOW_ANY,
+ 	    file->mode, VNODE_LOOKUP_NOCROSSMOUNT, &vp, ctx);
+ 	if (error) {
+ 		goto stream_out;
+@@ -737,12 +774,12 @@ a5metal_install_destination_preflight(vfs_context_t ctx, mount_t rootmount)
+ 	for (unsigned int i = 0; i < sizeof(a5metal_install_files) /
+ 	    sizeof(a5metal_install_files[0]); i++) {
+ 		const struct a5metal_install_file *file = &a5metal_install_files[i];
+-		if (!a5metal_install_apps_enabled && a5metal_install_app_path(file->path, false)) {
++		if (a5metal_install_skip(file)) {
+ 			continue;
+ 		}
+ 		bytes += file->size;
+ 		vnode_t vp = NULLVP;
+-		error = a5metal_install_existing(file->path, false, ctx, rootmount, &vp);
++		error = a5metal_install_existing(a5metal_install_dest(file->path), false, ctx, rootmount, &vp);
+ 		if (vp != NULLVP) {
+ 			vnode_put(vp);
+ 		}
+@@ -854,7 +891,7 @@ a5metal_install_payload(void)
+ 	}
+ #endif
+ 	for (index = 0; index < sizeof(a5metal_install_files) / sizeof(a5metal_install_files[0]); index++) {
+-		if (!a5metal_install_apps_enabled && a5metal_install_app_path(a5metal_install_files[index].path, false)) {
++		if (a5metal_install_skip(&a5metal_install_files[index])) {
+ 			continue;
+ 		}
+ 		error = a5metal_install_file(&a5metal_install_files[index], ctx, rootmount, buffer);
+@@ -915,6 +952,11 @@ a5metal_install_start(void)
+ 	if (PE_parse_boot_argn("a5apps_install", &apps, sizeof(apps)) && apps == 1) {
+ 		a5metal_install_apps_enabled = true;
+ 	}
++	int trim = 1;
++	(void)PE_parse_boot_argn("a3jobtrim", &trim, sizeof(trim));
++	a5metal_jobtrim = trim != 0;
++	printf("A5XELTE Metal install: launchd cache %s (a3jobtrim=%d)\n",
++	    a5metal_jobtrim ? "without crash-looping daemons" : "untrimmed", trim);
+ #if defined(A5METAL_PAYLOAD_PRESENT)
+ 	a5metal_install_payload();
+ #else

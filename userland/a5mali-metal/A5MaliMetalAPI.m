@@ -2000,8 +2000,13 @@ typedef struct {float red,green,blue,alpha;} A5MaliDrawBlendColor;
             for(uint32_t pass=0;pass<profile->passCount;++pass){
                 A5NativeQueryResult mapped={0};kern_return_t kr=A5MaliQueryNative(client,&query,&mapped);
                 logNativePhase(diagnosticID,path?"path-query17":"misc-query17",profile->profileID,kr);if(kr)return kr;
-                /* 0442: block k of the batch, so the kernel can merge same-target draws into one pass */
-                command.draw.descriptorGPUVA=mapped.jobVA+(uint64_t)A5MaliNativeBatchArena(client,mapped.flags)*A5NativeJobBytes;
+                /* 0442: block k of the batch, so the kernel can merge same-target draws into one pass.
+                 * 0449: with in-place jobs the draw is encoded straight into that block of GPU job
+                 * memory (no 256 KiB buffer, no copies). */
+                uint32_t inPlaceBlock=0;
+                uint8_t *inPlaceJobs=A5MaliNativeBatchJobBlock(client,mapped.flags,&inPlaceBlock);
+                command.draw.descriptorGPUVA=mapped.jobVA+(uint64_t)(inPlaceJobs?inPlaceBlock:
+                    A5MaliNativeBatchArena(client,mapped.flags))*A5NativeJobBytes;
                 command.passIndex=pass;
                 for(NSUInteger i=0;i<mappedImages.count;++i){
                     A5MaliMetalTexture *t=mappedImages[i];A5NativeSpan s=mapped.surfaces[i];
@@ -2049,15 +2054,16 @@ typedef struct {float red,green,blue,alpha;} A5MaliDrawBlendColor;
                             mapped.buffers[i].gpuVA>UINT64_MAX-offset)return kIOReturnBadArgument;
                         b->gpuVA=mapped.buffers[i].gpuVA+offset;
                     }
-                NSMutableData *jobs=[NSMutableData dataWithLength:A5RuntimeJobBytes];
+                __attribute__((objc_precise_lifetime)) NSMutableData *jobs=inPlaceJobs?nil:[NSMutableData dataWithLength:A5RuntimeJobBytes];
+                uint8_t *jobBytes=inPlaceJobs?inPlaceJobs:(uint8_t *)jobs.mutableBytes;
                 int encoded;
                 if(path){
                     A5RuntimePathDraw pathDraw={.draw=command.draw,.passIndex=pass};
                     pathDraw.draw.blend=(profile->flags&A5MaliProfileCoverageAdd)?
                         A5RuntimePathBlendCoverageAdd:A5RuntimeBlendPremultipliedSourceOver;
                     memcpy(pathDraw.colorAttachments,command.colorAttachments,sizeof(pathDraw.colorAttachments));
-                    encoded=A5MaliEncodeRuntimePathPass(&pathDraw,jobs.mutableBytes,jobs.length);
-                }else encoded=A5MaliEncodeRuntimeMiscPass(&command,jobs.mutableBytes,jobs.length);
+                    encoded=A5MaliEncodeRuntimePathPass(&pathDraw,jobBytes,A5RuntimeJobBytes);
+                }else encoded=A5MaliEncodeRuntimeMiscPass(&command,jobBytes,A5RuntimeJobBytes);
                 logNativePhase(diagnosticID,path?"path-emitter":"misc-emitter",profile->passes[pass].passID,encoded);
                 if(encoded)return encoded==A5RuntimeUnsupported?kIOReturnUnsupported:kIOReturnBadArgument;
                 A5NativeSubmitRequest submit={.header={1,sizeof(submit),0,0},.jobBytes=A5RuntimeJobBytes,
@@ -2067,7 +2073,7 @@ typedef struct {float red,green,blue,alpha;} A5MaliDrawBlendColor;
                     .profileID=profile->passes[pass].passID,.mappingEpoch=mapped.flags};
                 memcpy(submit.surfaces,query.surfaces,sizeof(submit.surfaces));
                 memcpy(submit.buffers,query.buffers,sizeof(submit.buffers));
-                kr=A5MaliSubmitNative(client,&submit,jobs.bytes,fence);
+                kr=A5MaliSubmitNative(client,&submit,jobBytes,fence);
                 logNativePhase(diagnosticID,path?"path-submit18":"misc-submit18",profile->passes[pass].passID,kr);if(kr)return kr;
             }
             return KERN_SUCCESS;

@@ -10,6 +10,9 @@ clang -Wall -Wextra -Werror -fsanitize=address,undefined \
 "$out/pass"
 "$out/transport"
 clang -Wall -Wextra -Werror -fsanitize=address,undefined \
+ "$src/A5MaliNative.c" "$src/test_native_inplace.c" -framework IOKit -o "$out/inplace"
+"$out/inplace"
+clang -Wall -Wextra -Werror -fsanitize=address,undefined \
  "$src/A5MaliNative.c" "$src/test_native_upload_arena.c" -framework IOKit -o "$out/upload-arena"
 "$out/upload-arena"
 clang -fobjc-arc -fblocks -Wall -Wextra -Werror -fsanitize=address,undefined \

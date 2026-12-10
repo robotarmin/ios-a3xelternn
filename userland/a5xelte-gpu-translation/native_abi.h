@@ -14,6 +14,18 @@ enum { A5NativeQuerySelector=17, A5NativeSubmitSelector=18,
         * the kernel may run consecutive items that write the same surface as one GPU pass
         * (one preload, one tiler polygon list, one fragment job). */
        A5NativePassCapability=128, A5NativeArenaCount=8,
+       /* 0447: 32 physical surface windows. A mapping into a free window keeps the mapping
+        * epoch; only evictions and releases change it. A Query17 whose header.reserved0 is
+        * A5NativeQueryNoEvict never evicts: it fails with kIOReturnNoSpace instead, and the
+        * caller flushes its pending batch and queries again without the flag. */
+       A5NativeWindowCapability=256, A5NativeQueryNoEvict=1,
+       /* 0449: in-place jobs. IOConnectMapMemory64(type A5NativeJobMemoryType) maps the
+        * kernel's job region (A5NativeArenaCount blocks of A5NativeJobBytes, the GPU's
+        * A5NativeJobVA) into the client. A batch whose A5NativeBatchRequest.reserved is
+        * A5NativeBatchInPlace carries only the A5NativeSubmitRequest of each item: item k's
+        * jobs are already encoded in block k of that mapping, for GPU VA
+        * A5NativeJobVA + k * A5NativeJobBytes. Nothing is copied. */
+       A5NativeInPlaceCapability=512, A5NativeJobMemoryType=0x6a6f6273, A5NativeBatchInPlace=1,
        A5NativeBulkWriteMax=0x100000, A5NativeBufferMax=0x800000 };
 typedef struct { uint32_t version,size,reserved0,reserved1; } A5NativeHeader;
 typedef struct {

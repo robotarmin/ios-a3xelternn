@@ -26,6 +26,8 @@ BUNDLE_DEST = "/System/Library/Extensions/A5MaliMetal.bundle"
 PROBE_DEST = "/usr/libexec/a5mali-metal-probe"
 PLIST_DEST = "/System/Library/LaunchDaemons/com.orhunnx.a5mali-metal-probe.plist"
 CACHE_DEST = "/System/Library/xpc/launchd.plist"
+# 0451: untrimmed cache; the kernel installs it as CACHE_DEST instead with a3jobtrim=0
+FULL_CACHE_DEST = "/System/Library/xpc/launchd-full.plist"
 MAX_FILE = 2 * 1024 * 1024
 MAX_TOTAL = 4 * 1024 * 1024
 DISPLAY_APPS = ('ClockAngel.app', 'InputUI.app', 'MediaRemoteUI.app',
@@ -300,6 +302,9 @@ def main() -> None:
                         help='mounted source Applications; embeds only six fixed display bundles, requires installer support')
     parser.add_argument('--stock-apps', type=Path,
                         help='mounted source Applications; embeds only Settings, Clock and Safari, requires the explicit stock-app installer policy')
+    parser.add_argument('--trim-job', action='append', default=[], metavar='PLIST_PATH',
+                        help='leave this LaunchDaemons job out of the installed cache (repeat); '
+                             'the untrimmed cache is embedded too, for a3jobtrim=0')
     parser.add_argument('--backboard-ignore-mach-send-errors', action='store_true',
                         help='set verified QuartzCore Mach-send option only in the existing backboardd cached job')
     args = parser.parse_args()
@@ -317,6 +322,8 @@ def main() -> None:
         parser.error("--probe and --launch-plist must be provided together")
     if args.backboard_ignore_mach_send_errors and not (args.probe and args.launchd_cache):
         parser.error('--backboard-ignore-mach-send-errors requires probe and launchd cache')
+    if args.trim_job and not args.launchd_cache:
+        parser.error('--trim-job requires --launchd-cache')
     if args.launchd_cache and not args.launch_plist:
         parser.error("--launchd-cache requires --probe and --launch-plist")
     if args.compiler_dir and not args.launchd_cache:
@@ -371,6 +378,16 @@ def main() -> None:
             patched_cache = plistlib.dumps(cache, fmt=plistlib.FMT_BINARY, sort_keys=False)
             if len(patched_cache) > MAX_FILE:
                 parser.error("patched launchd cache exceeds 2 MiB bound")
+            if args.trim_job:
+                missing = [j for j in args.trim_job if j not in jobs]
+                if missing:
+                    parser.error(f"--trim-job not in the cache: {missing}")
+                if PLIST_DEST in args.trim_job or COMPILER_PLIST_DEST in args.trim_job:
+                    parser.error("--trim-job must not remove the probe or compiler job")
+                entries.append((FULL_CACHE_DEST, patched_cache, 0o644))
+                for job in args.trim_job:
+                    del jobs[job]
+                patched_cache = plistlib.dumps(cache, fmt=plistlib.FMT_BINARY, sort_keys=False)
             entries.append((CACHE_DEST, patched_cache, 0o644))
     if args.compiler_dir:
         compiler_members = {

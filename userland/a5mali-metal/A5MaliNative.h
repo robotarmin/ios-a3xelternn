@@ -37,6 +37,13 @@ int A5MaliNativeSubmissionMayBeActive(void);
  * the index it will have in the batch, or 0 without a session/capability. Encode the draw
  * at A5NativeJobVA + block * A5NativeJobBytes so the kernel can merge it into one pass. */
 uint32_t A5MaliNativeBatchArena(A5MaliClient *, uint32_t mappingEpoch);
+/* 0449: the kernel job region mapped into this task, or NULL without A5NativeInPlaceCapability
+ * (mapped once per connection, unmapped by A5MaliClose) */
+uint8_t *A5MaliNativeJobMemory(A5MaliClient *);
+/* 0449: in a batch session with in-place jobs: the job block to encode the next draw into
+ * (*block = its index; encode for GPU VA A5NativeJobVA + *block * A5NativeJobBytes and pass
+ * the returned pointer to A5MaliSubmitNative). NULL: encode into a private buffer as before. */
+uint8_t *A5MaliNativeBatchJobBlock(A5MaliClient *, uint32_t mappingEpoch, uint32_t *block);
 #ifdef __cplusplus
 }
 #endif

@@ -1,0 +1,125 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0449: IOSurface creation accepts all number encodings; reject diagnostics
+
+Boot 44: every PosterBoard wallpaper surface failed (width/height/size 0 from an 8-key
+dictionary, 0xe00002bd), and Metal then rejected the import (pink wallpapers in the
+picker). Only OSNumber values were read. Values now also come from 4/8-byte OSData and
+decimal/hex OSString. A failed create logs every key with its class and value (first 6),
+and the first 48 unhandled IOSurface selectors are logged with scalar and struct sizes
+(AegirPoster aborted 90 times right after an unhandled selector 40).
+
+---
+diff --git a/iokit/Kernel/arm/SweetSurface.cpp b/iokit/Kernel/arm/SweetSurface.cpp
+index b94d4ae..0e5e3ce 100644
+--- a/iokit/Kernel/arm/SweetSurface.cpp
++++ b/iokit/Kernel/arm/SweetSurface.cpp
+@@ -37,6 +37,10 @@
+ #include <libkern/c++/OSArray.h>
+ #include <libkern/c++/OSDictionary.h>
+ #include <libkern/c++/OSNumber.h>
++#include <libkern/c++/OSData.h>
++#include <libkern/c++/OSString.h>
++#include <libkern/c++/OSSymbol.h>
++#include <libkern/c++/OSCollectionIterator.h>
+ #include <libkern/c++/OSUnserialize.h>
+ #include <sys/proc.h>
+ #include <pexpert/pexpert.h>
+@@ -308,11 +312,66 @@ sweet_surface_port_in_task(SweetSurface *s, task_t task)
+ 	return name;
+ }
+ 
++/* 0450: CoreFoundation may hand numbers over as OSNumber, OSData (4/8 bytes) or a
++ * decimal/hex OSString; PosterBoard's wallpaper surfaces failed with width 0 when only
++ * OSNumber was accepted. */
++static uint32_t
++sweet_obj_u32(OSObject *o, bool *ok)
++{
++	*ok = true;
++	if (OSNumber *n = OSDynamicCast(OSNumber, o)) {
++		return n->unsigned32BitValue();
++	}
++	if (OSData *d = OSDynamicCast(OSData, o)) {
++		if (d->getLength() == 4) {
++			uint32_t v; memcpy(&v, d->getBytesNoCopy(), 4); return v;
++		}
++		if (d->getLength() == 8) {
++			uint64_t v; memcpy(&v, d->getBytesNoCopy(), 8); return (uint32_t)v;
++		}
++	}
++	if (OSString *str = OSDynamicCast(OSString, o)) {
++		const char *c = str->getCStringNoCopy();
++		uint64_t v = 0; unsigned base = 10, digits = 0;
++		if (c[0] == '0' && (c[1] == 'x' || c[1] == 'X')) { base = 16; c += 2; }
++		for (; *c; c++, digits++) {
++			unsigned dv = (*c >= '0' && *c <= '9') ? (unsigned)(*c - '0') :
++			    (base == 16 && *c >= 'a' && *c <= 'f') ? (unsigned)(*c - 'a' + 10) :
++			    (base == 16 && *c >= 'A' && *c <= 'F') ? (unsigned)(*c - 'A' + 10) : 99u;
++			if (dv >= base || v > 0xffffffffULL) { digits = 0; break; }
++			v = v * base + dv;
++		}
++		if (digits && v <= 0xffffffffULL) return (uint32_t)v;
++	}
++	*ok = false;
++	return 0;
++}
++
+ static uint32_t
+ sweet_dict_u32(OSDictionary *dict, const char *key, uint32_t def)
+ {
+-	OSNumber *n = OSDynamicCast(OSNumber, dict->getObject(key));
+-	return n != NULL ? n->unsigned32BitValue() : def;
++	OSObject *o = dict->getObject(key);
++	bool ok = false;
++	uint32_t v = o != NULL ? sweet_obj_u32(o, &ok) : 0;
++	return ok ? v : def;
++}
++
++/* 0450: one line per key of a rejected creation dictionary (first 6 failures) */
++static void
++sweet_dict_dump(const char *proc, OSDictionary *dict)
++{
++	static unsigned dumps;
++	if (dumps++ >= 6 || dict == NULL) return;
++	OSCollectionIterator *it = OSCollectionIterator::withCollection(dict);
++	if (it == NULL) return;
++	while (OSSymbol *k = OSDynamicCast(OSSymbol, it->getNextObject())) {
++		OSObject *o = dict->getObject(k);
++		bool ok = false;
++		uint32_t v = o != NULL ? sweet_obj_u32(o, &ok) : 0;
++		IOLog("SWEET SURF: %s create key %s class %s value %s0x%x\n", proc, k->getCStringNoCopy(),
++		    o != NULL ? o->getMetaClass()->getClassName() : "null", ok ? "" : "?", v);
++	}
++	it->release();
+ }
+ 
+ static uint32_t
+@@ -767,6 +826,9 @@ IOSurfaceRootUserClient::create(IOExternalMethodArguments *args)
+ 		IOLog("SWEET SURF: %s create id %u %ux%u fmt 0x%x bpe %u bpr %u planes %u size %u keys %u -> 0x%x\n",
+ 		    name, s->id, s->width, s->height, s->pixelFormat, s->bytesPerElement,
+ 		    s->bytesPerRow, s->planeCount, s->allocSize, props->getCount(), ret);
++		if (ret != kIOReturnSuccess) {
++			sweet_dict_dump(name, props);
++		}
+ 	}
+ 	props->release();
+ 	if (ret != kIOReturnSuccess) {
+@@ -831,6 +893,19 @@ IOSurfaceRootUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
+ 	}
+ 	default:
+ 		/* Values, notifications, ownership, timestamps...: accept and ignore. */
++		{
++			/* 0450: what the poster extensions ask for before they abort */
++			static unsigned unknownLogged;
++			if (unknownLogged++ < 48) {
++				char who[32];
++				proc_selfname(who, sizeof(who));
++				IOLog("SWEET SURF: %s unhandled sel %u scalars %u/%u struct %u/%u arg0 0x%llx\n", who, selector,
++				    args->scalarInputCount, args->scalarOutputCount,
++				    args->structureInputDescriptor ? (uint32_t)args->structureInputDescriptor->getLength() : args->structureInputSize,
++				    args->structureOutputDescriptor ? (uint32_t)args->structureOutputDescriptor->getLength() : args->structureOutputSize,
++				    arg0);
++			}
++		}
+ 		for (uint32_t i = 0; i < args->scalarOutputCount; i++) {
+ 			args->scalarOutput[i] = 0;
+ 		}
