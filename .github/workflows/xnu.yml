@@ -18,6 +18,9 @@ on:
       runner:
         description: GitHub runner label (macos-15 = Apple silicon, often queued; macos-15-intel = Intel)
         default: macos-15-intel
+      extras:
+        description: also upload the debug extras (build tree, KDK lib listings, full kernel dir); always on failure
+        default: "false"
       incremental:
         description: reuse the cached object tree of the last successful build (false = clean build)
         default: "true"
@@ -76,22 +79,26 @@ jobs:
           grep -c 'OTHER_CFLAGS="-mkernel -nostdinc -Wno-packed -mcpu=cortex-a53' dxb/build.sh
           ls dxb/patches
 
+      # No Homebrew: it has no Intel bottles any more, so installs compiled dependencies from
+      # source and hung this step three times. tools/ci-tools.sh builds bash 5 once from GNU
+      # source and takes ninja from a Python wheel; ~/.a3tools is cached on the script's hash.
+      - name: Tool cache
+        id: tools
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.a3tools
+          key: a3tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ci-tools.sh') }}-bash-ninja
       - name: Deps
-        timeout-minutes: 10
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        timeout-minutes: 5
         run: |
           # build.sh only checks that xcodes and gum exist: Xcode is preinstalled, and gum only
-          # draws the interactive version menu, which MACOS_VERSION skips. Stub both; brew is
-          # called only for a tool the image really lacks (brew install hung this step twice).
+          # draws the interactive version menu, which MACOS_VERSION skips. Stub both.
           for f in xcodes gum; do
             printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/$f >/dev/null
             sudo chmod +x /usr/local/bin/$f
           done
-          for f in jq cmake ninja; do command -v "$f" >/dev/null || brew install "$f"; done
-          b=$(command -v bash); "$b" -c '[ "${BASH_VERSINFO[0]}" -ge 4 ]' || brew install bash
-          for f in jq cmake ninja bash; do echo "$f: $(command -v $f)"; done
+          sh tools/ci-tools.sh bash ninja jq
+          command -v cmake
           sw_vers
           ls -d /Applications/Xcode*.app
           XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
@@ -100,6 +107,12 @@ jobs:
           sudo xcode-select -s "$XC"
           xcodebuild -version
           xcrun --find iig
+      - name: Save tool cache
+        if: steps.tools.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.a3tools
+          key: ${{ steps.tools.outputs.cache-primary-key }}
 
       # The KDK download was ~2.5 min of every run. Keep the dmg in the Actions cache and
       # install it before build.sh, which skips its own download when KDKROOT exists.
@@ -170,7 +183,7 @@ jobs:
             dxb/xnu-prev
 
       - name: Package build tree for local compiles
-        if: always()
+        if: ${{ failure() || inputs.extras == 'true' }}
         run: |
           # Generated headers, config option headers, mig output and the patched
           # source: enough to re-run any single compile command from the log locally.
@@ -185,14 +198,14 @@ jobs:
           ls -la buildtree.tgz
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ failure() || inputs.extras == 'true' }}
         with:
           name: xnu-buildtree
           path: buildtree.tgz
           retention-days: 7
 
       - name: Inspect closed KDK support libs
-        if: always()
+        if: ${{ failure() || inputs.extras == 'true' }}
         run: |
           mkdir -p out/kdk-libs
           for lib in /Library/Developer/KDKs/*/System/Library/KernelSupport/lib*.a; do
@@ -214,7 +227,7 @@ jobs:
           python3 tools/a3xelte-check-lse.py out/kernel.development.a5xelte
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ failure() || inputs.extras == 'true' }}
         with:
           name: xnu-kernel
           path: out/
@@ -226,7 +239,7 @@ jobs:
         if: always()
         run: |
           mkdir -p kout
-          xz -9e -T0 -c out/kernel.development.a5xelte > kout/kernel.development.a5xelte.xz
+          xz -6 -T0 -c out/kernel.development.a5xelte > kout/kernel.development.a5xelte.xz
           (cd out && shasum -a 256 kernel.development.a5xelte) > kout/SHA256SUMS
           ls -la kout
       - uses: actions/upload-artifact@v4

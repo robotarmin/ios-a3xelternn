@@ -102,11 +102,17 @@ jobs:
         with:
           path: out
           key: spv-out-v1-${{ runner.arch }}-${{ hashFiles('userland/a5xelte-air-translation/ios/build_spirv_tools_ios.py') }}
+      - name: Tool cache
+        if: steps.spv.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.a3tools
+          key: a3tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ci-tools.sh') }}-ninja
       - name: Build spirv-val (iOS arm64)
         if: steps.spv.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
-          brew list ninja >/dev/null 2>&1 || brew install ninja
+          sh tools/ci-tools.sh ninja && export PATH="$HOME/.a3tools/venv/bin:$PATH"
           py=$( (ls /opt/homebrew/bin/python3.1[2-9] /usr/local/bin/python3.1[2-9] 2>/dev/null || true) | sort -V | tail -1); py=${py:-python3}; $py -V
           $py userland/a5xelte-air-translation/ios/build_spirv_tools_ios.py --fetch --work-dir "$RUNNER_TEMP/spv" --jobs 4 2>&1 | tail -40
           mkdir -p out && cp "$RUNNER_TEMP/spv/spirv-val" out/ && cp -R "$RUNNER_TEMP/spv/licenses" out/ || true
@@ -140,12 +146,16 @@ jobs:
           path: ${{ runner.temp }}/midgard
           key: midgard-tree-v1-${{ runner.arch }}-${{ hashFiles('userland/a5xelte-air-translation/ios/build_midgard_ios.py', 'userland/a5xelte-air-translation/spirv_pair_midgard.c', 'userland/a5xelte-air-translation/families/**', 'userland/a5xelte-air-translation/generic/**') }}
           restore-keys: midgard-tree-v1-${{ runner.arch }}-
+      # No Homebrew (no Intel bottles: it compiles dependencies from source). bison from GNU
+      # source and the Python tools from wheels, cached in ~/.a3tools; flex is the system one.
+      - name: Tool cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.a3tools
+          key: a3tools-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('tools/ci-tools.sh') }}-mesa
       - name: Tools
-        env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1 }
-        run: |
-          for f in ninja bison flex; do brew list $f >/dev/null 2>&1 || brew install $f >/dev/null 2>&1 || true; done
-          python3 -m pip install --break-system-packages -q meson mako pyyaml packaging || python3 -m pip install -q meson mako pyyaml packaging
-          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"; echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
+        timeout-minutes: 8
+        run: sh tools/ci-tools.sh bison ninja meson mako pyyaml packaging && flex --version
       - name: Build Mesa 26.2.4 Midgard compilers (iOS arm64)
         run: |
           set -o pipefail
