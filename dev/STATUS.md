@@ -400,3 +400,6 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
   (SHA256SUMS ok). Payload regenerated with it plus the three --trim-job entries -> patch 0451 (commit 696cfae;
   applies on 0445+0446-0450, verified with git apply --check). Kernel: xnu.yml run 48632680348 (macos-15-intel,
   0442-0451) started. Next: when green, build boot 45 with the boot 44 cmdline, flash BOOT p10, read the USB log live.
+- Kernel run 48632680348 green (0442-0451), kernel sha256 `7a6da9f9…` in out/k451. Boot 45 image built in out/b45 with
+  the boot 44 cmdline (out/b45/cmdline.txt; a5pass/a5inplace/a5windows/a5cache/a3jobtrim default on): BOOT sha256
+  `f811873f…`. Not written yet: phone was not on adb (only an unrelated tablet).
