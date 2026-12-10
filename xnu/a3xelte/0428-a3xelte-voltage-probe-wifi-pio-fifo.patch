@@ -1,0 +1,131 @@
+a3xelte: read-only CPU voltage probe (S2MPU03 dump, ASV fuses); Wi-Fi PIO write FIFO fix
+
+1500 MHz needs the CPU voltage (S2MPU03 BUCK2, map not public). 30 s after boot the governor
+thread dumps PMIC registers 0x00-0x7f (read only, a3xelte_pmic_read) and flags values that
+decode to 950-1050 mV at 6.25 mV steps (the 800 MHz voltage); at 60 s it dumps the CHIPID
+and assumed CHIPID2 (0x10004000) ASV fuse words. a3vprobe=0 skips both.
+Wi-Fi: boot 34b's marker search showed CMD53 writes deliver the FIFO's previous contents
+(the last read's data), so CPU FIFO stores never entered it. Clear CTRL use_internal_dmac /
+dma_enable and BMOD.DE for PIO writes; log CTRL, BMOD and the FIFO fill level around the
+first six writes.
+
+diff --git a/bsd/dev/a3xelte_thermal.c b/bsd/dev/a3xelte_thermal.c
+index 18f2214..b5073e2 100644
+--- a/bsd/dev/a3xelte_thermal.c
++++ b/bsd/dev/a3xelte_thermal.c
+@@ -47,6 +47,7 @@ extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+ extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
+ extern void thread_deallocate(thread_t);
+ extern int hz;
++extern bool a3xelte_pmic_read(uint8_t reg, uint8_t *v);
+ extern processor_t processor_array[];
+ extern void processor_cpu_load_info(processor_t processor, natural_t ticks[CPU_STATE_MAX]);
+ 
+@@ -75,6 +76,7 @@ static const struct { uint16_t mhz, p, m, s; } a3f_tab[] = {
+ static unsigned a3f_cur, a3f_top, a3f_bottom;     /* table indices (0 = fastest) */
+ static uint32_t a3f_switches, a3f_fail;
+ static uint64_t a3f_res[A3F_N];                   /* 100 ms samples spent at each step */
++static uint32_t a3f_probe = 1;   /* 0428: a3vprobe=0 skips the PMIC / ASV dumps */
+ static bool a3f_on, a3f_hard, a3f_divok;   /* hard: stuck on the bus PLL, hands off */
+ 
+ static uint32_t
+@@ -174,6 +176,46 @@ a3f_set(unsigned i)
+ }
+ 
+ /* Busiest CPU's load in percent over the last period (-1 before the first sample). */
++/* 0428: read-only probe for CPU voltage control (needed above the boot frequency). S2MPU03's
++ * register map is not public: dump 0x00-0x7f and flag values that decode, as on its siblings
++ * (S2MPU02/S2MPS1x bucks: 600 mV + 6.25 mV steps), to 950-1050 mV, the 800 MHz voltage. */
++static void
++a3f_pmic_dump(void)
++{
++	uint8_t v[0x80];
++	unsigned ok = 0;
++	for (unsigned r = 0; r < 0x80u; r++) {
++		v[r] = 0xee;
++		ok += a3xelte_pmic_read((uint8_t)r, &v[r]) ? 1u : 0u;
++	}
++	printf("A3XELTE PMIC: S2MPU03 register dump (%u/128 read)\n", ok);
++	for (unsigned r = 0; r < 0x80u; r += 16) {
++		printf("A3XELTE PMIC: %02x: %02x %02x %02x %02x %02x %02x %02x %02x  %02x %02x %02x %02x %02x %02x %02x %02x\n",
++		    r, v[r], v[r + 1], v[r + 2], v[r + 3], v[r + 4], v[r + 5], v[r + 6], v[r + 7], v[r + 8],
++		    v[r + 9], v[r + 10], v[r + 11], v[r + 12], v[r + 13], v[r + 14], v[r + 15]);
++	}
++	for (unsigned r = 0; r < 0x80u; r++) {
++		uint32_t mv = 600u + (uint32_t)v[r] * 25u / 4u;
++		if (v[r] >= 0x38u && v[r] <= 0x48u) {
++			printf("A3XELTE PMIC: candidate %#04x = %#04x (%u mV at 6.25 mV steps)\n", r, v[r], mv);
++		}
++	}
++}
++
++/* 0428: CPU ASV group fuses (asv-exynos7580_cal.c cal_init: 4 words at CHIPID2 and +0x20;
++ * apl0_grp = CPU cluster group; exynos7580 CHIPID2 assumed at 0x10004000 as on Exynos7). */
++static void
++a3f_asv_dump(void)
++{
++	vm_offset_t c = ml_io_map(0x10000000u, 0x8000);
++	if (!c) {
++		return;
++	}
++	printf("A3XELTE ASV: CHIPID %08x %08x; CHIPID2 %08x %08x %08x %08x / +0x20 %08x %08x %08x %08x\n",
++	    a3h_rd(c, 0), a3h_rd(c, 4), a3h_rd(c, 0x4000), a3h_rd(c, 0x4004), a3h_rd(c, 0x4008),
++	    a3h_rd(c, 0x400c), a3h_rd(c, 0x4020), a3h_rd(c, 0x4024), a3h_rd(c, 0x4028), a3h_rd(c, 0x402c));
++}
++
+ static int
+ a3f_load(int *avg)
+ {
+@@ -285,6 +327,12 @@ a3h_thread(__unused void *arg, __unused wait_result_t wr)
+ 			}
+ 		}
+ 		a3f_res[a3f_cur]++;
++		if (n == 300 && a3f_probe) {
++			a3f_pmic_dump();
++		}
++		if (n == 600 && a3f_probe) {
++			a3f_asv_dump();
++		}
+ 		if (a3h_log_s && (n % (a3h_log_s * 10u)) == 0) {
+ 			char hist[160];
+ 			int o = 0;
+@@ -321,6 +369,7 @@ a3xelte_thermal_start(void)
+ 	(void)PE_parse_boot_argn("a3cpufreq", &gov, sizeof(gov));
+ 	(void)PE_parse_boot_argn("a3cpu_max", &maxmhz, sizeof(maxmhz));
+ 	(void)PE_parse_boot_argn("a3cpu_min", &minmhz, sizeof(minmhz));
++	(void)PE_parse_boot_argn("a3vprobe", &a3f_probe, sizeof(a3f_probe));
+ 	if (!enable) {
+ 		printf("A3XELTE THERMAL: disabled by a3thermal=0\n");
+ 		return;
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index de6a139..008de7f 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -1041,10 +1041,27 @@ w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t
+ 	if (w_dma_fits(n, bsz ? bsz : n)) {
+ 		return w_dma_xfer(true, fn, arg, (uint8_t *)(uintptr_t)buf, n, bsz ? bsz : n);
+ 	}
++	/* 0429: boot 34b: CMD53 writes deliver the FIFO's previous contents (the last read's data),
++	 * so the CPU's FIFO stores never enter it. With CTRL.use_internal_dmac (bit 25) or BMOD.DE
++	 * (bit 7) set, the FIFO belongs to the IDMAC: clear both for a PIO write and log the FIFO
++	 * fill level around the first writes. */
++	uint32_t ctrl0 = w_rd(w_mmc, M_CTRL), bmod0 = w_rd(w_mmc, M_BMOD);
++	if ((ctrl0 & ((1u << 25) | (1u << 5))) || (bmod0 & (1u << 7))) {
++		w_wr(w_mmc, M_CTRL, ctrl0 & ~((1u << 25) | (1u << 5)));   /* use_internal_dmac, dma_enable */
++		w_wr(w_mmc, M_BMOD, bmod0 & ~(1u << 7));
++	}
+ 	w_reset_fifo();
+ 	w_wr(w_mmc, M_BLKSIZ, bsz ? bsz : n);
+ 	w_wr(w_mmc, M_BYTCNT, n);
++	uint32_t st_before = w_rd(w_mmc, M_STATUS);
+ 	w_fill(buf, n, &put);
++	static int w_fifo_dbg = 6;
++	if (w_fifo_dbg > 0) {
++		w_fifo_dbg--;
++		printf("A3XELTE WIFI: 0429 PIO wr f%u %#x n %u: CTRL %#x BMOD %#x (now %#x %#x) FIFO count %u -> %u "
++		    "after %u bytes (STATUS %#x)\n", fn, addr, n, ctrl0, bmod0, w_rd(w_mmc, M_CTRL), w_rd(w_mmc, M_BMOD),
++		    (st_before >> 17) & 0x1fffu, (w_rd(w_mmc, M_STATUS) >> 17) & 0x1fffu, put, w_rd(w_mmc, M_STATUS));
++	}
+ 	int e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (1u << 10), &r);
+ 	w_last_r5 = r;
+ 	w_last_rint = 0;

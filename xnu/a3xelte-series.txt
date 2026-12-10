@@ -249,3 +249,4 @@ xnu/a3xelte/0424-a3xelte-metal-bundle-payload.patch
 xnu/a3xelte/0425-a3xelte-wifi-fifo64-battery-log.patch
 xnu/a3xelte/0426-a3xelte-cpu-frequency-governor.patch
 xnu/a3xelte/0427-a3xelte-metal-payload-rebuild.patch
+xnu/a3xelte/0428-a3xelte-voltage-probe-wifi-pio-fifo.patch
