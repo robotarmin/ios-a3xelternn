@@ -403,3 +403,12 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
 - Kernel run 48632680348 green (0442-0451), kernel sha256 `7a6da9f9…` in out/k451. Boot 45 image built in out/b45 with
   the boot 44 cmdline (out/b45/cmdline.txt; a5pass/a5inplace/a5windows/a5cache/a3jobtrim default on): BOOT sha256
   `f811873f…`. Not written yet: phone was not on adb (only an unrelated tablet).
+- Boot 45 (BOOT `f811873f…`, kernel run 48632680348 = 0442-0451, boot 44 cmdline; `hwlogs/live-boot45-20261210-210806.txt`):
+  in-place job region mapped (2048 KiB); render passes merged (2-4 draws per pass, status 0); FB up to 10.0 fps under
+  touch (boot 44 peak 10.1), avg copy 4.7-5.3 ms. Wi-Fi firmware now runs (SDIO irq, join sent, keys set) but link 0 after
+  22 s, DISASSOC reason 8 (live log starts after the download, so 0444 vs 0446 not yet attributed).
+  After ~3 min of use: GPU job hung, `AS1 fault snapshot reason=job-still-active js_status=0x51 js_head=0x18100000`
+  (Mali 0x51 = INSTR_INVALID_ENC), batch status 5, "uncertain job; AS1 resources pinned until reboot"; plugin quarantined
+  storage -> every command buffer threw -> backboardd and SpringBoard sig 6, SpringBoard re-exec'd. Preceded by dynamic
+  shader uploads (fixed_frag_lph_cph). Guess (unverified): stale CPU-cached shader/job bytes seen by the GPU with 0447
+  a5cache=1 or 0448 in-place (no kernel copy). Test without a rebuild: cmdline + a5cache=0, then a5inplace=0.
