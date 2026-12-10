@@ -1,0 +1,133 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0440: GPU clock straight to the top when work follows idle; Wi-Fi small-DMA register trace
+
+Boot 43: after every idle period the GPU sat at 160 MHz for the first 100-200 ms of work
+(fragment jobs 15-71 ms, one 28-draw frame 703 ms). Work after an idle drop now switches to
+the top step at once; the load windows lower it again for light work.
+
+The 40-byte firmware tail DMA still fails with Linux's BMOD PBL (boot 43). Transfers below 64
+bytes now record every dw_mmc register access in the Linux wtrace format (XWT n R|W off val)
+plus the descriptor and CTRL/BMOD/FIFOTH/STATUS, to diff against hwlogs/linux-wtrace2.
+
+---
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index e4c618f..cfc646e 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -145,11 +145,30 @@ static bool w_linux = true;
+ static int w_fifo32;   /* 0425: a3wifi_fifo32=1 restores the paired 32-bit FIFO accesses */
+ static int w_sleep_ev;
+ 
++/* 0440: register trace in the Linux wtrace format ("DWT n R|W off val") for the
++ * DMA transfers that fail, to diff against hwlogs/linux-wtrace2 line by line. */
++#define W_TR_N 256u
++static uint32_t w_tr_ring[W_TR_N];
++static uint32_t w_tr_val[W_TR_N];
++static uint32_t w_tr_n;
++static bool w_tr_on;
++
++static inline void
++w_tr(bool wr, uint32_t off, uint32_t v)
++{
++	if (w_tr_on && off < 0x200u) {
++		w_tr_ring[w_tr_n % W_TR_N] = (wr ? 0x80000000u : 0u) | off;
++		w_tr_val[w_tr_n % W_TR_N] = v;
++		w_tr_n++;
++	}
++}
++
+ static inline uint32_t
+ w_rd(vm_offset_t base, uint32_t off)
+ {
+ 	uint32_t v = *(volatile uint32_t *)(base + off);
+ 	__asm__ volatile("dsb osh" ::: "memory");
++	w_tr(false, off, v);
+ 	return v;
+ }
+ 
+@@ -159,6 +178,18 @@ w_wr(vm_offset_t base, uint32_t off, uint32_t v)
+ 	__asm__ volatile("dmb oshst" ::: "memory");
+ 	*(volatile uint32_t *)(base + off) = v;
+ 	__asm__ volatile("dsb osh" ::: "memory");
++	w_tr(true, off, v);
++}
++
++static void
++w_tr_dump(const char *why)
++{
++	uint32_t first = w_tr_n > W_TR_N ? w_tr_n - W_TR_N : 0;
++	printf("A3XELTE WIFI: register trace (%s), %u accesses\n", why, w_tr_n - first);
++	for (uint32_t i = first; i < w_tr_n; i++) {
++		uint32_t e = w_tr_ring[i % W_TR_N];
++		printf("XWT %u %c %03x %08x\n", i, (e >> 31) ? 'W' : 'R', e & 0xfffu, w_tr_val[i % W_TR_N]);
++	}
+ }
+ 
+ static void
+@@ -884,6 +915,11 @@ w_dma_xfer(bool write, unsigned fn, uint32_t arg, uint8_t *buf, uint32_t n, uint
+ 	uint64_t bpa = w_dma_pa + W_DMA_BUF;
+ 	uint32_t r = 0;
+ 	int e = 0;
++	/* 0440: trace transfers below 64 bytes (the firmware tail) */
++	if (n < 64u) {
++		w_tr_n = 0;
++		w_tr_on = true;
++	}
+ 	if (write) {
+ 		memcpy(bounce, buf, n);
+ 		clean_dcache64((addr64_t)bpa, n, TRUE);
+@@ -968,6 +1004,16 @@ w_dma_xfer(bool write, unsigned fn, uint32_t arg, uint8_t *buf, uint32_t n, uint
+ 			    write ? "wr" : "rd", fn, n, st, is, d[0]);
+ 			e = ETIMEDOUT;
+ 		}
++		if (w_tr_on && w_tr_n > 160u) {
++			w_tr_on = false;        /* keep the setup, not 200 ms of status polls */
++		}
++	}
++	if (n < 64u) {
++		w_tr_on = false;
++		printf("A3XELTE WIFI: DMA %s n %u: des0..3 %08x %08x %08x %08x des4..5 %08x %08x CTRL %08x BMOD %08x FIFOTH %08x STATUS %08x\n",
++		    e ? "failed" : "ok", n, d[0], d[1], d[2], d[3], d[4], d[5], w_rd(w_mmc, M_CTRL),
++		    w_rd(w_mmc, M_BMOD), w_rd(w_mmc, M_FIFOTH), w_rd(w_mmc, 0x048u));
++		w_tr_dump(e ? "small DMA failed" : "small DMA ok");
+ 	}
+ 	w_dma_stop();
+ 	w_wr(w_mmc, M_FIFOTH, 0x300f0030u);
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index dc76336..03518ec 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -180,6 +180,8 @@ a5g3d_dvfs_clock(unsigned i)
+     return a5g3d_dvfs_wait(0x408, 7u, 1u);
+ }
+ 
++static bool gA5G3DWakeBoost;    /* 0440: set when idle parked the clock at the bottom */
++
+ extern "C" void
+ a5g3d_dvfs_tick(void)
+ {
+@@ -205,6 +207,16 @@ a5g3d_dvfs_tick(void)
+     const uint64_t now = mach_absolute_time();
+     uint64_t elapsed = 0;
+     absolutetime_to_nanoseconds(now - gA5G3DWindowStart, &elapsed);
++    /* 0440: wake boost. Boot 43: the first frames after every idle period ran at 160 MHz
++     * for 100-200 ms (fragment jobs 15-71 ms, a 28-draw frame 703 ms) before the load
++     * window raised the clock. New work after an idle drop goes straight to the top step;
++     * the load windows lower it again if the work is light. */
++    const bool boost = gA5G3DWakeBoost;
++    if (boost) {
++        gA5G3DWakeBoost = false;
++        elapsed = 100000000ull;
++        gA5G3DBusyNS = elapsed;
++    }
+     if (elapsed < 100000000ull)
+         return;
+     const uint64_t util = elapsed > 1000000000ull ? 0 : gA5G3DBusyNS * 100ull / elapsed;
+@@ -278,6 +290,7 @@ a5g3d_dvfs_idle(void)
+         return;
+     }
+     gA5G3DStep = bottom;
++    gA5G3DWakeBoost = true;
+     if (kA5G3DSteps[bottom].buck4 < gA5G3DBuck4 &&
+         a3xelte_gpu_buck4_set(kA5G3DSteps[bottom].buck4, false))
+         gA5G3DBuck4 = kA5G3DSteps[bottom].buck4;

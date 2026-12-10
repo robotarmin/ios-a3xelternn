@@ -261,3 +261,4 @@ xnu/a3xelte/0436-a3xelte-gpu-dvfs-thermal-caps.patch
 xnu/a3xelte/0437-a3xelte-gpu-idle-core-power-off.patch
 xnu/a3xelte/0438-a3xelte-wifi-dma-burst-gpu-dvfs-policy.patch
 xnu/a3xelte/0439-a3xelte-offscreen-default-layer-surface.patch
+xnu/a3xelte/0440-a3xelte-gpu-wake-boost-wifi-register-trace.patch
