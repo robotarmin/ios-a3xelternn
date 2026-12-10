@@ -376,7 +376,22 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
 - Embed tool: `--trim-job PLIST` (repeat) keeps launchd-full.plist for a3jobtrim=0. Tested with the
   0445 plugin: real installer preflight PASS (host compile of the actual installer).
 - No local kernel compile (no clang). Build order still to do (owner approves CI first):
-  1. ios-userland.yml on macos-15-intel -> ios-midgard-plugin artifact.
+  1. ios-userland.yml on macos-15-intel -> ios-midgard-plugin artifact. **Started (owner OK):
+     run 48627757565 at 2cebf8b**; spirv-val done, the others got runners late (Intel queue). Only
+     midgard-and-plugin is needed. Last known plugin inputs: scratch dirs are lost with the session,
+     so download the artifact again and check it against its SHA256SUMS.
   2. regenerate the payload with that plugin plus `--trim-job` for com.apple.bluetoothd.plist,
      com.apple.fairplayd.H2.plist, com.apple.wifip2pd.plist -> patch 0451 (payload).
   3. one xnu.yml run with 0442-0451 -> boot 45 with the boot 44 cmdline.
+- Payload command for step 2 (S = scratch dir with fakeroot launchd cache + comp2 compiler, X = xnu tree
+  at 0450): `python3 tools/a5xelte-metal-bundle-embed.py <bundle> <out.inc> --probe <probe>
+  --launch-plist userland/a5mali-metal/StockMetalPlugin/probe-launchdaemon.plist --launchd-cache
+  $S/fakeroot/System/Library/xpc/launchd.plist --compiler-dir $S/comp2 --installer-source
+  $X/bsd/kern/a5xelte_metal_bundle_installer.inc --trim-job /System/Library/LaunchDaemons/com.apple.bluetoothd.plist
+  --trim-job /System/Library/LaunchDaemons/com.apple.fairplayd.H2.plist --trim-job
+  /System/Library/LaunchDaemons/com.apple.wifip2pd.plist`; copy the .inc to
+  bsd/kern/A5XELTEMetalBundlePayload.inc and diff it into 0451. Ask the owner before the xnu.yml run
+  (macos-15-intel only, never Apple silicon).
+- Runner options discussed: Intel queue can stall for an hour+. Owner is considering a self-hosted
+  runner (2015 MacBook Pro with OpenCore Legacy Patcher + Sequoia + Xcode 26.3, the CI toolchain;
+  or a macOS VM). Not set up.
