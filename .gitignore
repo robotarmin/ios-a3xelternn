@@ -32,3 +32,4 @@ hwlogs/**/*.bin
 
 # a3xelte shim build output
 shim/a3xelte/out/
+.claude/settings.local.json
