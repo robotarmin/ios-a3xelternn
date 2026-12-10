@@ -1,0 +1,72 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0443: dump blur pass input and output surfaces (evidence for broken blurs)
+
+Blurs are wrong on screen although blur passes 100/103 report success. For the first
+a5blurdump (default 6) completed blur passes (profiles 99-108), every bound surface of at
+most 64 KiB is logged as hex rows (A5BLUR/A5BLURD) after reconciling CPU caches;
+tools/a3xelte-blurdump.py turns them into PNGs. a5blurdump=0 disables it.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index fd38503..f5eabc6 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -150,6 +150,7 @@ static void a5g3d_native_fragment_bounds(A5G3DAS1Context *ctx,const A5NativeSubm
+     a5g3d_native_write_bounds(ctx,r.profileID,base+r.fragmentOffset,box);
+ }
+ 
++static void a5g3d_blur_dump(A5G3DAS1Context*,uint32_t,uint32_t,uint32_t);
+ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     const A5NativeSubmitRequest &r,const uint8_t *input,
+     uint32_t reads,uint32_t writes,uint32_t buffers,
+@@ -242,6 +243,7 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+         IOLog("A5XELTE G3D preparation cost: sample=%u profile=%u status=%u snapshot_ns=%llu image_store_ns=%llu admission_ns=%llu jobs_ns=%llu output_ns=%llu\n",
+             costs,r.profileID,status,copyNS,imageNS,admissionNS,jobsNS,outputNS);
+     }
++    if (status==kAS1SubmitCompleted) a5g3d_blur_dump(ctx,r.profileID,reads,writes);
+     /* Sample only after a genuine terminal fence and output cache flush.
+      * Bounded statistics, not caller pixels, go to the kernel log. */
+     static uint32_t pixelReports=0; /* AS1 lock held */
+@@ -294,6 +296,42 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+ /* Stable mapping epoch for at most eight snapshots; each item validates its
+  * own resource tokens and physical uses. Host aliases
+  * are cleaned once, GPU jobs run in order, and CPU aliases reconcile at end. */
++/* 0443: blur evidence. For the first a5blurdump (default 6) completed blur passes
++ * (profiles 99-108) every bound surface of at most 64 KiB is written to the log as hex:
++ *   A5BLUR <seq> profile=<p> slot=<i> role=read|write surface=<id> <w>x<h> bpr=<b> fmt=<f>
++ *   A5BLURD <seq> <slot> <row> <byte offset> <hex>
++ * tools/a3xelte-blurdump.py turns them into PNGs. CPU aliases are reconciled first. */
++static int a5_blurdump=-1;
++static unsigned a5_blurdump_seq;
++static void a5g3d_blur_dump(A5G3DAS1Context*ctx,uint32_t profile,uint32_t reads,uint32_t writes)
++{
++ if(a5_blurdump<0){int n=6;PE_parse_boot_argn("a5blurdump",&n,sizeof(n));a5_blurdump=n<0?0:n;}
++ if(profile<99||profile>108||a5_blurdump_seq>=(unsigned)a5_blurdump)return;
++ const unsigned seq=a5_blurdump_seq++;
++ static const char hexd[]="0123456789abcdef";
++ char line[2*128+1];
++ for(unsigned i=0;i<4;i++){
++  if(!((reads|writes)&(1u<<i))||!ctx->surface[i])continue;
++  SweetSurface*sf=ctx->surface[i];
++  const uint64_t bytes=(uint64_t)sf->bytesPerRow*sf->height;
++  IOLog("A5BLUR %u profile=%u slot=%u role=%s surface=%u %ux%u bpr=%u fmt=%08x%s\n",seq,profile,i,
++   (writes&(1u<<i))?"write":"read",sf->id,sf->width,sf->height,sf->bytesPerRow,sf->pixelFormat,
++   bytes>65536||sf->bytesPerElement!=4||bytes>ctx->mappedBytes[i]?" skipped":"");
++  if(bytes>65536||sf->bytesPerElement!=4||bytes>ctx->mappedBytes[i])continue;
++  if(sf->memory->performOperation(kIOMemoryIncoherentIOFlush,0,ctx->mappedBytes[i])!=kIOReturnSuccess)continue;
++  const uint8_t*px=reinterpret_cast<const uint8_t*>(sf->kernelAddress());
++  if(!px)continue;
++  const uint32_t rowBytes=sf->width*4u;
++  for(uint32_t y=0;y<sf->height;y++)
++   for(uint32_t x=0;x<rowBytes;x+=128u){
++    const uint32_t n=rowBytes-x<128u?rowBytes-x:128u;
++    for(uint32_t b=0;b<n;b++){const uint8_t v=px[(size_t)y*sf->bytesPerRow+x+b];line[2*b]=hexd[v>>4];line[2*b+1]=hexd[v&15];}
++    line[2*n]=0;
++    IOLog("A5BLURD %u %u %u %u %s\n",seq,i,y,x,line);
++   }
++ }
++}
++
+ /* 0442: one GPU render pass for n >= 2 consecutive batch items that write the same surface.
+  * Item k was encoded for job block first+k. Chain: V0 -> preload0 -> T0 -> V1 -> T1 -> ... ->
+  * T(n-1) on JS1, each tiler job after the previous one (dependency 2) and all tiler jobs on

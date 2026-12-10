@@ -264,3 +264,4 @@ xnu/a3xelte/0439-a3xelte-offscreen-default-layer-surface.patch
 xnu/a3xelte/0440-a3xelte-gpu-wake-boost-wifi-register-trace.patch
 xnu/a3xelte/0441-a3xelte-pmic-bus-map-once.patch
 xnu/a3xelte/0442-a3xelte-render-pass-merging.patch
+xnu/a3xelte/0443-a3xelte-blur-evidence-dump.patch
