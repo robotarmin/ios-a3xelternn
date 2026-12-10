@@ -1,0 +1,146 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0435: CPU governor scales the voltage with the clock
+
+The governor (0429/0430) moved the clock over all 14 steps but left BUCK2 at the 1500 MHz
+voltage (1287.5 mV) even at 200 MHz. Each step now gets its exynos7580.dtsi operating-points
+voltage (no ASV binning; 850 mV at 400 MHz and below): raised before the clock goes up,
+lowered after it went down, as Linux's exynos cpufreq does. The rail is read from the PMIC
+first; a failed raise keeps the old clock. a3cpu_dvs=0 keeps the rail fixed.
+
+---
+diff --git a/bsd/dev/a3xelte_thermal.c b/bsd/dev/a3xelte_thermal.c
+index a0c55c6..f495e20 100644
+--- a/bsd/dev/a3xelte_thermal.c
++++ b/bsd/dev/a3xelte_thermal.c
+@@ -128,9 +128,58 @@ a3f_div(uint32_t d)
+ 	(void)a3f_wait(A3H_DIV_STAT0, 0xfu, 0);
+ }
+ 
+-/* Change the CPU PLL to table step i: /4 on the bus PLL while the CPU PLL relocks. */
++/* 0435: CPU voltage per step, exynos7580.dtsi cpu operating-points (the table without ASV
++ * binning; 300 MHz and below use the 400 MHz value). BUCK2: 400 mV + 6.25 mV per step. */
++static const uint32_t a3f_uv[] = {
++	1287500, 1237500, 1187500, 1150000, 1112500, 1075000, 1037500, 1000000,
++	962500, 925000, 887500, 850000, 850000, 850000,
++};
++_Static_assert(sizeof(a3f_uv) / sizeof(a3f_uv[0]) == A3F_N, "one voltage per step");
++extern bool a3xelte_cpu_buck2_set(uint8_t sel, bool raising);
++static uint8_t a3f_vsel;          /* BUCK2 selector now, read from the PMIC (a3f_unlock_top) */
++static bool a3f_vknown;           /* no voltage changes before that read */
++static uint32_t a3f_dvs = 1, a3f_vwrites, a3f_vfail;
++
++static uint8_t
++a3f_sel_for(unsigned i)
++{
++	return (uint8_t)((a3f_uv[i] - 400000u) / 6250u);
++}
++
++static bool a3f_set_clock(unsigned i);
++
++/* Voltage up before the clock goes up, down after it went down (Linux exynos cpufreq order).
++ * A failed raise keeps the old clock; a failed lowering only leaves the higher voltage. */
+ static bool
+ a3f_set(unsigned i)
++{
++	if (i == a3f_cur) {
++		return true;
++	}
++	uint8_t want = a3f_sel_for(i);
++	if (a3f_dvs && a3f_vknown && i < a3f_cur && want > a3f_vsel) {
++		a3f_vwrites++;
++		if (!a3xelte_cpu_buck2_set(want, true)) {
++			a3f_vfail++;
++			return false;
++		}
++		a3f_vsel = want;
++	}
++	bool ok = a3f_set_clock(i);
++	if (ok && a3f_dvs && a3f_vknown && want < a3f_vsel) {
++		a3f_vwrites++;
++		if (a3xelte_cpu_buck2_set(want, false)) {
++			a3f_vsel = want;
++		} else {
++			a3f_vfail++;
++		}
++	}
++	return ok;
++}
++
++/* Change the CPU PLL to table step i: /4 on the bus PLL while the CPU PLL relocks. */
++static bool
++a3f_set_clock(unsigned i)
+ {
+ 	if (i == a3f_cur) {
+ 		return true;
+@@ -190,6 +239,8 @@ a3f_unlock_top(void)
+ 		return;
+ 	}
+ 	uint32_t uv = 400000u + (uint32_t)v * 6250u;
++	a3f_vsel = v;
++	a3f_vknown = true;
+ 	if (uv < 1287500u || uv > 1300000u) {
+ 		printf("A3XELTE CPUFREQ: BUCK2 %u uV is not the 1500 MHz OPP; staying at %u MHz max\n", uv,
+ 		    a3f_tab[a3f_top].mhz);
+@@ -377,9 +428,11 @@ a3h_thread(__unused void *arg, __unused wait_result_t wr)
+ 				    a3f_res[i] / 10u);
+ 			}
+ 			printf("A3XELTE CPUFREQ: %u MHz (PLL %u), CPU %d C, thermal level %u, load now %d%% avg %d%% "
+-			    "mean %llu%%, %u switches %u failed; seconds at MHz:%s\n",
++			    "mean %llu%%, %u switches %u failed, BUCK2 %u uV (%u writes %u failed%s); seconds at MHz:%s\n",
+ 			    a3f_tab[a3f_cur].mhz, a3f_pll_mhz(a3h_rd(a3h_cmu, A3H_PLL_CON0)), t, a3h_level, lmax,
+-			    lavg, lcnt ? lsum / lcnt : 0, a3f_switches, a3f_fail, hist);
++			    lavg, lcnt ? lsum / lcnt : 0, a3f_switches, a3f_fail,
++			    400000u + (uint32_t)a3f_vsel * 6250u, a3f_vwrites, a3f_vfail,
++			    a3f_dvs && a3f_vknown ? "" : ", fixed", hist);
+ 			lsum = lcnt = 0;
+ 		}
+ 		(void)tsleep(&a3h_chan, PZERO, "a3cpufreq", hz / 10 > 0 ? hz / 10 : 1);
+@@ -407,6 +460,7 @@ a3xelte_thermal_start(void)
+ 	(void)PE_parse_boot_argn("a3cpu_min", &minmhz, sizeof(minmhz));
+ 	(void)PE_parse_boot_argn("a3vprobe", &a3f_probe, sizeof(a3f_probe));
+ 	(void)PE_parse_boot_argn("a3cpu_fast", &a3f_fast, sizeof(a3f_fast));
++	(void)PE_parse_boot_argn("a3cpu_dvs", &a3f_dvs, sizeof(a3f_dvs));      /* 0435: 0 = fixed rail */
+ 	a3f_maxmhz = maxmhz;
+ 	if (!enable) {
+ 		printf("A3XELTE THERMAL: disabled by a3thermal=0\n");
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index 5f9950d..ac4e7c8 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -537,6 +537,36 @@ a3c_mux(vm_offset_t cmu, unsigned sel)
+ 	return false;
+ }
+ 
++/* 0435: CPU DVFS for the governor (a3xelte_thermal.c): set BUCK2 (B2CTRL2 0x1d) to sel and
++ * verify. Raising waits for the 12 mV/us ramp (DTS:710); lowering needs no wait, the frequency
++ * already went down. Returns false if the bus or the write fails (rail unchanged or unknown). */
++bool a3xelte_cpu_buck2_set(uint8_t sel, bool raising);
++bool
++a3xelte_cpu_buck2_set(uint8_t sel, bool raising)
++{
++	uint8_t chk = 0xff;
++	bool ok = false;
++	lck_mtx_lock(&a3p_lock);
++	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
++	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
++	a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	if (gpm0 && mif && a3p_hsi && (a3t_rd(mif, 0x900) & (1u << 27))) {
++		uint32_t con = a3t_rd(gpm0, 0), pud = a3t_rd(gpm0, 8);
++		a3t_wr(gpm0, 8, (pud & ~0xfu) | 0xfu);
++		a3t_wr(gpm0, 0, (con & ~0xffu) | 0x22u);
++		delay(100);
++		a3p_bus_init();
++		ok = a3p_write(0x1du, sel) && a3p_read(0x1du, &chk) && chk == sel;
++		if (ok && raising) {
++			delay(100);     /* <= 437.5 mV at 12 mV/us is < 40 us */
++		}
++		a3t_wr(gpm0, 0, con);
++		a3t_wr(gpm0, 8, pud);
++	}
++	lck_mtx_unlock(&a3p_lock);
++	return ok;
++}
++
+ /* BUCK2 selector: read, raise to want if lower. Returns the selector now set (0xff on failure). */
+ static uint8_t
+ a3p_buck2_raise(uint8_t want)
