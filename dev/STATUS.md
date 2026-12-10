@@ -383,7 +383,8 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
   2. regenerate the payload with that plugin plus `--trim-job` for com.apple.bluetoothd.plist,
      com.apple.fairplayd.H2.plist, com.apple.wifip2pd.plist -> patch 0451 (payload).
   3. one xnu.yml run with 0442-0451 -> boot 45 with the boot 44 cmdline.
-- Payload command for step 2 (S = scratch dir with fakeroot launchd cache + comp2 compiler, X = xnu tree
+- Payload inputs copied to out/payload-inputs (git-ignored: fakeroot launchd cache, comp2, and a
+  trimmed payload built with the 0445 plugin as a kernel-only fallback). Payload command for step 2 (S = out/payload-inputs, X = xnu tree
   at 0450): `python3 tools/a5xelte-metal-bundle-embed.py <bundle> <out.inc> --probe <probe>
   --launch-plist userland/a5mali-metal/StockMetalPlugin/probe-launchdaemon.plist --launchd-cache
   $S/fakeroot/System/Library/xpc/launchd.plist --compiler-dir $S/comp2 --installer-source
