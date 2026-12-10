@@ -278,6 +278,13 @@ field); use content checks there - the downstream SPIR-V/Midgard pins still prov
 Metal: registry inputs (blur/misc/path/raw204/ds4 manifests, generic receipts) + extracted QuartzCore image, then
 `tools/a5mali-compiled-registry.py`, plugin with registry, compiler package, kernel payload via
 `tools/a5xelte-metal-bundle-embed.py` (installs pre-launchd, no root needed on the PC).
+2026-12-10 01:40: `ios-userland` run 48439115331 all green (provider, spirv-val, metal2vulkan iOS, Mesa
+Midgard iOS + A5MaliMetal plugin without registry). Local private pipeline (`out/host-tools`, outputs in
+`~/a3xelte-private`, never in git - the repo is public): 602-606 receipts reproduce the A5 native pins, blur 9/9,
+`tools/a3xelte-dsc-extract.py` QuartzCore image, registry 16 profiles (sha 4c52073d). Open: how the Apple-derived
+registry reaches the iOS plugin build (owner decision: encrypted CI artifact / local Mach-O link / private repo);
+misc/path/raw204/ds4 families; compiler package; kernel payload. Phone left USB at ~01:16 after boot 30 returned to
+TWRP (probably battery); boot 31 (kernel 48435128938, 0417) ready.
 Earlier note: USB live log = port SWEET 0073-0077 (kernel CDC-ECM + UDP console stream to 192.168.7.1:5140) from DWC3 to the A3's DWC2 (`samsung,exynos_udc` usb@13580000). Later: dropbear SSH over it or Wi-Fi.
 Wi-Fi (owner asked 2026-12-09; option a = LineageOS vendor firmware). Chip: **BCM43430 A1** on SDIO
 (dwmmc1 0x13550000, SPI 246; WLAN_EN gpd1-0, HOST_WAKE gpa2-3 OOB, `muxenab=0x10`). Firmware from
