@@ -1,0 +1,101 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0441: map the PMIC bus registers once (boot 43 io_submap exhaustion panic)
+
+Boot 43 panicked after ~9 minutes: kmem_alloc(io_submap, 4096, 0x100021) failed with 3
+(KERN_NO_SPACE). ml_io_map takes permanent, never-returned io_submap space (8 MiB). Every
+PMIC bus use (a3xelte_pmic_read, BUCK2/BUCK4 writes, touch power, the BUCK4 boot step) mapped
+GPM0, CMU_MIF and HSI2C again, three pages each time; 0435/0436 made voltage writes happen on
+every CPU/GPU frequency step (hundreds per boot). The three pages are now mapped once.
+
+---
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index a8efe4c..377e6e7 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -220,6 +220,25 @@ a3t_irq_wait(unsigned ms)
+ 
+ static vm_offset_t a3p_hsi;
+ 
++/* 0441: the PMIC bus registers are mapped once. Every bus use (PMIC reads, BUCK2/BUCK4
++ * writes) used to ml_io_map three pages, and ml_io_map takes permanent io_submap space
++ * (8 MiB, never returned): with per-step CPU/GPU voltage writes (0435/0436) boot 43 ran out
++ * after ~9 minutes and panicked in kmem_alloc(io_submap, 4096) "failed with 3".
++ * Called with a3p_lock held. */
++static vm_offset_t a3p_gpm0_va, a3p_mif_va;
++static void
++a3p_bus_map(vm_offset_t *gpm0, vm_offset_t *mif)
++{
++	if (!a3p_gpm0_va)
++		a3p_gpm0_va = ml_io_map(A3P_GPM0_PA, 0x1000);
++	if (!a3p_mif_va)
++		a3p_mif_va = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
++	if (!a3p_hsi)
++		a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	*gpm0 = a3p_gpm0_va;
++	*mif = a3p_mif_va;
++}
++
+ static void
+ a3p_bus_init(void)
+ {
+@@ -368,9 +387,8 @@ a3xelte_pmic_read(uint8_t reg, uint8_t *v)
+ {
+ 	bool ok = false;
+ 	lck_mtx_lock(&a3p_lock);
+-	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
+-	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
+-	a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	vm_offset_t gpm0 = 0, mif = 0;
++	a3p_bus_map(&gpm0, &mif);
+ 	if (gpm0 && mif && a3p_hsi && (a3t_rd(mif, 0x900) & (1u << 27))) {
+ 		uint32_t con = a3t_rd(gpm0, 0);
+ 		if ((con & 0xffu) != 0x22u) {
+@@ -419,9 +437,8 @@ a5xelte_gpu_prepare_buck4(void)
+ 	const uint8_t want = pll >= 668u ? 0x70u : a3xelte_gpu_400mhz() ? 0x60u : 0x50u;
+ 	bool ok = false;
+ 	lck_mtx_lock(&a3p_lock);
+-	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
+-	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
+-	a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	vm_offset_t gpm0 = 0, mif = 0;
++	a3p_bus_map(&gpm0, &mif);
+ 	if (!gpm0 || !mif || !a3p_hsi || !(a3t_rd(mif, 0x900) & (1u << 27))) {
+ 		printf("A3XELTE G3D: PMIC bus unavailable (mapping or hsi2c3 gate); BUCK4 unchanged\n");
+ 		lck_mtx_unlock(&a3p_lock);
+@@ -562,9 +579,8 @@ a3p_buck_set(uint8_t reg, uint8_t sel, bool raising)
+ 	uint8_t chk = 0xff;
+ 	bool ok = false;
+ 	lck_mtx_lock(&a3p_lock);
+-	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
+-	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
+-	a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	vm_offset_t gpm0 = 0, mif = 0;
++	a3p_bus_map(&gpm0, &mif);
+ 	if (gpm0 && mif && a3p_hsi && (a3t_rd(mif, 0x900) & (1u << 27))) {
+ 		uint32_t con = a3t_rd(gpm0, 0), pud = a3t_rd(gpm0, 8);
+ 		a3t_wr(gpm0, 8, (pud & ~0xfu) | 0xfu);
+@@ -588,9 +604,8 @@ a3p_buck2_raise(uint8_t want)
+ {
+ 	uint8_t id = 0xff, sel = 0xff, chk = 0xff;
+ 	lck_mtx_lock(&a3p_lock);
+-	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
+-	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
+-	a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	vm_offset_t gpm0 = 0, mif = 0;
++	a3p_bus_map(&gpm0, &mif);
+ 	if (!gpm0 || !mif || !a3p_hsi || !(a3t_rd(mif, 0x900) & (1u << 27))) {
+ 		printf("A3XELTE CPU: PMIC bus unavailable; BUCK2 unchanged\n");
+ 		lck_mtx_unlock(&a3p_lock);
+@@ -714,10 +729,9 @@ a3p_touch_power(int mode)
+ static bool
+ a3p_touch_power_locked(int mode)
+ {
+-	vm_offset_t gpm0 = ml_io_map(A3P_GPM0_PA, 0x1000);
+-	vm_offset_t mif = ml_io_map(A3P_CMU_MIF_PA, 0x1000);
++	vm_offset_t gpm0 = 0, mif = 0;
+ 	uint8_t id = 0xff, l33 = 0xff, chk = 0xff;
+-	a3p_hsi = ml_io_map(A3P_HSI_PA, 0x1000);
++	a3p_bus_map(&gpm0, &mif);
+ 	if (!gpm0 || !mif || !a3p_hsi) {
+ 		printf("A3XELTE TOUCH: PMIC mapping failed\n");
+ 		return false;
