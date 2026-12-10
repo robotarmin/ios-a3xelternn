@@ -1,0 +1,8036 @@
+{
+  "schema": 2,
+  "quartzcore_attachment_audit": {
+    "uuid": "9e40b2eb-260c-3af1-ae45-a1a551a8c1b9",
+    "image_sha256": "af2323cb96099f48d8e05e005408e923c19223c2de89ba5fad79a40b911b9054",
+    "source_over_decoder_index": 3
+  },
+  "metallib_sha256": "11c74cc42ce5137b73d44d427f75764f886656d4ddb374422d56b609ed2762d9",
+  "include_sha256": "4c52073d419cd6918701b1d4adc2e10e0adf89312f7e9d75a9ef49405e770917",
+  "generator_sha256": "ce72a4801db240066583f4bde1e7d7bae86eea8b23dfc962683d0dc3e2ae4811",
+  "input_manifests": {
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/manifest.json": "934db9603055efe7382c331b3cf820ea7456d6623f4ed5adba5a507d868a7c77",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r600/receipt.json": "b1bcac1048a14295aa5d7539a5d1e96ece353fa6a9ef8560058c7217658bf208",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/captures/0185-600.json": "e2f809f528beff1876b1bdfbb4305fd750fd70fc587d804bb7bc071417bc21f1",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r601/receipt.json": "8dda21f975eef395d6887f82caa80780db867a77a8d9f813110514ee767a9eab",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/captures/0186-601.json": "3b2325f832c093b38b2ea1fdfe153509669c99b3bc3134cbe5d14255e5a17bf8",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r602/receipt.json": "548d3d988b6a833f2fc27a3c67c2fbc92e540418fa16bbca5647fc982e1c0076",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/captures/0187-vertex.json": "4a22ff76f6f39a50069498ca7a81e2a34a15b693f610ab70ec15f2d82164eb13",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r603/receipt.json": "9135ded35829e2b5c2b0566d0d00c0ab23cd78ff29bfd5ecf796d3e15fb421b1",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/captures/0189-603.json": "9e53d3e530c62a88a8c5bcd4b1a6d0b74f5e90dd15f79e28de7ab49deaffea8d",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r604/receipt.json": "d68fd680f612e0d9430e3496d83a2d0d16e0491ac278d72fec374826d6098482",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/captures/0198-604.json": "bd61605b86b689a02a4c1f6c304c9e547afacfa4c64cb02dc782dfa681efbb9f",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r605/receipt.json": "753b13c39c6f4c5e08c895b1ce19ad8380c796bb43d7ea7285cbebe72231ee42",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/captures/0198-605.json": "f8022901d923a1adf5179b9f714ef7138754eaa010b2a4d26fb26e367b322812",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r606/receipt.json": "08933ddaee7e453e4bcb40744ab0c7ad998a4d28877fbbfa319c0c20375c8f76",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/captures/0204-606.json": "62ebc426598d321a24bdb42b145a76a06449f491b971b2bf46ed38a32796f4bb"
+  },
+  "profiles": [
+    {
+      "id": 100,
+      "name": "downsample_8_frag_lph_bgra8",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "downsample_8_frag_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 23,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          32,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 100,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/downsample_8_frag_lph/pair.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/downsample_8_frag_lph/pair.frag.midgard",
+            "sha256": "b37b5d84d63ad8f73ea29ffbba388583c5cd9949721a329d567960879a41b6cb",
+            "bytes": 8624,
+            "first_tag": 5,
+            "work_regs": 9,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 68,
+          "pipeline": "PBGRABsovXm_Tds8A2Xhf_Isrc",
+          "selected_attachment": 0
+        },
+        {
+          "row": 203,
+          "pipeline": "PBGRAXm_Tds8A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 101,
+      "name": "narrow_blur_7_frag_lph_bgra8",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "narrow_blur_7_frag_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 7,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          82,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 101,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_7_frag_lph/pair.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_7_frag_lph/pair.frag.midgard",
+            "sha256": "aa5871bf6aba447db52e0d3a5a98d78ac5f834b6613417eda399478e2e4151fd",
+            "bytes": 3392,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 249,
+          "pipeline": "PBGRAXm_Tnb7A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "name": "narrow_blur_11_frag_lph_bgra8",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "narrow_blur_11_frag_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 7,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          82,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 102,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_11_frag_lph/pair.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_11_frag_lph/pair.frag.midgard",
+            "sha256": "98b8d2b5c70b97ab0f72536440593ffdf06b6fc29877df92ed1d2a1f82b08d5c",
+            "bytes": 4160,
+            "first_tag": 5,
+            "work_regs": 12,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 244,
+          "pipeline": "PBGRAXm_Tn11A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "name": "narrow_blur_15_frag_lph_bgra8",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "narrow_blur_15_frag_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 7,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          82,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 103,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_15_frag_lph/pair.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_15_frag_lph/pair.frag.midgard",
+            "sha256": "a38ded593230d3e8e3b29f587f16587a28d76ac9130adec0c66a521ae0ab43cd",
+            "bytes": 4880,
+            "first_tag": 5,
+            "work_regs": 13,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 245,
+          "pipeline": "PBGRAXm_Tn15A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 104,
+      "name": "narrow_blur_19_frag_lph_bgra8",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "narrow_blur_19_frag_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 7,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          82,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 104,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_19_frag_lph/pair.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_19_frag_lph/pair.frag.midgard",
+            "sha256": "1b808a7b43b2313ac249ee5670c010d16f2e527df13fd3d55aafd30d6f1ac58b",
+            "bytes": 5744,
+            "first_tag": 5,
+            "work_regs": 16,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 246,
+          "pipeline": "PBGRAXm_Tn19A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 105,
+      "name": "narrow_blur_23_frag_lph_bgra8",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "narrow_blur_23_frag_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 7,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          82,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 105,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_23_frag_lph/pair.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_23_frag_lph/pair.frag.midgard",
+            "sha256": "58bac488ba4aa8c4695b4ac1941a47620b4cae2c7d0b2b7d56d999c4bd951847",
+            "bytes": 6672,
+            "first_tag": 5,
+            "work_regs": 16,
+            "tls": 32,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 247,
+          "pipeline": "PBGRAXm_Tn23A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 106,
+      "name": "narrow_blur_27_frag_lph_bgra8",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "narrow_blur_27_frag_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 7,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          82,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 106,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_27_frag_lph/pair.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_27_frag_lph/pair.frag.midgard",
+            "sha256": "00e0c5ffc6304370ce4c1e1b991cfa83315470f8a315c4e96eb0fc4fc8c18a1d",
+            "bytes": 7472,
+            "first_tag": 5,
+            "work_regs": 16,
+            "tls": 64,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 248,
+          "pipeline": "PBGRAXm_Tn27A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 107,
+      "name": "single_pass_blur_3_lph_bgra8",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "single_pass_blur_3_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 7,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          82,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 107,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/single_pass_blur_3_lph/pair.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/single_pass_blur_3_lph/pair.frag.midgard",
+            "sha256": "9a5de68fa7041da2905e68da2ca658035353c0a70446dd461cbd8af369e5d4d8",
+            "bytes": 3456,
+            "first_tag": 5,
+            "work_regs": 7,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 250,
+          "pipeline": "PBGRAXm_Tsb3A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 108,
+      "name": "narrow_blur_23_frag_lph_rgba16f",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "narrow_blur_23_frag_lph",
+      "formats": [
+        115,
+        115,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 7,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          82,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          13107
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 108,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_23_frag_lph_RGBA16Float/pair.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_23_frag_lph_RGBA16Float/pair.frag.midgard",
+            "sha256": "279057b56846596ffade5144346ed9eaa361ccaa6a2e9fb5c432bf6e211d55a7",
+            "bytes": 6752,
+            "first_tag": 5,
+            "work_regs": 16,
+            "tls": 32,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 287,
+          "pipeline": "PRGhAXm_Tn23A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 600,
+      "name": "fixed_frag_lph_cpf_bgra8",
+      "vertex": "std_vert0_lph",
+      "fragment": "fixed_frag_lph_cpf",
+      "formats": [
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 0,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          68,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 600,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r600/vert.midgard",
+            "sha256": "3cdf2b0db0b9992ce887242e7cac282cd70c3f8051e3ace3e791a0b676193a79",
+            "bytes": 1808,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r600/frag.midgard",
+            "sha256": "e66041333f6452510cda4d0ee1f1c1edf443a12007a989871a1546791deb0834",
+            "bytes": 848,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "function_constants": {
+        "fc_attachment_count": {
+          "type": 49,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_blend_function": {
+          "type": 49,
+          "raw": "36",
+          "values": [
+            54
+          ]
+        },
+        "fc_clamp_color": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opcodes0": {
+          "type": 51,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_color_opcodes1": {
+          "type": 51,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_coord_function0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_coord_function1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_debug_xr": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_count": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_index": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_destination_function": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_extended_range": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_framebuffer_fetch": {
+          "type": 53,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_framebuffer_sample": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_generic": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_asg_77_weights": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_2": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_params": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_edr_factor": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_gamma_luts": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_hdr_scale": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0A": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0B": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0C": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1A": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1B": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1C": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lod_bias": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lut_tex": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_scale": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_tex": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_premultiply": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_ycbcr_matrix": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_count": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_function0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_function1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_noise_width": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texture_function": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_unbounded_range": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "proof": "Exact typed fragment specialization and pinned host compilation; live pair not yet verified"
+    },
+    {
+      "id": 601,
+      "name": "fixed_frag_lph_cph_bgra8",
+      "vertex": "std_vert0_lph",
+      "fragment": "fixed_frag_lph_cph",
+      "formats": [
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 0,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          68,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 601,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r601/vert.midgard",
+            "sha256": "3cdf2b0db0b9992ce887242e7cac282cd70c3f8051e3ace3e791a0b676193a79",
+            "bytes": 1808,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r601/frag.midgard",
+            "sha256": "e66041333f6452510cda4d0ee1f1c1edf443a12007a989871a1546791deb0834",
+            "bytes": 848,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "function_constants": {
+        "fc_attachment_count": {
+          "type": 49,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_blend_function": {
+          "type": 49,
+          "raw": "36",
+          "values": [
+            54
+          ]
+        },
+        "fc_clamp_color": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opcodes0": {
+          "type": 51,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_color_opcodes1": {
+          "type": 51,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_coord_function0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_coord_function1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_debug_xr": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_count": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_index": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_destination_function": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_extended_range": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_framebuffer_fetch": {
+          "type": 53,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_framebuffer_sample": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_generic": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_asg_77_weights": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_2": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_params": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_edr_factor": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_gamma_luts": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_hdr_scale": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0A": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0B": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0C": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1A": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1B": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1C": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lod_bias": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lut_tex": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_scale": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_tex": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_premultiply": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_ycbcr_matrix": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_count": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_function0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_function1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_noise_width": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texture_function": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_unbounded_range": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "proof": "Exact typed fragment specialization and pinned host compilation; live pair not yet verified"
+    },
+    {
+      "id": 602,
+      "name": "fixed_frag_lph_cph_bgra8",
+      "vertex": "fixed_vert_lph_spc",
+      "fragment": "fixed_frag_lph_cph",
+      "formats": [
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 16,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          68,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 602,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r602/vert.midgard",
+            "sha256": "3cdf2b0db0b9992ce887242e7cac282cd70c3f8051e3ace3e791a0b676193a79",
+            "bytes": 1808,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r602/frag.midgard",
+            "sha256": "e66041333f6452510cda4d0ee1f1c1edf443a12007a989871a1546791deb0834",
+            "bytes": 848,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "function_constants": {
+        "fc_attachment_count": {
+          "type": 49,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_blend_function": {
+          "type": 49,
+          "raw": "36",
+          "values": [
+            54
+          ]
+        },
+        "fc_clamp_color": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opcodes0": {
+          "type": 51,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_color_opcodes1": {
+          "type": 51,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_coord_function0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_coord_function1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_debug_xr": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_count": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_index": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_destination_function": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_extended_range": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_framebuffer_fetch": {
+          "type": 53,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_framebuffer_sample": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_generic": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_asg_77_weights": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_2": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_params": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc0": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc1": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_edr_factor": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_gamma_luts": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_hdr_scale": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0A": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0B": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0C": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1A": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1B": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1C": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lod_bias": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lut_tex": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_scale": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_tex": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_premultiply": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_ycbcr_matrix": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_count": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_function0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_function1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_noise_width": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texture_function": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_unbounded_range": {
+          "type": 53,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "proof": "Observed exact602 typed pair and blend-enabled request; strict copy/premultiplied-source-over native contracts",
+      "vertex_function_constants": {
+        "fc_generic": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      }
+    },
+    {
+      "id": 603,
+      "name": "fixed_frag_lph_cph_textured_603_bgra8",
+      "vertex": "fixed_vert_lph_spc",
+      "fragment": "fixed_frag_lph_cph",
+      "formats": [
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 16,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          2,
+          3,
+          4,
+          1,
+          0,
+          8,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          5,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          5,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          2,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 603,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r603/vert.midgard",
+            "sha256": "e0c51d2171b28c891677cdb1f1c98032bee0f03bb64af694a8321d711159fc96",
+            "bytes": 2192,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r603/frag.midgard",
+            "sha256": "e4cf4d31a87bde096cc7cc57a12818f79296e3998d22d9c6c5139a9887f30047",
+            "bytes": 880,
+            "first_tag": 5,
+            "work_regs": 5,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "function_constants": {
+        "fc_attachment_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_blend_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "36",
+          "values": [
+            54
+          ]
+        },
+        "fc_clamp_color": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opcodes0": {
+          "type": 51,
+          "bytes": 3,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_color_opcodes1": {
+          "type": 51,
+          "bytes": 3,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_coord_function0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_coord_function1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_debug_xr": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_index": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_destination_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_extended_range": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_framebuffer_fetch": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_framebuffer_sample": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_generic": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_asg_77_weights": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_2": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_params": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_edr_factor": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_gamma_luts": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_hdr_scale": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0A": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_has_image_0B": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0C": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1A": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1B": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1C": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lod_bias": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_has_lut_tex": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_scale": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_tex": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_premultiply": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_ycbcr_matrix": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_image_function0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_function1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_noise_width": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_plane_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texture_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_unbounded_range": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "vertex_function_constants": {
+        "fc_generic": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "proof": "Observed 0191 typed vertex/fragment pair; native GPU pixels require device validation"
+    },
+    {
+      "id": 604,
+      "name": "fixed_frag_lph_cph_textured_604_bgra8",
+      "vertex": "fixed_vert_lph_spc",
+      "fragment": "fixed_frag_lph_cph",
+      "formats": [
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 16,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          2,
+          3,
+          4,
+          1,
+          0,
+          8,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          5,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          5,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          2,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 604,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r604/vert.midgard",
+            "sha256": "e0c51d2171b28c891677cdb1f1c98032bee0f03bb64af694a8321d711159fc96",
+            "bytes": 2192,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r604/frag.midgard",
+            "sha256": "90d93347ca8bb50eef500ac2296e71dfb8298a58bd24d903f913295560798424",
+            "bytes": 1120,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "function_constants": {
+        "fc_attachment_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_blend_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "36",
+          "values": [
+            54
+          ]
+        },
+        "fc_clamp_color": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opcodes0": {
+          "type": 51,
+          "bytes": 3,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_color_opcodes1": {
+          "type": 51,
+          "bytes": 3,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_coord_function0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_coord_function1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_debug_xr": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_index": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_destination_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_extended_range": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_framebuffer_fetch": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_framebuffer_sample": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_generic": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_asg_77_weights": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_2": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_params": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_edr_factor": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_gamma_luts": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_hdr_scale": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0A": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_has_image_0B": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0C": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1A": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1B": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1C": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lod_bias": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_has_lut_tex": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_scale": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_tex": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_premultiply": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_ycbcr_matrix": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_image_function0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_function1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_noise_width": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_plane_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texture_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "03",
+          "values": [
+            3
+          ]
+        },
+        "fc_unbounded_range": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "vertex_function_constants": {
+        "fc_generic": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "proof": "0198 fragment function constants observed; vertex and render state are strict host candidates"
+    },
+    {
+      "id": 605,
+      "name": "fixed_frag_lph_cph_textured_605_bgra8",
+      "vertex": "fixed_vert_lph_spc",
+      "fragment": "fixed_frag_lph_cph",
+      "formats": [
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 16,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          2,
+          3,
+          4,
+          1,
+          0,
+          8,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          5,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          5,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          2,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 605,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r605/vert.midgard",
+            "sha256": "e0c51d2171b28c891677cdb1f1c98032bee0f03bb64af694a8321d711159fc96",
+            "bytes": 2192,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r605/frag.midgard",
+            "sha256": "48bccbbdd2b788137ff228c7677e87a574ccfcd29f324a7bc44015bc15f3e2ce",
+            "bytes": 896,
+            "first_tag": 5,
+            "work_regs": 5,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "function_constants": {
+        "fc_attachment_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_blend_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "36",
+          "values": [
+            54
+          ]
+        },
+        "fc_clamp_color": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opcodes0": {
+          "type": 51,
+          "bytes": 3,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_color_opcodes1": {
+          "type": 51,
+          "bytes": 3,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_coord_function0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_coord_function1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_debug_xr": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_index": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_destination_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_extended_range": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_framebuffer_fetch": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_framebuffer_sample": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_generic": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_asg_77_weights": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_2": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_params": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_edr_factor": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_gamma_luts": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_hdr_scale": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0A": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_has_image_0B": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0C": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1A": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1B": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1C": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lod_bias": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_has_lut_tex": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_scale": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_tex": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_premultiply": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_ycbcr_matrix": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_image_function0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "1d",
+          "values": [
+            29
+          ]
+        },
+        "fc_image_function1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_noise_width": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_plane_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texture_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_unbounded_range": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "vertex_function_constants": {
+        "fc_generic": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "proof": "0198 fragment function constants observed; vertex and render state are strict host candidates"
+    },
+    {
+      "id": 606,
+      "name": "fixed_frag_lph_cph_textured_606_bgra8",
+      "vertex": "fixed_vert_lph_spc",
+      "fragment": "fixed_frag_lph_cph",
+      "formats": [
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 16,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          128,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          2,
+          3,
+          4,
+          1,
+          0,
+          8,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          5,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          5,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          2,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 606,
+          "target": 0,
+          "vertex": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r606/vert.midgard",
+            "sha256": "e0c51d2171b28c891677cdb1f1c98032bee0f03bb64af694a8321d711159fc96",
+            "bytes": 2192,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r606/frag.midgard",
+            "sha256": "5f1a9b4a037cb93f756bd3259f717d45c1a6622ee15d6504917c1582bf630e36",
+            "bytes": 896,
+            "first_tag": 5,
+            "work_regs": 5,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "function_constants": {
+        "fc_attachment_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_blend_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "36",
+          "values": [
+            54
+          ]
+        },
+        "fc_clamp_color": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_inputs1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opaque1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_color_opcodes0": {
+          "type": 51,
+          "bytes": 3,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_color_opcodes1": {
+          "type": 51,
+          "bytes": 3,
+          "raw": "000000",
+          "values": [
+            0,
+            0,
+            0
+          ]
+        },
+        "fc_coord_function0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "05",
+          "values": [
+            5
+          ]
+        },
+        "fc_coord_function1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_debug_xr": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_dest_index": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_destination_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_extended_range": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_filter1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_framebuffer_fetch": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_framebuffer_sample": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_generic": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_asg_77_weights": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_attachment_2": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_cube1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_params": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc0": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_color_trc1": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_edr_factor": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_gamma_luts": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_hdr_scale": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0A": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_has_image_0B": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_0C": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1A": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1B": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_image_1C": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_lod_bias": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_has_lut_tex": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_scale": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_noise_tex": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_premultiply": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_has_ycbcr_matrix": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_image_count": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_image_function0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "11",
+          "values": [
+            17
+          ]
+        },
+        "fc_image_function1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_memoryless_index1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_noise_width": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_plane_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_plane_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texture_function": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_unbounded_range": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "vertex_function_constants": {
+        "fc_generic": {
+          "type": 53,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_texcoord_count0": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "01",
+          "values": [
+            1
+          ]
+        },
+        "fc_texcoord_count1": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        },
+        "fc_vertex_layout": {
+          "type": 49,
+          "bytes": 1,
+          "raw": "00",
+          "values": [
+            0
+          ]
+        }
+      },
+      "proof": "0204 coord5/image17 fragment constants observed; vertex/render state remain strict host candidates"
+    }
+  ],
+  "claim": "Authenticated native program and binding registry; pipeline/runtime acceptance is separately gated."
+}

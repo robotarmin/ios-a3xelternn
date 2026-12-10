@@ -145,7 +145,8 @@ jobs:
       - name: Build A5MaliMetal plugin bundle with the Mesa runtime encoders
         run: |
           set -o pipefail
-          sh userland/a5mali-metal/StockMetalPlugin/build_local.sh "$RUNNER_TEMP/plugin" --mesa-build "$RUNNER_TEMP/mesa-host/build" 2>&1 | tail -60
+          sh userland/a5mali-metal/StockMetalPlugin/build_local.sh "$RUNNER_TEMP/plugin" --mesa-build "$RUNNER_TEMP/mesa-host/build" --compiled-registry-dir userland/a5mali-metal/registry 2>&1 | tail -60
+          grep -q A5MaliCompiledRegistryIncluded "$RUNNER_TEMP/plugin/A5MaliMetal.bundle/Info.plist"
       - name: Collect
         if: always()
         run: |
