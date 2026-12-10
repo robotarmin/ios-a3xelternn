@@ -1,0 +1,211 @@
+a3xelte: CPU thermal throttling (TMU temperature, CMU_CPU divider)
+
+The phone gets very hot in iOS (owner, 2026-12-10); XNU never lowers the CPU clock. New
+bsd/dev/a3xelte_thermal.c (started with the watchdog thread, a3thermal=0 disables): reads
+the CPU TMU (0x10030000, one-point trim) every 2 s and sets DIV_CPU1 (CMU_CPU 0x600 bits
+3:0) to /2 at a3thermal_hot (default 70 C, Linux starts at 76 C) and /4 at +10 C, with
+hysteresis. Divider only: no PLL relock, no voltage change. Logs the CPU PLL frequency at
+start and the temperature every a3thermal_log seconds (default 60).
+
+diff --git a/bsd/conf/files b/bsd/conf/files
+index 8bf01f9..eeb5b97 100644
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -108,6 +108,7 @@ bsd/dev/sweet_ufs.c			standard
+ bsd/dev/a5xelte_emmc.c			standard
+ bsd/dev/a3xelte_wdt.c			standard
+ bsd/dev/a3xelte_charger.c		standard
++bsd/dev/a3xelte_thermal.c		standard
+ bsd/dev/a5xelte_keys.c			standard
+ bsd/dev/a3xelte_touch.c			standard
+ bsd/dev/a3xelte_wifi.c			standard
+diff --git a/bsd/dev/a3xelte_thermal.c b/bsd/dev/a3xelte_thermal.c
+new file mode 100644
+index 0000000..e4f184c
+--- /dev/null
++++ b/bsd/dev/a3xelte_thermal.c
+@@ -0,0 +1,164 @@
++/*
++ * SM-A310F (a3xelte): CPU thermal throttling under XNU.
++ *
++ * The phone gets very hot in iOS (owner, 2026-12-10): XNU never lowers the CPU clock, so the
++ * cluster stays at the boot loader's frequency. This thread reads the CPU temperature every
++ * 2 s and halves (or quarters) the CPU cluster clock with the CMU_CPU divider when it is hot,
++ * like Linux's exynos7580 TMU throttling (freq_tab: 1.4 GHz at 86 C, 1.2 GHz at 91 C,
++ * 800 MHz at 96 C, 400 MHz at 101 C). Only the divider changes: no PLL relock and no voltage
++ * change, so it is always safe; the saving is the dynamic power (about linear in clock).
++ *
++ * Hardware (LineageOS android_kernel_samsung_universal7580 @2a746c1, register behaviour only):
++ *  - TMU (CPU) at 0x10030000 (exynos7580.dtsi:554-558): TRIMINFO 0x00 (bits 7:0 = 25 C code),
++ *    CONTROL 0x20 (bit 0 core enable), CURRENT_TEMP 0x40 (bits 7:0). One-point trimming:
++ *    T = code - trim25 + 25; trim25 0 -> efuse default 50 (exynos_tmu_data.c:540-549).
++ *  - CMU_CPU 0x10900000: CPU_PLL_CON0 0x100 (M 25:16, P 13:8, S 2:0, 26 MHz input),
++ *    DIV_CPU_0 0x600 (bits 3:0 DIV_CPU1, 7:4 DIV_CPU2, ...), DIV_STAT_CPU_0 0x700
++ *    (regs-clock-exynos7580.h:99-115; exynos-smp-cpufreq.c apll_freq[] keeps both at 0).
++ *
++ * Boot-args: a3thermal=0 disables; a3thermal_hot=<C> first throttle step (default 70, below
++ * Linux's 76 because the owner finds the phone too hot); a3thermal_log=<s> logs the
++ * temperature every <s> seconds (default 60).
++ */
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <kern/thread.h>
++#include <kern/clock.h>
++#include <pexpert/pexpert.h>
++
++extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
++extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
++extern void thread_deallocate(thread_t);
++extern int hz;
++
++#define A3H_TMU_PA      0x10030000u
++#define A3H_CMU_CPU_PA  0x10900000u
++#define A3H_PLL_CON0    0x100u
++#define A3H_DIV_CPU0    0x600u
++#define A3H_DIV_STAT0   0x700u
++
++static vm_offset_t a3h_tmu, a3h_cmu;
++static uint32_t a3h_hot = 70, a3h_log_s = 60;
++static int a3h_trim = 50, a3h_chan;
++static unsigned a3h_level;      /* 0 full speed, 1 half, 2 quarter */
++static uint32_t a3h_pll_mhz;
++
++static uint32_t
++a3h_rd(vm_offset_t base, uint32_t off)
++{
++	uint32_t v = *(volatile uint32_t *)(base + off);
++	__asm__ volatile("dmb oshld" ::: "memory");
++	return v;
++}
++
++static void
++a3h_wr(vm_offset_t base, uint32_t off, uint32_t v)
++{
++	__asm__ volatile("dmb oshst" ::: "memory");
++	*(volatile uint32_t *)(base + off) = v;
++	__asm__ volatile("dsb osh" ::: "memory");
++}
++
++static int
++a3h_temp(void)
++{
++	return (int)(a3h_rd(a3h_tmu, 0x40) & 0xffu) - a3h_trim + 25;
++}
++
++/* DIV_CPU1 (bits 3:0): 0 = /1, 1 = /2, 3 = /4 for the whole CPU clock tree below the PLL. */
++static void
++a3h_set_level(unsigned level, int t)
++{
++	static const uint32_t div[3] = { 0, 1, 3 };
++	if (level == a3h_level) {
++		return;
++	}
++	uint32_t v = (a3h_rd(a3h_cmu, A3H_DIV_CPU0) & ~0xfu) | div[level];
++	a3h_wr(a3h_cmu, A3H_DIV_CPU0, v);
++	for (int i = 0; i < 1000 && (a3h_rd(a3h_cmu, A3H_DIV_STAT0) & 0x0fffffffu); i++) {
++		delay(1);
++	}
++	printf("A3XELTE THERMAL: %d C -> CPU %u MHz (level %u, DIV_CPU_0 %#x)\n", t,
++	    a3h_pll_mhz / (div[level] + 1u), level, a3h_rd(a3h_cmu, A3H_DIV_CPU0));
++	a3h_level = level;
++}
++
++static void
++a3h_thread(__unused void *arg, __unused wait_result_t wr)
++{
++	uint32_t n = 0;
++	for (;; n++) {
++		int t = a3h_temp();
++		unsigned want = a3h_level;
++		/* steps: hot -> 1/2, hot+10 -> 1/4; 8 C hysteresis down */
++		if (t >= (int)a3h_hot + 10) {
++			want = 2;
++		} else if (t >= (int)a3h_hot) {
++			want = want > 1 ? want : 1;
++		}
++		if (want == 2 && t < (int)a3h_hot + 2) {
++			want = 1;
++		}
++		if (want == 1 && t < (int)a3h_hot - 8) {
++			want = 0;
++		}
++		if (t > -20 && t < 150) {      /* ignore implausible codes */
++			a3h_set_level(want, t);
++		}
++		if (a3h_log_s && (n % ((a3h_log_s + 1) / 2)) == 0) {
++			printf("A3XELTE THERMAL: CPU %d C, level %u\n", t, a3h_level);
++		}
++		(void)tsleep(&a3h_chan, PZERO, "a3therm", hz * 2);
++	}
++}
++
++void a3xelte_thermal_start(void);
++
++void
++a3xelte_thermal_start(void)
++{
++	static int started;
++	uint32_t enable = 1;
++	thread_t thread;
++
++	if (started) {
++		return;
++	}
++	started = 1;
++	(void)PE_parse_boot_argn("a3thermal", &enable, sizeof(enable));
++	(void)PE_parse_boot_argn("a3thermal_hot", &a3h_hot, sizeof(a3h_hot));
++	(void)PE_parse_boot_argn("a3thermal_log", &a3h_log_s, sizeof(a3h_log_s));
++	if (!enable) {
++		printf("A3XELTE THERMAL: disabled by a3thermal=0\n");
++		return;
++	}
++	a3h_tmu = ml_io_map(A3H_TMU_PA, 0x1000);
++	a3h_cmu = ml_io_map(A3H_CMU_CPU_PA, 0x1000);
++	if (!a3h_tmu || !a3h_cmu) {
++		printf("A3XELTE THERMAL: map failed\n");
++		return;
++	}
++	uint32_t trim = a3h_rd(a3h_tmu, 0x00), ctl = a3h_rd(a3h_tmu, 0x20);
++	if (trim & 0xffu) {
++		a3h_trim = (int)(trim & 0xffu);
++	}
++	if (!(ctl & 1u)) {
++		/* core off: enable with the Linux reference voltage 16 and buffer slope (gain) 5 */
++		a3h_wr(a3h_tmu, 0x20, (ctl & ~((0x1fu << 24) | (0xfu << 8))) | (16u << 24) | (5u << 8) | 1u);
++		delay(1000);
++	}
++	uint32_t pll = a3h_rd(a3h_cmu, A3H_PLL_CON0);
++	uint32_t m = (pll >> 16) & 0x3ffu, p = (pll >> 8) & 0x3fu, s = pll & 7u;
++	a3h_pll_mhz = p ? (26u * m / p) >> s : 0;
++	uint32_t div0 = a3h_rd(a3h_cmu, A3H_DIV_CPU0);
++	a3h_level = (div0 & 0xfu) == 0 ? 0 : (div0 & 0xfu) == 1 ? 1 : 2;
++	printf("A3XELTE THERMAL: TMU trim %#x ctl %#x -> %#x, CPU %d C; CPU PLL %#x = %u MHz, DIV_CPU_0 %#x; "
++	    "throttle at %u C\n", trim, ctl, a3h_rd(a3h_tmu, 0x20), a3h_temp(), pll, a3h_pll_mhz, div0, a3h_hot);
++	if (kernel_thread_start(a3h_thread, NULL, &thread) != KERN_SUCCESS) {
++		printf("A3XELTE THERMAL: thread start failed\n");
++		return;
++	}
++	thread_deallocate(thread);
++}
++#endif /* ARM64_BOARD_CONFIG_A5XELTE */
+diff --git a/bsd/dev/a3xelte_wdt.c b/bsd/dev/a3xelte_wdt.c
+index edbfd66..f3531f9 100644
+--- a/bsd/dev/a3xelte_wdt.c
++++ b/bsd/dev/a3xelte_wdt.c
+@@ -57,6 +57,7 @@ a3_wdt_thread(__unused void *arg, __unused wait_result_t wr)
+ void a3xelte_wdt_start(void);
+ extern void sweet_sample_start(void);   /* bsd/dev/sweet_sample.c, boot-arg sweetsample= */
+ extern void a3xelte_charger_start(void); /* bsd/dev/a3xelte_charger.c, boot-arg a3chg= */
++extern void a3xelte_thermal_start(void); /* bsd/dev/a3xelte_thermal.c, boot-arg a3thermal= */
+ 
+ void
+ a3xelte_wdt_start(void)
+@@ -71,6 +72,7 @@ a3xelte_wdt_start(void)
+ 	started = 1;
+ 	sweet_sample_start();
+ 	a3xelte_charger_start();
++	a3xelte_thermal_start();
+ 	(void)PE_parse_boot_argn("a3wdt", &enable, sizeof(enable));
+ 	(void)PE_parse_boot_argn("a3wdt_max", &a3_wdt_max_s, sizeof(a3_wdt_max_s));
+ 	if (!enable) {

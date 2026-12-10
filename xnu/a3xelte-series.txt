@@ -244,3 +244,4 @@ xnu/a3xelte/0419-a3xelte-wifi-ram-write-method-probe.patch
 xnu/a3xelte/0420-a3xelte-tcc-file-extensions.patch
 xnu/a3xelte/0421-a3xelte-charger-vbus-not-charging.patch
 xnu/a3xelte/0422-a3xelte-wifi-cmd53-write-drive-phase.patch
+xnu/a3xelte/0423-a3xelte-cpu-thermal-throttle.patch
