@@ -246,3 +246,4 @@ xnu/a3xelte/0421-a3xelte-charger-vbus-not-charging.patch
 xnu/a3xelte/0422-a3xelte-wifi-cmd53-write-drive-phase.patch
 xnu/a3xelte/0423-a3xelte-cpu-thermal-throttle.patch
 xnu/a3xelte/0424-a3xelte-metal-bundle-payload.patch
+xnu/a3xelte/0425-a3xelte-wifi-fifo64-battery-log.patch

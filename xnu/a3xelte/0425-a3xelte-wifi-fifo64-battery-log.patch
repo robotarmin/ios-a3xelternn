@@ -1,0 +1,123 @@
+a3xelte: Wi-Fi 64-bit FIFO accesses + CMD53 marker search; battery flag change log
+
+Boot 33: every CMD53 write was LOST at all 8 drive phases and on a 1-bit bus, while CMD52
+writes and CMD53 reads work. dw_mmc HCON 0x8e42541 = 64-bit FIFO, but the PIO path pushed
+it with two 32-bit stores (Linux uses one 64-bit store, mci_fifo_writeq). Use 64-bit FIFO
+stores and loads (a3wifi_fifo32=1 restores the old accesses). If writes still fail, write a
+marker at RAM 0x200 by CMD53 and search RAM 0-0x2000 for it (boot 33's 0x100 test read
+back the bytes CMD52 had put at RAM 0).
+SweetBattery logs every change of the external/charging/full flags iOS receives.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 5f8a941..de6a139 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -131,6 +131,7 @@ extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
+ #define I_DERR (I_DCRC | I_DRTO | I_HTO | I_FRUN | I_SBE | I_EBE)
+ 
+ static vm_offset_t w_top, w_fsys, w_pinr, w_pintop, w_alive, w_mmc;
++static int w_fifo32;   /* 0425: a3wifi_fifo32=1 restores the paired 32-bit FIFO accesses */
+ static int w_sleep_ev;
+ 
+ static inline uint32_t
+@@ -312,10 +313,16 @@ w_drain(uint8_t *buf, uint32_t n, uint32_t *got)
+ {
+ 	uint32_t units = (w_rd(w_mmc, M_STATUS) >> 17) & 0x1fffu;
+ 	while (units--) {
+-		uint32_t lo = w_rd(w_mmc, M_DATA), hi = w_rd(w_mmc, M_DATA + 4);
+ 		uint8_t t[8];
+-		memcpy(t, &lo, 4);
+-		memcpy(t + 4, &hi, 4);
++		if (w_fifo32) {
++			uint32_t lo = w_rd(w_mmc, M_DATA), hi = w_rd(w_mmc, M_DATA + 4);
++			memcpy(t, &lo, 4);
++			memcpy(t + 4, &hi, 4);
++		} else {
++			uint64_t v = *(volatile uint64_t *)(w_mmc + M_DATA);  /* 0425: one 64-bit pop */
++			__asm__ volatile("dsb osh" ::: "memory");
++			memcpy(t, &v, 8);
++		}
+ 		for (unsigned i = 0; i < 8 && *got < n; i++) {
+ 			buf[(*got)++] = t[i];
+ 		}
+@@ -618,6 +625,7 @@ a3xelte_wifi_init(void)
+ 	if (!on) {
+ 		return;
+ 	}
++	(void)PE_parse_boot_argn("a3wifi_fifo32", &w_fifo32, sizeof(w_fifo32));
+ 	w_top = ml_io_map(W_CMU_TOP_PA, 0x1000);
+ 	w_fsys = ml_io_map(W_CMU_FSYS_PA, 0x1000);
+ 	w_pinr = ml_io_map(W_PINR_PA, 0x1000);
+@@ -1001,8 +1009,18 @@ w_fill(const uint8_t *buf, uint32_t n, uint32_t *put)
+ 		uint32_t lo, hi;
+ 		memcpy(&lo, t, 4);
+ 		memcpy(&hi, t + 4, 4);
+-		w_wr(w_mmc, M_DATA, lo);
+-		w_wr(w_mmc, M_DATA + 4, hi);
++		if (w_fifo32) {
++			w_wr(w_mmc, M_DATA, lo);
++			w_wr(w_mmc, M_DATA + 4, hi);
++		} else {
++			/* 0425: HCON 0x8e42541 = 64-bit FIFO; Linux dw_mmc pushes it with one 64-bit
++			 * store (mci_fifo_writeq). Two 32-bit stores each push a whole entry. */
++			uint64_t v;
++			memcpy(&v, t, 8);
++			__asm__ volatile("dmb oshst" ::: "memory");
++			*(volatile uint64_t *)(w_mmc + M_DATA) = v;
++			__asm__ volatile("dsb osh" ::: "memory");
++		}
+ 		*put += 8;
+ 	}
+ }
+@@ -3298,6 +3316,31 @@ w_stage2(void)
+ 					(void)w_cmd52(true, 0, 0x07, bic, NULL);
+ 					w_wr(w_mmc, M_CTYPE, 1);
+ 					w_win = 0xffffffffu;
++					/* 0425: boot 33: the 0x100 test read back the bytes CMD52 had put at 0, and RAM 0
++					 * read back neither pattern: find where a CMD53 write actually lands. */
++					static const uint8_t mk[8] = { 0xa3, 0x25, 0x04, 0x25, 0xde, 0xad, 0xbe, 0xef };
++					int we2 = w_ram(true, 0x200, (uint8_t *)(uintptr_t)mk, 8);
++					unsigned hits = 0;
++					for (uint32_t a = 0; a < 0x2000u && hits < 8; a += 64u) {
++						uint8_t blk[64];
++						if (w_ram(false, a, blk, 64)) {
++							break;
++						}
++						for (unsigned i = 0; i + 4 <= 64; i += 4) {
++							if (blk[i] == 0xa3 && blk[i + 1] == 0x25) {
++								printf("A3XELTE WIFI: 0425 CMD53 marker (written at 0x200, %d) found at %#x: %02x%02x%02x%02x\n",
++								    we2, a + i, blk[i], blk[i + 1], blk[i + 2], blk[i + 3]);
++								hits++;
++							}
++						}
++						if (a == 0x200u) {
++							printf("A3XELTE WIFI: 0425 RAM 0x200 now %02x%02x%02x%02x %02x%02x%02x%02x\n",
++							    blk[0], blk[1], blk[2], blk[3], blk[4], blk[5], blk[6], blk[7]);
++						}
++					}
++					if (!hits) {
++						printf("A3XELTE WIFI: 0425 CMD53 marker not found in RAM 0-0x2000\n");
++					}
+ 				}
+ 			}
+ 		}
+diff --git a/iokit/Kernel/arm/SweetBattery.cpp b/iokit/Kernel/arm/SweetBattery.cpp
+index 7ca77ac..489ad7b 100644
+--- a/iokit/Kernel/arm/SweetBattery.cpp
++++ b/iokit/Kernel/arm/SweetBattery.cpp
+@@ -164,11 +164,12 @@ SweetBattery::publish(unsigned percent, unsigned mv, int ma, bool external,
+ 		legacy->release();
+ 	}
+ 	updateStatus(); /* Flush PS properties and send 0xe0024100 on change. */
+-	int mode = measured ? 1 : 0;
++	/* 0425: also log every change of the cable / charging flags iOS gets */
++	int mode = (measured ? 1 : 0) | (external ? 2 : 0) | (charging ? 4 : 0) | (full ? 8 : 0);
+ 	if (mode != fLastMode) {
+-		IOLog("SWEET BATTERY: %s, %u%% %umV external=%d charging=%d\n",
++		IOLog("SWEET BATTERY: %s, %u%% %umV external=%d charging=%d full=%d\n",
+ 		    measured ? "measured" : "static fallback",
+-		    percent, mv, external, charging);
++		    percent, mv, external, charging, full);
+ 		fLastMode = mode;
+ 	}
+ }
