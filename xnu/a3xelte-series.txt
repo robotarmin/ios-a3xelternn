@@ -252,3 +252,4 @@ xnu/a3xelte/0427-a3xelte-metal-payload-rebuild.patch
 xnu/a3xelte/0428-a3xelte-voltage-probe-wifi-pio-fifo.patch
 xnu/a3xelte/0429-a3xelte-full-metal-payload-buck-decode.patch
 xnu/a3xelte/0430-a3xelte-compiler-priority-cpu-1500.patch
+0431-a3xelte-gpu-map-panel-surface.patch

@@ -1,0 +1,115 @@
+a3xelte 0431: GPU may map the panel framebuffer IOSurface (a5fb_gpumap=1)
+
+Boot 39: backboardd imported the screen surface (720x1280 BGRA, surface 1) as a texture
+for blur passes; Map4 returned NoResources because the surface is a physical-address
+descriptor over the 0x67000000 scanout, which AS1 refused (IOBuffer-only, panel range
+excluded). Every encoder using it failed with e00002c7, so frames were dropped.
+With a5fb_gpumap=1 the one contiguous surface at the panel base is admitted. All other
+surfaces keep the old rules. Rejections now log the reason (first 16).
+
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index f851eb3..d832c05 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -168,38 +168,95 @@ a5g3d_as1_drain(vm_offset_t gpu)
+ }
+ 
+ 
++/* 0431: the framebuffer's own IOSurface (sweet_surface_create_physical over the panel
++ * scanout at 0x67000000) is a physical-address descriptor, so it failed both the
++ * IOBuffer and the panel-range checks: backboardd's texture import of it (720x1280 BGRA,
++ * usage read+render target) returned NoResources and every blur over the screen was
++ * rejected (boot 39). a5fb_gpumap=1 admits exactly that surface: one contiguous
++ * physical segment starting at the panel base. Every other surface keeps the old rules. */
++static const uint64_t kAS1PanelBase = 0x67000000ULL, kAS1PanelEnd = 0x67800000ULL;
++static int gAS1PanelMap = -1;
++static uint32_t gAS1RejectLogs;
++
++static bool
++a5g3d_as1_panel_surface(SweetSurface *surface, uint64_t length)
++{
++    if (gAS1PanelMap < 0) {
++        int v = 0;
++        gAS1PanelMap = PE_parse_boot_argn("a5fb_gpumap", &v, sizeof(v)) && v == 1;
++    }
++    if (!gAS1PanelMap || !surface || !surface->memory)
++        return false;
++    IOByteCount span = 0;
++    const uint64_t physical = surface->memory->getPhysicalSegment(0, &span,
++        kIOMemoryMapperNone);
++    return physical == kAS1PanelBase && span >= length &&
++        physical + length <= kAS1PanelEnd;
++}
++
++static void
++a5g3d_as1_reject(SweetSurface *surface, const char *reason)
++{
++    if (gAS1RejectLogs >= 16)
++        return;
++    gAS1RejectLogs++;
++    IOByteCount span = 0;
++    const uint64_t physical = surface && surface->memory ?
++        surface->memory->getPhysicalSegment(0, &span, kIOMemoryMapperNone) : 0;
++    IOLog("A5XELTE G3D map reject: %s %ux%u row=%u fmt=%08x alloc=%u buffer=%d pa=%#llx span=%#llx\n",
++        reason, surface ? surface->width : 0, surface ? surface->height : 0,
++        surface ? surface->bytesPerRow : 0, surface ? surface->pixelFormat : 0,
++        surface ? surface->allocSize : 0,
++        surface && OSDynamicCast(IOBufferMemoryDescriptor, surface->memory) != nullptr,
++        (unsigned long long)physical, (unsigned long long)span);
++}
++
+ static bool
+ a5g3d_as1_surface_valid(SweetSurface *surface, uint32_t *bytes)
+ {
++    if (surface && surface->memory &&
++        OSDynamicCast(IOBufferMemoryDescriptor, surface->memory) == nullptr &&
++        !a5g3d_as1_panel_surface(surface,
++            static_cast<uint64_t>(surface->bytesPerRow) * surface->height)) {
++        a5g3d_as1_reject(surface, "not-a-buffer");
++        return false;
++    }
+     if (!surface || !bytes || !surface->memory ||
+         surface->offset != 0 || surface->planeCount != 0 ||
+         surface->elementWidth != 1 || surface->elementHeight != 1 ||
+         !a5g3d_resource_linear_layout(surface->pixelFormat,surface->bytesPerElement,
+-            surface->width,surface->height,surface->bytesPerRow,0,surface->allocSize) ||
+-        OSDynamicCast(IOBufferMemoryDescriptor, surface->memory) == nullptr)
++            surface->width,surface->height,surface->bytesPerRow,0,surface->allocSize)) {
++        a5g3d_as1_reject(surface, "layout");
+         return false;
++    }
+     const uint64_t length = static_cast<uint64_t>(surface->bytesPerRow) *
+         surface->height;
+     if (!length || length > kAS1Window)
+         return false;
+     *bytes = static_cast<uint32_t>((length + 4095) & ~4095ULL);
+-    return *bytes && *bytes <= kAS1Window &&
+-        *bytes <= surface->allocSize &&
+-        *bytes <= surface->memory->getLength();
++    if (!(*bytes && *bytes <= kAS1Window && *bytes <= surface->allocSize &&
++          *bytes <= surface->memory->getLength())) {
++        a5g3d_as1_reject(surface, "size");
++        return false;
++    }
++    return true;
+ }
+ 
+ static bool
+ a5g3d_as1_pages_valid(SweetSurface *surface, uint32_t length)
+ {
+     /* The retained IOBuffer pins all pages. Validate before changing PTEs. */
++    const bool panel = a5g3d_as1_panel_surface(surface, length);
+     for (uint32_t offset = 0; offset < length; offset += kAS1Page) {
+         IOByteCount span = 0;
+         const uint64_t physical = surface->memory->getPhysicalSegment(
+             offset, &span, kIOMemoryMapperNone);
+         if (!physical || (physical & 4095) || span < kAS1Page ||
+             physical > 0xffffefffULL ||
+-            (physical >= 0x67000000ULL && physical < 0x67800000ULL))
++            (!panel && physical >= kAS1PanelBase && physical < kAS1PanelEnd)) {
++            a5g3d_as1_reject(surface, "pages");
+             return false;
++        }
+     }
+     return true;
+ }
