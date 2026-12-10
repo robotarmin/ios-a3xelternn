@@ -62,13 +62,10 @@ def verified_generic_backend(path, src):
     family = src.parent / 'families'
     helpers = {name: sha(family / name) for name in
         ('misc_dynamic.h', 'misc_resource_lowering.h', 'misc_native_rt.h')}
+    # build_midgard_ios.py compiles misc_backend.c as is; it already lowers initializers once.
     code = (family / 'misc_backend.c').read_text()
-    anchor = '   pan_preprocess_nir(nir,inputs.gpu_id);'
-    if code.count(anchor) != 1:
-        raise ValueError('generic backend initializer insertion point changed')
-    code = code.replace(anchor,
-        '   NIR_PASS(_,nir,nir_lower_variable_initializers,\n'
-        '            nir_var_function_temp|nir_var_shader_temp);\n' + anchor)
+    if code.count('NIR_PASS(_,nir,nir_lower_variable_initializers,') != 1:
+        raise ValueError('shared backend must lower initializers exactly once')
     if (record.get('mesa_version') != '26.2.4' or
             record.get('mesa_archive_sha256') !=
             'bce5f7fbebb934373b86c999a064d52fb5065878dc57f287f95346648ec832e9' or
