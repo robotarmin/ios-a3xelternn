@@ -147,7 +147,7 @@ index 2130acd..f6b3719 100644
 +        for (unsigned i = 0; i < kA5G3DStepCount; ++i)
 +            if (kA5G3DSteps[i].mhz == gA5G3DPllMHz) { gA5G3DStep = gA5G3DTop = i; gA5G3DDvfs = 1; }
 +        gA5G3DBuck4 = kA5G3DSteps[gA5G3DStep].buck4;
-+        gA5G3DDvfsCMU = ml_io_map(0x11460000, 0x1000);
++        gA5G3DDvfsCMU = ml_io_map_unmappable(0x11460000, 0x1000, VM_WIMG_IO);
 +        if (!gA5G3DDvfsCMU)
 +            gA5G3DDvfs = 0;
 +        gA5G3DWindowStart = gA5G3DStepAt = mach_absolute_time();
