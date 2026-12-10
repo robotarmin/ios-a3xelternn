@@ -3,6 +3,7 @@
 <plist version="1.0"><dict>
 <key>Label</key><string>com.orhunnx.a5shader-compile</string>
 <key>ProgramArguments</key><array><string>/usr/libexec/a5shader-compile</string><string>--serve</string></array>
+<key>ProcessType</key><string>Interactive</string>
 <key>RunAtLoad</key><true/>
 <key>KeepAlive</key><true/>
 <key>StandardOutPath</key><string>/dev/null</string>

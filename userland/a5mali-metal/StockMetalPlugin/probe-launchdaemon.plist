@@ -3,6 +3,7 @@
 <plist version="1.0"><dict>
 <key>Label</key><string>com.orhunnx.a5mali-metal-probe</string>
 <key>ProgramArguments</key><array><string>/usr/libexec/a5mali-metal-probe</string></array>
+<key>ProcessType</key><string>Interactive</string>
 <key>RunAtLoad</key><true/>
 <key>StandardOutPath</key><string>/dev/null</string>
 <key>StandardErrorPath</key><string>/dev/null</string>
