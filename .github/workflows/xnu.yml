@@ -77,11 +77,13 @@ jobs:
           ls dxb/patches
 
       - name: Deps
+        timeout-minutes: 10
         env:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          brew install jq gum bash cmake ninja
+          # Only what the image lacks (a full brew install once hung this step for 8+ min).
+          for f in jq gum bash cmake ninja; do brew list "$f" >/dev/null 2>&1 || brew install "$f"; done
           # build.sh only checks that xcodes exists (Xcode is preinstalled); no bottle on macOS 14
           printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
           sudo chmod +x /usr/local/bin/xcodes
