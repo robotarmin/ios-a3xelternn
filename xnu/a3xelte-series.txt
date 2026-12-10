@@ -255,3 +255,4 @@ xnu/a3xelte/0430-a3xelte-compiler-priority-cpu-1500.patch
 xnu/a3xelte/0431-a3xelte-gpu-map-panel-surface.patch
 xnu/a3xelte/0432-a3xelte-wifi-linux-bus-trim-launchd.patch
 xnu/a3xelte/0433-a3xelte-wifi-dma-small-writes-pio-inflight.patch
+xnu/a3xelte/0434-a3xelte-fragment-tile-bounds-gpu-pll-wifi-linux-dma-rule.patch
