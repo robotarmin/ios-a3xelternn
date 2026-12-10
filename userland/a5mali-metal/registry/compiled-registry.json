@@ -6,7 +6,7 @@
     "source_over_decoder_index": 3
   },
   "metallib_sha256": "11c74cc42ce5137b73d44d427f75764f886656d4ddb374422d56b609ed2762d9",
-  "include_sha256": "4c52073d419cd6918701b1d4adc2e10e0adf89312f7e9d75a9ef49405e770917",
+  "include_sha256": "7f078df8ff8a6e536443b3aa7d005d146cfa01abb984c4fbb83cb57525af8714",
   "generator_sha256": "ce72a4801db240066583f4bde1e7d7bae86eea8b23dfc962683d0dc3e2ae4811",
   "input_manifests": {
     "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/manifest.json": "934db9603055efe7382c331b3cf820ea7456d6623f4ed5adba5a507d868a7c77",
@@ -26,6 +26,379 @@
     "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/captures/0204-606.json": "62ebc426598d321a24bdb42b145a76a06449f491b971b2bf46ed38a32796f4bb"
   },
   "profiles": [
+    {
+      "id": 99,
+      "name": "downsample_4_frag_lph_bgra8",
+      "vertex": "downsample_blur_vert_lph",
+      "fragment": "downsample_4_frag_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 23,
+      "viewport": [
+        1080,
+        1920
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          72,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          6,
+          3,
+          4,
+          1,
+          0,
+          2,
+          0,
+          68
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          4,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          6,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 99,
+          "target": 0,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/ds4/downsample_4.vert.midgard",
+            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
+            "bytes": 2048,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/ds4/downsample_4.frag.midgard",
+            "sha256": "1771f55d5bf91525734b33166e001bdf2b402e7467988c366016c8c1f8ff2a82",
+            "bytes": 3472,
+            "first_tag": 5,
+            "work_regs": 7,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ],
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 67,
+          "pipeline": "PBGRABsovXm_Tds4A2Xhf_Isrc",
+          "selected_attachment": 0
+        },
+        {
+          "row": 202,
+          "pipeline": "PBGRAXm_Tds4A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
     {
       "id": 100,
       "name": "downsample_8_frag_lph_bgra8",
