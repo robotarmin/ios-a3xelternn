@@ -1,0 +1,19 @@
+a3xelte: rebuild bsd_init.c so the Metal payload (0424) is compiled in
+
+Boot 34: "A5XELTE Metal install: local payload missing". 0424 added the payload .inc, but
+bsd_init.c (which includes the installer, which __has_include()s the payload) was unchanged,
+so the incremental CI build kept its old object. Touch the include line.
+
+diff --git a/bsd/kern/bsd_init.c b/bsd/kern/bsd_init.c
+index 0f1a64c..9c57f67 100644
+--- a/bsd/kern/bsd_init.c
++++ b/bsd/kern/bsd_init.c
+@@ -207,7 +207,7 @@ void IOKitInitializeTime(void);         /* XXX */
+ void IOSleep(unsigned int);             /* XXX */
+ void IOSetImageBoot(void);              /* XXX */
+ 
+-#include "a5xelte_metal_bundle_installer.inc"
++#include "a5xelte_metal_bundle_installer.inc"  /* 0427: includes the generated payload (A5XELTEMetalBundlePayload.inc) when present */
+ void loopattach(void);                  /* XXX */
+ 
+ void ipc_task_enable(task_t task);
