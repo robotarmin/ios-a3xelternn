@@ -6,10 +6,11 @@
     "source_over_decoder_index": 3
   },
   "metallib_sha256": "11c74cc42ce5137b73d44d427f75764f886656d4ddb374422d56b609ed2762d9",
-  "include_sha256": "2396b556dc5e05a4a80c1daea23bd5364379f8e30eb3324ea5c10917850c372f",
+  "include_sha256": "fb49b8047df6cf33d55f8617913b58b29ae2c3ad999bf74d68ab892716348dd7",
   "generator_sha256": "ce72a4801db240066583f4bde1e7d7bae86eea8b23dfc962683d0dc3e2ae4811",
   "input_manifests": {
     "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/manifest.json": "934db9603055efe7382c331b3cf820ea7456d6623f4ed5adba5a507d868a7c77",
+    "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/manifest.json": "dc80477f9aefab40215c2a0248600b8a852441d150c80fac5e1b2c86d90ac6f4",
     "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/manifest.json": "23fd115899b0683f6848a666641ddfb277714c9487cba840f1f2208299c20ac6",
     "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/manifest.json": "3545a9f9a40d395438e3e5dad68611d3ae2aa099a5a066ca06acc2d32a2355bc",
     "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r600/receipt.json": "b1bcac1048a14295aa5d7539a5d1e96ece353fa6a9ef8560058c7217658bf208",
@@ -43,10 +44,10 @@
         0,
         0
       ],
-      "flags": 23,
+      "flags": 22,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -203,9 +204,9 @@
           "id": 99,
           "target": 0,
           "vertex": {
-            "path": "/tmp/claude-1000/s/876594699505/scratchpad/ds4/downsample_4.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/downsample_8_frag_lph/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
@@ -416,10 +417,10 @@
         0,
         0
       ],
-      "flags": 23,
+      "flags": 22,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -576,9 +577,9 @@
           "id": 100,
           "target": 0,
           "vertex": {
-            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/downsample_8_frag_lph/pair.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/downsample_8_frag_lph/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
@@ -789,10 +790,10 @@
         0,
         0
       ],
-      "flags": 7,
+      "flags": 6,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -949,9 +950,9 @@
           "id": 101,
           "target": 0,
           "vertex": {
-            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_7_frag_lph/pair.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/narrow_blur_7_frag_lph/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
@@ -1075,10 +1076,10 @@
         0,
         0
       ],
-      "flags": 7,
+      "flags": 6,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -1235,9 +1236,9 @@
           "id": 102,
           "target": 0,
           "vertex": {
-            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_11_frag_lph/pair.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/narrow_blur_11_frag_lph/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
@@ -1361,10 +1362,10 @@
         0,
         0
       ],
-      "flags": 7,
+      "flags": 6,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -1521,9 +1522,9 @@
           "id": 103,
           "target": 0,
           "vertex": {
-            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_15_frag_lph/pair.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/narrow_blur_15_frag_lph/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
@@ -1647,10 +1648,10 @@
         0,
         0
       ],
-      "flags": 7,
+      "flags": 6,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -1807,9 +1808,9 @@
           "id": 104,
           "target": 0,
           "vertex": {
-            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_19_frag_lph/pair.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/narrow_blur_19_frag_lph/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
@@ -1933,10 +1934,10 @@
         0,
         0
       ],
-      "flags": 7,
+      "flags": 6,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -2093,9 +2094,9 @@
           "id": 105,
           "target": 0,
           "vertex": {
-            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_23_frag_lph/pair.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/narrow_blur_23_frag_lph/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
@@ -2219,10 +2220,10 @@
         0,
         0
       ],
-      "flags": 7,
+      "flags": 6,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -2379,9 +2380,9 @@
           "id": 106,
           "target": 0,
           "vertex": {
-            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_27_frag_lph/pair.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/narrow_blur_27_frag_lph/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
@@ -2505,10 +2506,10 @@
         0,
         0
       ],
-      "flags": 7,
+      "flags": 6,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -2665,9 +2666,9 @@
           "id": 107,
           "target": 0,
           "vertex": {
-            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/single_pass_blur_3_lph/pair.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/single_pass_blur_3_lph/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
@@ -2791,10 +2792,10 @@
         0,
         0
       ],
-      "flags": 7,
+      "flags": 6,
       "viewport": [
-        1080,
-        1920
+        0,
+        0
       ],
       "resources": [
         [
@@ -2951,9 +2952,9 @@
           "id": 108,
           "target": 0,
           "vertex": {
-            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/narrow_blur_23_frag_lph_RGBA16Float/pair.vert.midgard",
-            "sha256": "f5556b29f212c3674cb16b166a7dbf93671b4c27b7c65e54b78d77a2837f2be1",
-            "bytes": 2048,
+            "path": "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur-runtime/narrow_blur_23_frag_lph_RGBA16Float/pair.vert.midgard",
+            "sha256": "2007995b7b259825accf4229652fec914984bc3877a647b8bd26b6ff2e5935b0",
+            "bytes": 2064,
             "first_tag": 5,
             "work_regs": 8,
             "tls": 0,
