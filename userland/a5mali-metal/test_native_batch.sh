@@ -5,6 +5,9 @@ out=${1:-/private/tmp/a5mali-native-batch-test}
 mkdir -p "$out"
 clang -Wall -Wextra -Werror -fsanitize=address,undefined \
  "$src/A5MaliNative.c" "$src/test_native_batch.c" -framework IOKit -o "$out/transport"
+clang -Wall -Wextra -Werror -fsanitize=address,undefined \
+ "$src/A5MaliNative.c" "$src/test_native_pass.c" -framework IOKit -o "$out/pass"
+"$out/pass"
 "$out/transport"
 clang -Wall -Wextra -Werror -fsanitize=address,undefined \
  "$src/A5MaliNative.c" "$src/test_native_upload_arena.c" -framework IOKit -o "$out/upload-arena"

@@ -9,6 +9,11 @@ enum { A5NativeQuerySelector=17, A5NativeSubmitSelector=18,
        A5NativeCapability=32, A5NativeBatchCapability=64, A5NativeBatchSelector=20, A5NativeBatchMax=8, A5NativeSlots=4, A5NativeJobBytes=0x40000,
        A5NativeJobVA=0x18000000, A5NativePreloadOffset=0x1800,
        A5NativeBulkWriteSelector=19,
+       /* 0442: render-pass merging. With A5NativePassCapability, batch item k is encoded
+        * for job block k (A5NativeJobVA + k * A5NativeJobBytes, k < A5NativeArenaCount) and
+        * the kernel may run consecutive items that write the same surface as one GPU pass
+        * (one preload, one tiler polygon list, one fragment job). */
+       A5NativePassCapability=128, A5NativeArenaCount=8,
        A5NativeBulkWriteMax=0x100000, A5NativeBufferMax=0x800000 };
 typedef struct { uint32_t version,size,reserved0,reserved1; } A5NativeHeader;
 typedef struct {

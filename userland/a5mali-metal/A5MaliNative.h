@@ -33,6 +33,10 @@ typedef struct {
 kern_return_t A5MaliStageNativeUploads(A5MaliClient *,unsigned count,
     const A5MaliNativeUploadPart *,uint64_t *handles,uint32_t *offsets);
 int A5MaliNativeSubmissionMayBeActive(void);
+/* 0442: job block for the next draw of the current batch session (A5NativePassCapability):
+ * the index it will have in the batch, or 0 without a session/capability. Encode the draw
+ * at A5NativeJobVA + block * A5NativeJobBytes so the kernel can merge it into one pass. */
+uint32_t A5MaliNativeBatchArena(A5MaliClient *, uint32_t mappingEpoch);
 #ifdef __cplusplus
 }
 #endif

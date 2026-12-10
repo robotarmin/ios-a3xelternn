@@ -2000,7 +2000,9 @@ typedef struct {float red,green,blue,alpha;} A5MaliDrawBlendColor;
             for(uint32_t pass=0;pass<profile->passCount;++pass){
                 A5NativeQueryResult mapped={0};kern_return_t kr=A5MaliQueryNative(client,&query,&mapped);
                 logNativePhase(diagnosticID,path?"path-query17":"misc-query17",profile->profileID,kr);if(kr)return kr;
-                command.draw.descriptorGPUVA=mapped.jobVA;command.passIndex=pass;
+                /* 0442: block k of the batch, so the kernel can merge same-target draws into one pass */
+                command.draw.descriptorGPUVA=mapped.jobVA+(uint64_t)A5MaliNativeBatchArena(client,mapped.flags)*A5NativeJobBytes;
+                command.passIndex=pass;
                 for(NSUInteger i=0;i<mappedImages.count;++i){
                     A5MaliMetalTexture *t=mappedImages[i];A5NativeSpan s=mapped.surfaces[i];
                     A5RuntimeImage image={0};

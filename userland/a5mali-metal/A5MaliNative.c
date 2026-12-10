@@ -75,9 +75,18 @@ kern_return_t A5MaliSubmitNative(A5MaliClient *c,const A5NativeSubmitRequest *q,
     (q->vertexOffset>=q->jobBytes-256 || q->tilerOffset>=q->jobBytes-256 ||
      ((q->vertexOffset|q->tilerOffset)&15u))))
   return kIOReturnBadArgument;
+ /* 0442: block 0, or block k of a batch session (A5MaliNativeBatchArena) */
+ uint32_t arena=0;
  if(A5NativeCheckJobChain(jobs,q->jobBytes,A5NativeJobVA,q->vertexOffset,
-    q->tilerOffset,q->fragmentOffset,q->profileID==0)<0)return kIOReturnBadArgument;
- if(nativeBatch && nativeBatch->client==c)return a5NativeBatchAppend(q,jobs);
+    q->tilerOffset,q->fragmentOffset,q->profileID==0)<0){
+  arena=A5NativeArenaCount;
+  if(nativeBatch && nativeBatch->client==c && (c->gpuCommandsSupported&A5NativePassCapability))
+   for(uint32_t k=1;k<A5NativeArenaCount;k++)
+    if(A5NativeCheckJobChain(jobs,q->jobBytes,A5NativeJobVA+(uint64_t)k*A5NativeJobBytes,q->vertexOffset,
+       q->tilerOffset,q->fragmentOffset,q->profileID==0)>=0){arena=k;break;}
+  if(arena==A5NativeArenaCount)return kIOReturnBadArgument;
+ }
+ if(nativeBatch && nativeBatch->client==c)return a5NativeBatchAppend(q,jobs,arena);
  size_t count=sizeof(*q)+q->jobBytes;
  uint8_t *input=malloc(count); if (!input) return kIOReturnNoMemory;
  memcpy(input,q,sizeof(*q)); memcpy(input+sizeof(*q),jobs,q->jobBytes);

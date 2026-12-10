@@ -79,6 +79,10 @@ static kern_return_t a5NativeBatchFlush(void){
  for(unsigned i=0;i<r.completedCount;i++){
   A5NativeSubmitRequest q;memcpy(&q,s->packet+sizeof(h)+i*(sizeof(q)+A5NativeJobBytes),sizeof(q));
   A5NativeSubmitResult *v=&r.items[i];
+  /* 0442: draws the kernel merged into one pass share that pass's tiler and fragment fences */
+  if(i&&q.profileID&&(s->client->gpuCommandsSupported&A5NativePassCapability)&&v->header.version==1&&
+     v->header.size==sizeof(*v)&&!v->status&&!v->reserved&&v->fragmentFence&&
+     v->fragmentFence==s->last.fragmentFence&&v->tilerFence==s->last.tilerFence)continue;
   if(v->header.version!=1||v->header.size!=sizeof(*v)||v->header.reserved0||v->header.reserved1||v->status||v->reserved||!v->fragmentFence||v->fragmentFence<=previous||(q.profileID==0?v->tilerFence!=0:(!v->tilerFence||v->tilerFence<=previous||v->fragmentFence<=v->tilerFence)))return s->error=kIOReturnIOError;
   s->last=(A5MaliFence){v->tilerFence,v->fragmentFence};previous=v->fragmentFence;
  }
@@ -145,14 +149,24 @@ kern_return_t A5MaliBeginNativeBatch(A5MaliClient*c){
  }
  s->client=c;s->call=c->call;s->context=c->context;nativeBatch=s;c->call=a5NativeBatchTransport;c->context=s;return KERN_SUCCESS;
 }
-static kern_return_t a5NativeBatchAppend(const A5NativeSubmitRequest*q,const void*jobs){
+static kern_return_t a5NativeBatchAppend(const A5NativeSubmitRequest*q,const void*jobs,uint32_t arena){
  A5NativeBatchSession*s=nativeBatch;if(s->error)return s->error;
  if(s->count){A5NativeSubmitRequest first;memcpy(&first,s->packet+sizeof(A5NativeBatchRequest),sizeof(first));
   if(s->count==A5NativeBatchMax||!A5NativeSameEpoch(&first,q)){
    if(s->count==A5NativeBatchMax)++s->capacityFlushes;else ++s->mappingBarriers;
    kern_return_t kr=a5NativeBatchFlush();if(kr)return kr;}}
+ /* 0442: a draw encoded for block k must be item k (A5MaliNativeBatchArena applies the
+  * same flush rule, so this only fails if a flush intervened between encode and submit) */
+ if(arena&&arena!=s->count)return s->error=kIOReturnBadArgument;
  size_t offset=sizeof(A5NativeBatchRequest)+s->count*(sizeof(*q)+A5NativeJobBytes);
  memcpy(s->packet+offset,q,sizeof(*q));memcpy(s->packet+offset+sizeof(*q),jobs,A5NativeJobBytes);++s->count;s->accepted=1;s->awaitingUploadSubmit=0;return KERN_SUCCESS;
+}
+uint32_t A5MaliNativeBatchArena(A5MaliClient*c,uint32_t epoch){
+ A5NativeBatchSession*s=nativeBatch;
+ if(!s||s->client!=c||s->error||!(c->gpuCommandsSupported&A5NativePassCapability)||!s->count||
+    s->count>=A5NativeBatchMax||s->count>=A5NativeArenaCount)return 0;
+ A5NativeSubmitRequest first;memcpy(&first,s->packet+sizeof(A5NativeBatchRequest),sizeof(first));
+ return first.mappingEpoch&&first.mappingEpoch==epoch?s->count:0;
 }
 int A5MaliNativeBatchAccepted(A5MaliClient*c){return nativeBatch&&nativeBatch->client==c&&nativeBatch->accepted;}
 static void a5NativeArenaQuarantine(A5NativeBatchSession*s,uint64_t handle){
