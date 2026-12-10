@@ -272,3 +272,4 @@ xnu/a3xelte/0447-a3xelte-gpu-windows-cache-state.patch
 xnu/a3xelte/0448-a3xelte-gpu-in-place-jobs.patch
 xnu/a3xelte/0449-a3xelte-iosurface-key-encodings.patch
 xnu/a3xelte/0450-a3xelte-launchd-job-trim.patch
+xnu/a3xelte/0451-a3xelte-metal-payload-inplace-plugin-job-trim.patch
