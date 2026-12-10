@@ -47,7 +47,26 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      # Result cache: same build scripts + patch = same translator. On a miss, the cargo
+      # registry and the dependency builds are restored so only the patched crates rebuild.
+      - name: Translator result cache
+        id: air
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: air-out-v1-${{ runner.arch }}-${{ hashFiles('userland/a5xelte-air-translation/ios/build_air_no_timeout.py', 'userland/a5xelte-air-translation/ios/build_air_translator.py', 'userland/a5xelte-air-translation/ios/metal2vulkan-no-timeout.patch') }}
+      - name: Cargo cache
+        if: steps.air.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ${{ runner.temp }}/air/cargo-target
+          key: air-cargo-v1-${{ runner.arch }}-${{ hashFiles('userland/a5xelte-air-translation/ios/build_air_no_timeout.py', 'userland/a5xelte-air-translation/ios/build_air_translator.py', 'userland/a5xelte-air-translation/ios/metal2vulkan-no-timeout.patch') }}
+          restore-keys: air-cargo-v1-${{ runner.arch }}-
       - name: Fetch pinned metal2vulkan
+        if: steps.air.outputs.cache-hit != 'true'
         run: |
           git clone -q https://github.com/steelbrain/metal2vulkan "$RUNNER_TEMP/m2v"
           git -C "$RUNNER_TEMP/m2v" checkout -q a2c440b8bcdcf20d34aa1694b61ae22c2a7ea68b
@@ -59,10 +78,11 @@ jobs:
           cargo fetch --locked --manifest-path "$RUNNER_TEMP/m2v/Cargo.toml"
           cp "$RUNNER_TEMP/m2v/Cargo.lock" "$RUNNER_TEMP/metal2vulkan-Cargo.lock"
       - name: Build no-timeout translator (iOS arm64)
+        if: steps.air.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           python3 userland/a5xelte-air-translation/ios/build_air_no_timeout.py "$RUNNER_TEMP/m2v" "$RUNNER_TEMP/air" 2>&1 | tail -60
-          mkdir -p out && find "$RUNNER_TEMP/air" -maxdepth 1 -type f -exec cp {} out/ \;
+          rm -rf out; mkdir -p out && find "$RUNNER_TEMP/air" -maxdepth 1 -type f -exec cp {} out/ \;
           cp "$RUNNER_TEMP/m2v/crates/metal2vulkan-validation/profiles/vk12-floor.json" out/ || true
           cp "$RUNNER_TEMP/metal2vulkan-Cargo.lock" out/
           (cd out && shasum -a 256 * > SHA256SUMS); ls -la out
@@ -76,7 +96,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      - name: spirv-val result cache
+        id: spv
+        uses: actions/cache@v4
+        with:
+          path: out
+          key: spv-out-v1-${{ runner.arch }}-${{ hashFiles('userland/a5xelte-air-translation/ios/build_spirv_tools_ios.py') }}
       - name: Build spirv-val (iOS arm64)
+        if: steps.spv.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
           brew list ninja >/dev/null 2>&1 || brew install ninja
@@ -95,23 +122,43 @@ jobs:
       - uses: actions/checkout@v4
       - name: Select newest Xcode
         run: sudo xcode-select -s "$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+      # Mesa caches: the pinned archive; the host build (keyed on this workflow, which holds
+      # its recipe); the iOS Midgard build tree, restored by prefix so ninja rebuilds only
+      # what changed (build_midgard_ios.py reuses an existing build.ninja), like xnu.yml.
+      - name: Mesa archive cache
+        uses: actions/cache@v4
+        with: { path: "${{ runner.temp }}/mesa-26.2.4.tar.xz", key: mesa-26.2.4-archive }
+      - name: Host Mesa cache
+        id: hostmesa
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/mesa-host
+          key: mesa-host-v1-${{ runner.arch }}-${{ hashFiles('.github/workflows/ios-userland.yml') }}
+      - name: Midgard build-tree cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/midgard
+          key: midgard-tree-v1-${{ runner.arch }}-${{ hashFiles('userland/a5xelte-air-translation/ios/build_midgard_ios.py', 'userland/a5xelte-air-translation/spirv_pair_midgard.c', 'userland/a5xelte-air-translation/families/**', 'userland/a5xelte-air-translation/generic/**') }}
+          restore-keys: midgard-tree-v1-${{ runner.arch }}-
       - name: Tools
+        env: { HOMEBREW_NO_AUTO_UPDATE: 1, HOMEBREW_NO_INSTALL_CLEANUP: 1 }
         run: |
-          brew install ninja bison flex >/dev/null 2>&1 || true
+          for f in ninja bison flex; do brew list $f >/dev/null 2>&1 || brew install $f >/dev/null 2>&1 || true; done
           python3 -m pip install --break-system-packages -q meson mako pyyaml packaging || python3 -m pip install -q meson mako pyyaml packaging
           echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"; echo "$(brew --prefix flex)/bin" >> "$GITHUB_PATH"
       - name: Build Mesa 26.2.4 Midgard compilers (iOS arm64)
         run: |
           set -o pipefail
-          curl -sSfL -o "$RUNNER_TEMP/mesa-26.2.4.tar.xz" https://archive.mesa3d.org/mesa-26.2.4.tar.xz
+          [ -s "$RUNNER_TEMP/mesa-26.2.4.tar.xz" ] || curl -sSfL -o "$RUNNER_TEMP/mesa-26.2.4.tar.xz" https://archive.mesa3d.org/mesa-26.2.4.tar.xz
           python3 userland/a5xelte-air-translation/ios/build_midgard_ios.py "$RUNNER_TEMP/mesa-26.2.4.tar.xz" "$RUNNER_TEMP/midgard" --jobs 4 2>&1 | tail -60
       # The A5 tools take compiler flags from a host (macOS) Mesa build's a5_t720_copy_shader target
       # and run a host preload compiler; that target was a local A5 addition to
       # src/panfrost/meson.build (dev/donor/a5xelte-panfrost-release-audit.md). Recreate it.
       - name: Host Mesa 26.2.4 build with the a5_t720_copy_shader target
+        if: steps.hostmesa.outputs.cache-hit != 'true'
         run: |
           set -o pipefail
-          W="$RUNNER_TEMP/mesa-host"; mkdir -p "$W"; tar -xf "$RUNNER_TEMP/mesa-26.2.4.tar.xz" -C "$W"
+          W="$RUNNER_TEMP/mesa-host"; rm -rf "$W"; mkdir -p "$W"; tar -xf "$RUNNER_TEMP/mesa-26.2.4.tar.xz" -C "$W"
           M="$W/mesa-26.2.4"
           printf 'int main(void) { return 0; }\n' > "$M/src/panfrost/a5_t720_copy_shader.c"
           cat >> "$M/src/panfrost/meson.build" <<'MESON'
