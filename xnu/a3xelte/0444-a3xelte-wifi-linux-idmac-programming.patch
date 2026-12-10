@@ -1,0 +1,87 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0444: Wi-Fi IDMAC programmed as Linux does for the 40-byte tail
+
+Boot 44 register trace of the failing 40-byte CMD53 write: RINTSTS reached CD|DTO|TXDR but the
+IDMAC FSM stayed idle, IDSTS 0 and des0 still owned. The Linux trace of the same transfer
+differs in: IDINTEN 0x103 (we wrote 0; Linux writes 0x103 before all 1033 transfers), a second
+IDMAC soft reset with PBL 1 after DBADDR, no CTRL DMA_RESET before each transfer, and chained
+descriptors (CH, des6/7 = next). All four now follow Linux; CTRL INT_ENABLE stays off, so no
+interrupt fires. a3wifi_idmac=0 restores the 0438 sequence.
+
+---
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index cfc646e..6cd071f 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -142,6 +142,8 @@ static vm_offset_t w_top, w_fsys, w_pinr, w_pintop, w_alive, w_mmc;
+  * on the 26 MHz oscillator with CLKSEL ratio 1 (boots 33-39).
+  */
+ static bool w_linux = true;
++/* 0444: IDMAC programmed exactly as the Linux trace of the 40-byte tail (a3wifi_idmac=0: 0438) */
++static bool w_lx_idmac = true;
+ static int w_fifo32;   /* 0425: a3wifi_fifo32=1 restores the paired 32-bit FIFO accesses */
+ static int w_sleep_ev;
+ 
+@@ -491,6 +493,9 @@ w_run(void)
+ 		if (PE_parse_boot_argn("a3wifi_linux", &v, sizeof(v))) {
+ 			w_linux = v != 0;
+ 		}
++		if (PE_parse_boot_argn("a3wifi_idmac", &v, sizeof(v))) {
++			w_lx_idmac = v != 0;
++		}
+ 	}
+ 	uint32_t muxen0 = w_rd(w_top, 0x320);
+ 	w_wr(w_top, 0x224, (w_rd(w_top, 0x224) & ~0x11u) | (w_linux ? 0x1u : 0u));
+@@ -881,6 +886,7 @@ w_host_recover(unsigned fn)
+ #define WD_OWN        (1u << 31)
+ #define WD_FD         (1u << 3)
+ #define WD_LD         (1u << 2)
++#define WD_CH         (1u << 4)
+ #define W_DMA_BUF     0x1000u
+ #define W_DMA_MAX     0x1000u
+ #define W_DMA_SIZE    0x2000u
+@@ -932,11 +938,22 @@ w_dma_xfer(bool write, unsigned fn, uint32_t arg, uint8_t *buf, uint32_t n, uint
+ 	d[2] = n & 0x1fffu;
+ 	d[4] = (uint32_t)bpa;
+ 	d[5] = (uint32_t)(bpa >> 32);
+-	d[0] = WD_OWN | WD_FD | WD_LD;
++	const bool lx = w_linux && w_lx_idmac;
++	if (lx) {
++		/* 0444: Linux 64-bit IDMAC descriptors are chained (CH) with des6/7 = next; one entry
++		 * links to itself */
++		d[6] = (uint32_t)w_dma_pa;
++		d[7] = (uint32_t)(w_dma_pa >> 32);
++		d[0] = WD_OWN | WD_CH | WD_FD | WD_LD;
++	} else {
++		d[0] = WD_OWN | WD_FD | WD_LD;
++	}
+ 	clean_dcache64((addr64_t)w_dma_pa, 64, TRUE);
+ 
++	/* 0444: the Linux trace resets only the FIFO path state through the IDMAC, never the DMA
++	 * interface before a transfer */
+ 	w_wr(w_mmc, M_CTRL, (w_rd(w_mmc, M_CTRL) & ~(MC_DMA_ENABLE | MC_USE_IDMAC)) | MC_FIFO_RESET |
+-	    MC_DMA_RESET);
++	    (lx ? 0u : MC_DMA_RESET));
+ 	uint64_t dl = w_deadline(10);
+ 	while ((w_rd(w_mmc, M_CTRL) & (MC_FIFO_RESET | MC_DMA_RESET)) && mach_absolute_time() < dl) {
+ 	}
+@@ -944,9 +961,18 @@ w_dma_xfer(bool write, unsigned fn, uint32_t arg, uint8_t *buf, uint32_t n, uint
+ 	while ((w_rd(w_mmc, M_BMOD) & MB_SWRESET) && mach_absolute_time() < dl) {
+ 	}
+ 	w_wr(w_mmc, M_IDSTS, 0x3ffu);
+-	w_wr(w_mmc, M_IDINTEN, 0);
++	/* 0444: boot 44 trace: with IDINTEN 0 the IDMAC FSM stayed idle, IDSTS 0 and des0 owned
++	 * although RINTSTS had DTO; Linux writes IDINTEN 0x103 (TI, RI, NIS) before all 1033 of
++	 * its transfers and gets IDSTS 0x101. CTRL INT_ENABLE stays off, so no interrupt fires. */
++	w_wr(w_mmc, M_IDINTEN, lx ? 0x103u : 0u);
+ 	w_wr(w_mmc, M_DBADDRL, (uint32_t)w_dma_pa);
+ 	w_wr(w_mmc, M_DBADDRU, (uint32_t)(w_dma_pa >> 32));
++	if (lx) {
++		/* 0444: Linux resets the IDMAC again with PBL 1 after loading the descriptor base */
++		w_wr(w_mmc, M_BMOD, (1u << 8) | MB_SWRESET);
++		while ((w_rd(w_mmc, M_BMOD) & MB_SWRESET) && mach_absolute_time() < dl) {
++		}
++	}
+ 	/* burst (MSIZE) must divide the block: 16 units (128 bytes) or 8 units for 64-byte blocks */
+ 	if (w_linux) {
+ 		/* 0432/0434: dw_mci_pre_dma_transfer for SDIO: blksz >= 4 FIFO units: MSIZE 1, RX 3,

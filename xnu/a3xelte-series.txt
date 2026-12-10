@@ -265,3 +265,5 @@ xnu/a3xelte/0440-a3xelte-gpu-wake-boost-wifi-register-trace.patch
 xnu/a3xelte/0441-a3xelte-pmic-bus-map-once.patch
 xnu/a3xelte/0442-a3xelte-render-pass-merging.patch
 xnu/a3xelte/0443-a3xelte-blur-evidence-dump.patch
+xnu/a3xelte/0444-a3xelte-wifi-linux-idmac-programming.patch
+xnu/a3xelte/0445-a3xelte-metal-payload-render-pass-plugin.patch
