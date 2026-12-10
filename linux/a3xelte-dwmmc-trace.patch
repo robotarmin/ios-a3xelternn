@@ -1,0 +1,139 @@
+diff --git a/arch/arm64/configs/lineageos_a3xelte_defconfig b/arch/arm64/configs/lineageos_a3xelte_defconfig
+index 55aa29ec78e..bf1888369f9 100644
+--- a/arch/arm64/configs/lineageos_a3xelte_defconfig
++++ b/arch/arm64/configs/lineageos_a3xelte_defconfig
+@@ -104,7 +104,7 @@ CONFIG_RCU_FANOUT_LEAF=16
+ # CONFIG_RCU_BOOST is not set
+ # CONFIG_RCU_NOCB_CPU is not set
+ # CONFIG_IKCONFIG is not set
+-CONFIG_LOG_BUF_SHIFT=17
++CONFIG_LOG_BUF_SHIFT=21
+ CONFIG_GENERIC_SCHED_CLOCK=y
+ CONFIG_CGROUPS=y
+ CONFIG_CGROUP_DEBUG=y
+@@ -1587,7 +1587,7 @@ CONFIG_LEGACY_PTY_COUNT=16
+ # CONFIG_SERIAL_NONSTANDARD is not set
+ # CONFIG_N_GSM is not set
+ # CONFIG_TRACE_SINK is not set
+-# CONFIG_DEVMEM is not set
++CONFIG_DEVMEM=y
+ # CONFIG_DEVKMEM is not set
+ CONFIG_FRANDOM=y
+ 
+diff --git a/drivers/mmc/host/dw_mmc-pltfm.c b/drivers/mmc/host/dw_mmc-pltfm.c
+index 68c1b33d479..98e5842ba72 100644
+--- a/drivers/mmc/host/dw_mmc-pltfm.c
++++ b/drivers/mmc/host/dw_mmc-pltfm.c
+@@ -48,6 +48,8 @@ int dw_mci_pltfm_register(struct platform_device *pdev,
+ 	host->irq_flags = 0;
+ 	host->pdata = pdev->dev.platform_data;
+ 	host->regs = devm_ioremap_resource(&pdev->dev, regs);
++	if (!IS_ERR(host->regs) && regs->start == 0x13550000)
++		dw_mci_trace_base = host->regs;
+ 	if (IS_ERR(host->regs))
+ 		return PTR_ERR(host->regs);
+ 
+diff --git a/drivers/mmc/host/dw_mmc.c b/drivers/mmc/host/dw_mmc.c
+index 282917190e8..fafe617d8c0 100644
+--- a/drivers/mmc/host/dw_mmc.c
++++ b/drivers/mmc/host/dw_mmc.c
+@@ -45,6 +45,64 @@
+ #include "dw_mmc.h"
+ #include "dw_mmc-exynos.h"
+ 
++/*
++ * a3xelte register trace (Wi-Fi controller only). Each line: "DWT <seq> W|R <offset> <value>".
++ * Data FIFO accesses (0x100..0x1ff, 0x200..0x3ff) are counted, not logged. A read that
++ * repeats the previous read (same offset and value, as in polling loops) is counted and
++ * logged once as "DWT rep <n>" before the next different access. dw_trace_max= caps lines.
++ */
++void __iomem *dw_mci_trace_base;
++EXPORT_SYMBOL(dw_mci_trace_base);
++static unsigned int dw_trace_max = 4000000;
++module_param(dw_trace_max, uint, 0644);
++static DEFINE_SPINLOCK(dw_trace_lock);
++static unsigned int dw_trace_n, dw_trace_rep, dw_trace_last_off = ~0u;
++static u32 dw_trace_last_val;
++static unsigned long dw_trace_fifo_w, dw_trace_fifo_r;
++
++void dw_mci_trace_rw(void __iomem *regs, unsigned int off, u32 val, int write)
++{
++	unsigned long flags;
++	spin_lock_irqsave(&dw_trace_lock, flags);
++	if (off >= 0x200 && off < 0x208 && dw_trace_n < dw_trace_max) {
++		/* FIFO data (PIO only; DMA bypasses the CPU): logged with the value */
++		if (dw_trace_rep) {
++			printk(KERN_INFO "DWT rep %u\n", dw_trace_rep);
++			dw_trace_rep = 0;
++		}
++		printk(KERN_INFO "DWT %u %c %03x %08x\n", dw_trace_n++, write ? 'W' : 'R', off, val);
++		dw_trace_last_off = ~0u;
++		goto out;
++	}
++	if (off >= 0x100 && off < 0x400) {
++		if (write)
++			dw_trace_fifo_w++;
++		else
++			dw_trace_fifo_r++;
++		goto out;
++	}
++	if (!write && off == dw_trace_last_off && val == dw_trace_last_val) {
++		dw_trace_rep++;
++		goto out;
++	}
++	if (dw_trace_n >= dw_trace_max)
++		goto out;
++	if (dw_trace_rep) {
++		printk(KERN_INFO "DWT rep %u\n", dw_trace_rep);
++		dw_trace_rep = 0;
++	}
++	if (dw_trace_fifo_w || dw_trace_fifo_r) {
++		printk(KERN_INFO "DWT fifo w %lu r %lu\n", dw_trace_fifo_w, dw_trace_fifo_r);
++		dw_trace_fifo_w = dw_trace_fifo_r = 0;
++	}
++	printk(KERN_INFO "DWT %u %c %03x %08x\n", dw_trace_n++, write ? 'W' : 'R', off, val);
++	dw_trace_last_off = write ? ~0u : off;
++	dw_trace_last_val = val;
++out:
++	spin_unlock_irqrestore(&dw_trace_lock, flags);
++}
++EXPORT_SYMBOL(dw_mci_trace_rw);
++
+ #ifdef CONFIG_MMC_DW_FMP_DM_CRYPT
+ #include "../card/queue.h"
+ #endif
+diff --git a/drivers/mmc/host/dw_mmc.h b/drivers/mmc/host/dw_mmc.h
+index b927ffc17c0..acd725f5f07 100644
+--- a/drivers/mmc/host/dw_mmc.h
++++ b/drivers/mmc/host/dw_mmc.h
+@@ -161,11 +161,27 @@
+ /* Version ID register define */
+ #define SDMMC_GET_VERID(x)		((x) & 0xFFFF)
+ 
+-/* Register access macros */
++/* Register access macros. a3xelte trace: every 32-bit access of the traced host
++ * (dw_mci_trace_base, the controller at 0x13550000 = Wi-Fi) goes to the kernel log. */
++extern void __iomem *dw_mci_trace_base;
++void dw_mci_trace_rw(void __iomem *regs, unsigned int off, u32 val, int write);
++static inline u32 dw_mci_trace_readl(void __iomem *regs, unsigned int off)
++{
++	u32 v = __raw_readl(regs + off);
++	if (unlikely(regs == dw_mci_trace_base))
++		dw_mci_trace_rw(regs, off, v, 0);
++	return v;
++}
++static inline void dw_mci_trace_writel(void __iomem *regs, unsigned int off, u32 v)
++{
++	if (unlikely(regs == dw_mci_trace_base))
++		dw_mci_trace_rw(regs, off, v, 1);
++	__raw_writel(v, regs + off);
++}
+ #define mci_readl(dev, reg)			\
+-	__raw_readl((dev)->regs + SDMMC_##reg)
++	dw_mci_trace_readl((dev)->regs, SDMMC_##reg)
+ #define mci_writel(dev, reg, value)			\
+-	__raw_writel((value), (dev)->regs + SDMMC_##reg)
++	dw_mci_trace_writel((dev)->regs, SDMMC_##reg, (value))
+ 
+ /* timeout */
+ #define dw_mci_set_timeout(host, value)	mci_writel(host, TMOUT, value)

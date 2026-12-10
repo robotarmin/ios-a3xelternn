@@ -54,6 +54,17 @@ def merge_pref(root, name, values):
     print('pref', name, sorted(values))
 
 
+# a3xelte boots 38-39: extensions that crash (SIGABRT loops: speech synthesizers) or are
+# launched at boot only to be killed (optional widgets and wallpaper styles). The default
+# lock-screen wallpaper providers (CollectionsPoster, GradientPosterExtension) are kept.
+VOICE_APPEX = {'MacinTalkAUSP.appex', 'SiriTTSSynthesizerAU.appex', 'KonaSynthesizer.appex',
+               'GCWidgets.appex', 'PhotosReliveWidget.appex',
+               'LockScreenPeopleWidget_iOSExtension.appex', 'EmojiPosterExtension.appex',
+               'PhotosPosterProvider.appex', 'PridePosterExtension.appex',
+               'UnityPosterExtension.appex', 'ExtragalacticPoster.appex'}
+DISABLED_DAEMONS = {'/System/Library/LaunchDaemons/com.apple.ScreenTimeAgent.plist'}  # SIGABRT, boot 38
+
+
 def launchd(root):
     path = os.path.join(root, 'System/Library/xpc/launchd.plist')
     st = os.stat(path)
@@ -64,11 +75,17 @@ def launchd(root):
         if '_PanicOnCrash' in job:
             job['_PanicOnCrasX'] = job.pop('_PanicOnCrash')
             renamed += 1
-    removed = [k for k, j in jobs.items() if j.get('Label') == 'com.apple.CommCenter']
+    removed = [k for k, j in jobs.items() if j.get('Label') == 'com.apple.CommCenter' or k in DISABLED_DAEMONS]
     for k in removed:
         del jobs[k]
+    # a3xelte boot 39: these speech synthesizer extensions abort (SIGABRT) on launch and are
+    # relaunched in a loop (36 crashes in ~7 minutes), holding the CPU at 100%.
+    voices = [k for k in plist.get('AppExtensions', {}) if k.rsplit('/', 1)[-1] in VOICE_APPEX]
+    for k in voices:
+        del plist['AppExtensions'][k]
     save(path, plist, st.st_uid, st.st_gid, st.st_mode & 0o7777)
-    print(f'launchd.plist: {renamed} _PanicOnCrash renamed, {len(removed)} CommCenter jobs removed')
+    print(f'launchd.plist: {renamed} _PanicOnCrash renamed, {len(removed)} jobs removed (CommCenter, ScreenTimeAgent), '
+          f'{len(voices)} crashing/optional extensions removed')
 
 
 def containers(root):
