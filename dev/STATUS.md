@@ -417,3 +417,10 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
   join (WPA2-PSK): AUTH/JOIN/SET_SSID status 0, pairwise + group key installed, but never link up (no LINK up / ASSOC
   event), 22 s timeout -> DISASSOC reason 8. Open: why the firmware never reports link after the host 4-way.
 - Boot 46 written 2026-12-10 21:16: BOOT `18896516…` = boot 45 kernel, cmdline + `a5cache=0` (tests the GPU hang theory).
+- Boot 46 (`hwlogs/live-boot46-20261210-211459.txt`, a5cache=0): same GPU failure after a few minutes of use:
+  `pass: draw 1 of 8 incomplete: vertex 00000000 tiler 00000001`, status 5, AS1 pinned, plugin quarantine,
+  backboardd exceptions. So a5cache is not the cause. A finished tiler job after an unrun vertex job (boot 46) and
+  INSTR_INVALID_ENC at the in-place region start 0x18100000 (boot 45) both fit job/shader bytes rewritten
+  while the GPU still uses them, i.e. in-place block reuse in the plugin (guess, unverified).
+- 0452 (commit d931d70, not built): Wi-Fi link taken as up after a good 4-way 3/4; log frames on SDPCM channel != 0-2.
+- Boot 47 image built: out/b47, boot 45 cmdline + `a5inplace=0` (tests the in-place theory).
