@@ -1,0 +1,715 @@
+a3xelte: charge the battery and report its level (S2MU003 charger, SM5504 MUIC, S2MU003 FG)
+
+2026-12-10: the battery reached 0 % after a day of iOS boots. Nothing services the S2MU003
+charger under XNU: TWRP's Linux leaves the charger watchdog on (CHG_CTRL6 0xDD, 80 s) and
+no one clears it, so charging falls back to the 250 mA auto-recharge state.
+
+New bsd/dev/a3xelte_charger.c (started with the watchdog thread, a3chg=0 disables):
+- HSI2C2 (0x13890000, gate CMU_PERI+0x904 bit 13, gpc2-4/5 fn 2) to the charger at 0x34.
+- GPIO bit-bang I2C to the SM5504 MUIC (gpd3-4/3, 0x14) for the cable type and to the
+  fuel gauge (gpb0-2/3, 0x35) for VBAT and SOC (read only).
+- Every 10 s: on attach, the Linux cable-change sequence (path on, AICR 500/1000/1500 mA for
+  USB/CDP/wall charger, float 4350 mV, fast charge a3chg_ma (default 1000 mA), EOC 200 mA,
+  CHG_EN toggle, charger watchdog on); while attached, clear the charger watchdog and restart
+  charging if it expired; on detach, path off, watchdog off. Logs "A3XELTE CHG:" lines.
+SweetBattery on this board publishes these samples (2300 mAh design) instead of its static
+100 % fallback; a gauge that was reset reports a voltage estimate.
+
+diff --git a/bsd/conf/files b/bsd/conf/files
+index 139722b..8bf01f9 100644
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -107,6 +107,7 @@ bsd/dev/memdev.c			standard
+ bsd/dev/sweet_ufs.c			standard
+ bsd/dev/a5xelte_emmc.c			standard
+ bsd/dev/a3xelte_wdt.c			standard
++bsd/dev/a3xelte_charger.c		standard
+ bsd/dev/a5xelte_keys.c			standard
+ bsd/dev/a3xelte_touch.c			standard
+ bsd/dev/a3xelte_wifi.c			standard
+diff --git a/bsd/dev/a3xelte_charger.c b/bsd/dev/a3xelte_charger.c
+new file mode 100644
+index 0000000..348ac50
+--- /dev/null
++++ b/bsd/dev/a3xelte_charger.c
+@@ -0,0 +1,558 @@
++/*
++ * SM-A310F (a3xelte): battery charging and battery level under XNU.
++ *
++ * Without this, nothing services the S2MU003 charger while iOS runs: TWRP's Linux enables
++ * the charger watchdog (CHG_CTRL6 = 0xDD, 80 s) and XNU never clears it, so the charger
++ * falls back to its 250 mA auto-recharge state and the phone drains (2026-12-10: 0 %).
++ *
++ * Hardware (dev/a3xelte-hardware.md; LineageOS android_kernel_samsung_universal7580 @2a746c1,
++ * register behaviour only, no code taken):
++ *  - Charger: S2MU003 at I2C 0x34 on hsi2c@13890000 (hsi2c_2; a3xelte DTS:574-579),
++ *    pins gpc2-5/gpc2-4 function 2, no pull (exynos7580-pinctrl.dtsi:651-656), gate
++ *    pclk_hsi2c2 = CMU_PERI 0x139F0000 + 0x904 bit 13 (clk-exynos7580.c:1395-1396).
++ *    Registers (s2mu003_charger.c/.h): STATUS1 0x00 (bits 5:4 state, 3:2 input good),
++ *    CTRL1 0x01 (AICR 7:5, TEEN 3), CTRL2 0x02 (VOREG 7:2 = (mV-3650)/25), CTRL3 0x04
++ *    (CHG_EN 6, TIMEREN 0), CTRL4 0x05 (IEOC 2:0), CTRL5 0x06 (ICHRG 7:4 = (mA-700)/100),
++ *    CTRL6 0x08 (watchdog: 0xDD on, 0x5D off; write bits 1:0 = 01 to clear it), 0x6D bit 0
++ *    watchdog expired, 0x8A bit 5 charging path, 0xAE 7:4 cable flag, ID 0xA5/0xAF bits 7:6.
++ *  - Cable type: SM5504 MUIC at 0x14 on GPIO I2C gpd3-4 (SDA) / gpd3-3 (SCL) (DTS:470-486);
++ *    DEVT1 0x0A: bit 6 DCP (wall charger), 5 CDP, 2 USB (muic_regmap_sm5504.c:122-153).
++ *  - Fuel gauge: S2MU003 FG at 0x35 on GPIO I2C gpb0-2 (SDA) / gpb0-3 (SCL)
++ *    (a3xelte_battery_rev01.dtsi:182-192); 16-bit LE: VBAT 0x04 (mV = raw*1000 >> 13),
++ *    RSOC 0x0A (0.01 % = raw*10000 >> 12); 0x1A bits 1:0 = 0 means the gauge was reset
++ *    (s2mu003_fuelgauge.c:580-650, 716-725). The gauge is only read, never written.
++ *  - gpb0 / gpc2 / gpd3 are banks 0x000 / 0x080 / 0x120 of pinctrl@139C0000 (CON +0,
++ *    4 bits per pin; DAT +4; PUD +8) (pinctrl-exynos.c exynos7580_pin_banks6).
++ *  - Battery: float voltage 4350 mV, end-of-charge 200 mA; input limits USB 500 mA,
++ *    wall charger 1500 mA (a3xelte_battery_rev01.dtsi:67-69,144).
++ *
++ * Boot-args: a3chg=0 disables this driver; a3chg_ma=<mA> fast-charge current (default 1000,
++ * kept below the Linux 1700 mA because the phone already runs hot in iOS); a3chg_log=N logs
++ * the first N samples (default 30, then only changes).
++ */
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <kern/thread.h>
++#include <kern/clock.h>
++#include <pexpert/pexpert.h>
++
++extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
++extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
++extern void thread_deallocate(thread_t);
++extern int hz;
++
++#define A3C_HSI_PA      0x13890000u
++#define A3C_PINC_PA     0x139c0000u
++#define A3C_CMU_PERI_PA 0x139f0000u
++#define A3C_GATE_PERIC  0x904u
++#define A3C_GATE_HSI2C2 (1u << 13)
++#define A3C_BANK_GPB0   0x000u
++#define A3C_BANK_GPC2   0x080u
++#define A3C_BANK_GPD3   0x120u
++
++#define A3C_CHG_ADDR    0x34u
++#define A3C_MUIC_ADDR   0x14u
++#define A3C_FG_ADDR     0x35u
++#define A3C_PERIOD_S    10u
++
++#define HSI_CTL         0x00u
++#define HSI_FIFO_CTL    0x04u
++#define HSI_TRAIL_CTL   0x08u
++#define HSI_INT_EN      0x20u
++#define HSI_INT_STAT    0x24u
++#define HSI_FIFO_STAT   0x30u
++#define HSI_TX          0x34u
++#define HSI_RX          0x38u
++#define HSI_CONF        0x40u
++#define HSI_AUTO_CONF   0x44u
++#define HSI_TIMEOUT     0x48u
++#define HSI_TRANS_STAT  0x50u
++#define HSI_FS1         0x60u
++#define HSI_FS2         0x64u
++#define HSI_FS3         0x68u
++#define HSI_SLA         0x6cu
++#define HSI_ADDR        0x70u
++
++enum { A3C_NONE = 0, A3C_USB, A3C_CDP, A3C_DCP, A3C_VBUS };
++static const char *const a3c_cable_name[] = { "none", "usb", "cdp", "wall", "vbus?" };
++
++static vm_offset_t a3c_hsi, a3c_pinc;
++static uint32_t a3c_fast_ma = 1000, a3c_log = 30;
++static uint8_t a3c_devid;
++static int a3c_chan;
++
++/* Latest sample, read by SweetBattery (iokit/Kernel/arm/SweetBattery.cpp). */
++static volatile struct {
++	uint32_t seq, mv, centipct, cable;
++	bool valid, soc_valid, charging, full;
++} a3c_state;
++
++static uint32_t
++a3c_rd(vm_offset_t base, uint32_t off)
++{
++	uint32_t v = *(volatile uint32_t *)(base + off);
++	__asm__ volatile("dmb oshld" ::: "memory");
++	return v;
++}
++
++static void
++a3c_wr(vm_offset_t base, uint32_t off, uint32_t v)
++{
++	__asm__ volatile("dmb oshst" ::: "memory");
++	*(volatile uint32_t *)(base + off) = v;
++	__asm__ volatile("dsb osh" ::: "memory");
++}
++
++/* ---- HSI2C2 master (charger), polled; same sequence as the PMIC bus in a3xelte_touch.c ---- */
++
++static void
++a3c_hsi_init(void)
++{
++	a3c_wr(a3c_hsi, HSI_CTL, 0x80000009u);  /* soft reset | master | I2C function */
++	a3c_wr(a3c_hsi, HSI_CTL, 0x00000009u);
++	a3c_wr(a3c_hsi, HSI_TIMEOUT, 0);
++	a3c_wr(a3c_hsi, HSI_FS1, 0x78787800u);  /* ~270 kHz from the 66 MHz PERI clock */
++	a3c_wr(a3c_hsi, HSI_FS2, 0x3c007878u);
++	a3c_wr(a3c_hsi, HSI_FS3, 0x000000f0u);
++	a3c_wr(a3c_hsi, HSI_SLA, 0x3cu);
++	a3c_wr(a3c_hsi, HSI_TRAIL_CTL, 0xfu);
++	a3c_wr(a3c_hsi, HSI_CONF, 0x80000000u); /* AUTO mode */
++	a3c_wr(a3c_hsi, HSI_INT_EN, 0);
++}
++
++static bool
++a3c_hsi_msg(bool rx, uint8_t *b, unsigned n, bool stop)
++{
++	uint32_t seen = 0;
++	unsigned done = 0;
++	bool xfer_done = false;
++
++	a3c_wr(a3c_hsi, HSI_INT_STAT, a3c_rd(a3c_hsi, HSI_INT_STAT));
++	a3c_wr(a3c_hsi, HSI_FIFO_CTL, 3u | (n << (rx ? 4 : 16)));
++	a3c_wr(a3c_hsi, HSI_ADDR, A3C_CHG_ADDR << 10);
++	a3c_wr(a3c_hsi, HSI_CTL, 9u | (rx ? 0x40u : 0x80u));
++	a3c_wr(a3c_hsi, HSI_INT_EN, 0xf80u | (rx ? 0x42u : 1u));
++	a3c_wr(a3c_hsi, HSI_AUTO_CONF, n | (rx ? 0x10000u : 0) | (stop ? 0x20000u : 0) | 0x80000000u);
++	for (unsigned us = 0; us < 100000; us++) {
++		uint32_t irq = a3c_rd(a3c_hsi, HSI_INT_STAT);
++		if (irq) {
++			seen |= irq;
++			a3c_wr(a3c_hsi, HSI_INT_STAT, irq);
++		}
++		if (irq & 0xf00u) {
++			goto fail;
++		}
++		if (irq & 0x80u) {
++			xfer_done = true;
++		}
++		if (rx) {
++			while (done < n && ((a3c_rd(a3c_hsi, HSI_FIFO_STAT) >> 16) & 0x7fu)) {
++				b[done++] = (uint8_t)a3c_rd(a3c_hsi, HSI_RX);
++			}
++		} else {
++			while (done < n && !(a3c_rd(a3c_hsi, HSI_FIFO_STAT) & 0x80u)) {
++				a3c_wr(a3c_hsi, HSI_TX, b[done++]);
++			}
++			if (done == n) {
++				a3c_wr(a3c_hsi, HSI_INT_EN, 0xf80u);
++			}
++		}
++		if (done == n && xfer_done) {
++			a3c_wr(a3c_hsi, HSI_INT_EN, 0);
++			if (!stop) {
++				return true;
++			}
++			for (unsigned w = 0; w < 100000; w++) {
++				if (!(a3c_rd(a3c_hsi, HSI_TRANS_STAT) & (1u << 17))) {
++					return true;
++				}
++				delay(1);
++			}
++			goto fail;
++		}
++		delay(1);
++	}
++fail:
++	if (a3c_log) {
++		printf("A3XELTE CHG: i2c error rx=%d %u/%u irq=%#x state=%#x\n",
++		    rx, done, n, seen, a3c_rd(a3c_hsi, HSI_TRANS_STAT));
++	}
++	a3c_wr(a3c_hsi, HSI_INT_EN, 0);
++	a3c_hsi_init();
++	return false;
++}
++
++static bool
++a3c_chg_rd(uint8_t reg, uint8_t *v)
++{
++	for (int i = 0; i < 3; i++) {
++		uint8_t r = reg;
++		if (a3c_hsi_msg(false, &r, 1, false) && a3c_hsi_msg(true, v, 1, true)) {
++			return true;
++		}
++		delay(1000);
++	}
++	return false;
++}
++
++static bool
++a3c_chg_wr(uint8_t reg, uint8_t v)
++{
++	for (int i = 0; i < 3; i++) {
++		uint8_t b[2] = { reg, v };
++		if (a3c_hsi_msg(false, b, 2, true)) {
++			return true;
++		}
++		delay(1000);
++	}
++	return false;
++}
++
++static bool
++a3c_chg_upd(uint8_t reg, uint8_t mask, uint8_t val)
++{
++	uint8_t v;
++	return a3c_chg_rd(reg, &v) && a3c_chg_wr(reg, (uint8_t)((v & ~mask) | (val & mask)));
++}
++
++/* ---- GPIO bit-bang I2C (MUIC, fuel gauge), open drain: low = output 0, high = input ---- */
++
++struct a3c_bb { uint32_t bank, sda, scl; uint8_t addr; };
++static const struct a3c_bb a3c_muic = { A3C_BANK_GPD3, 4, 3, A3C_MUIC_ADDR };
++static const struct a3c_bb a3c_fg = { A3C_BANK_GPB0, 2, 3, A3C_FG_ADDR };
++
++static void
++a3c_pin(const struct a3c_bb *b, uint32_t pin, bool low)
++{
++	uint32_t con = a3c_rd(a3c_pinc, b->bank);
++	con &= ~(0xfu << (4 * pin));
++	if (low) {
++		con |= 1u << (4 * pin);
++	}
++	a3c_wr(a3c_pinc, b->bank, con);
++	delay(5);
++}
++
++static bool
++a3c_sda(const struct a3c_bb *b)
++{
++	return (a3c_rd(a3c_pinc, b->bank + 4) >> b->sda) & 1u;
++}
++
++static bool
++a3c_scl_high(const struct a3c_bb *b)
++{
++	a3c_pin(b, b->scl, false);
++	for (int i = 0; i < 1000; i++) {   /* clock stretching, at most ~1 ms */
++		if ((a3c_rd(a3c_pinc, b->bank + 4) >> b->scl) & 1u) {
++			return true;
++		}
++		delay(1);
++	}
++	return false;
++}
++
++static void
++a3c_bb_setup(const struct a3c_bb *b)
++{
++	/* Both pins as inputs (released) with their output latch at 0, no pull (external pull-ups). */
++	a3c_pin(b, b->sda, false);
++	a3c_pin(b, b->scl, false);
++	uint32_t dat = a3c_rd(a3c_pinc, b->bank + 4);
++	a3c_wr(a3c_pinc, b->bank + 4, dat & ~((1u << b->sda) | (1u << b->scl)));
++	/* Bus clear: clock out a stuck slave. */
++	for (int i = 0; i < 9 && !a3c_sda(b); i++) {
++		a3c_pin(b, b->scl, true);
++		(void)a3c_scl_high(b);
++	}
++}
++
++static void
++a3c_bb_start(const struct a3c_bb *b)
++{
++	a3c_pin(b, b->sda, false);
++	(void)a3c_scl_high(b);
++	a3c_pin(b, b->sda, true);
++	a3c_pin(b, b->scl, true);
++}
++
++static void
++a3c_bb_stop(const struct a3c_bb *b)
++{
++	a3c_pin(b, b->sda, true);
++	(void)a3c_scl_high(b);
++	a3c_pin(b, b->sda, false);
++}
++
++static bool
++a3c_bb_put(const struct a3c_bb *b, uint8_t v)
++{
++	for (int i = 7; i >= 0; i--) {
++		a3c_pin(b, b->sda, !((v >> i) & 1u));
++		if (!a3c_scl_high(b)) {
++			return false;
++		}
++		a3c_pin(b, b->scl, true);
++	}
++	a3c_pin(b, b->sda, false);
++	if (!a3c_scl_high(b)) {
++		return false;
++	}
++	bool ack = !a3c_sda(b);
++	a3c_pin(b, b->scl, true);
++	return ack;
++}
++
++static uint8_t
++a3c_bb_get(const struct a3c_bb *b, bool ack)
++{
++	uint8_t v = 0;
++	a3c_pin(b, b->sda, false);
++	for (int i = 0; i < 8; i++) {
++		(void)a3c_scl_high(b);
++		v = (uint8_t)((v << 1) | (a3c_sda(b) ? 1u : 0u));
++		a3c_pin(b, b->scl, true);
++	}
++	a3c_pin(b, b->sda, ack);
++	(void)a3c_scl_high(b);
++	a3c_pin(b, b->scl, true);
++	a3c_pin(b, b->sda, false);
++	return v;
++}
++
++/* Register read of n bytes: START addr|W reg, repeated START addr|R, data, STOP. */
++static bool
++a3c_bb_read(const struct a3c_bb *b, uint8_t reg, uint8_t *out, unsigned n)
++{
++	for (int attempt = 0; attempt < 3; attempt++) {
++		bool ok;
++		a3c_bb_start(b);
++		ok = a3c_bb_put(b, (uint8_t)(b->addr << 1)) && a3c_bb_put(b, reg);
++		if (ok) {
++			a3c_bb_start(b);
++			ok = a3c_bb_put(b, (uint8_t)((b->addr << 1) | 1u));
++		}
++		if (ok) {
++			for (unsigned i = 0; i < n; i++) {
++				out[i] = a3c_bb_get(b, i + 1 < n);
++			}
++		}
++		a3c_bb_stop(b);
++		if (ok) {
++			return true;
++		}
++		delay(1000);
++	}
++	return false;
++}
++
++/* ---- charger policy (sequence of the Linux cable-change handler) ---- */
++
++static void
++a3c_aicr(uint32_t ma)
++{
++	static const uint32_t lim[] = { 100, 500, 700, 900, 1000, 1500, 2000 };
++	uint8_t reg = 0;
++	for (unsigned i = 0; i < sizeof(lim) / sizeof(lim[0]); i++) {
++		if (ma <= lim[i]) {
++			reg = (uint8_t)(i + 1);
++			break;
++		}
++	}
++	if (a3c_devid == 0xb) {
++		(void)a3c_chg_upd(0x92, 0x0f, ma >= 1500 ? 0x0a : 0x00);
++	}
++	(void)a3c_chg_upd(0x01, 0xe0, (uint8_t)(reg << 5));
++}
++
++static void
++a3c_attach(int cable)
++{
++	uint32_t in = cable == A3C_DCP ? 1500 : cable == A3C_CDP ? 1000 : 500;
++	uint32_t fast = a3c_fast_ma < 700 ? 700 : a3c_fast_ma > 2000 ? 2000 : a3c_fast_ma;
++
++	(void)a3c_chg_upd(0x8a, 0x20, 0x20);                       /* charging path on */
++	(void)a3c_chg_upd(0x01, 0x08, 0x00);                       /* no termination (TE) */
++	a3c_aicr(in);
++	(void)a3c_chg_upd(0x02, 0xfc, (uint8_t)(((4350 - 3650) / 25) << 2)); /* 4350 mV */
++	(void)a3c_chg_upd(0x06, 0xf0, (uint8_t)(((fast - 700) / 100) << 4));
++	(void)a3c_chg_upd(0x05, 0x07, 0x02);                       /* EOC 200 mA */
++	(void)a3c_chg_upd(0x04, 0x01, 0x00);                       /* no safety timer fault */
++	(void)a3c_chg_upd(0xae, 0xf0, 0x00);                       /* cable present flag */
++	(void)a3c_chg_upd(0x04, 0x40, 0x00);                       /* CHG_EN toggle */
++	delay(50000);
++	(void)a3c_chg_upd(0x04, 0x40, 0x40);
++	(void)a3c_chg_wr(0x08, 0xdd);                              /* charger watchdog on, 80 s */
++	printf("A3XELTE CHG: %s cable, input %u mA, charge %u mA, float 4350 mV\n",
++	    a3c_cable_name[cable], in, fast);
++}
++
++static void
++a3c_detach(void)
++{
++	(void)a3c_chg_upd(0x8a, 0x20, 0x00);
++	a3c_aicr(500);
++	(void)a3c_chg_upd(0xae, 0xf0, 0x80);
++	(void)a3c_chg_wr(0x08, 0x5d);                              /* charger watchdog off */
++	printf("A3XELTE CHG: cable removed\n");
++}
++
++static unsigned
++a3c_estimate(unsigned mv)
++{
++	static const unsigned volts[] = { 3400, 3500, 3600, 3700, 3800, 3900, 4000, 4100, 4200, 4350 };
++	static const unsigned soc[] = { 1, 5, 10, 20, 40, 60, 75, 85, 93, 100 };
++	if (mv <= volts[0]) {
++		return soc[0];
++	}
++	for (unsigned i = 1; i < sizeof(volts) / sizeof(volts[0]); i++) {
++		if (mv < volts[i]) {
++			return soc[i - 1] + (mv - volts[i - 1]) * (soc[i] - soc[i - 1]) / (volts[i] - volts[i - 1]);
++		}
++	}
++	return 100;
++}
++
++static void
++a3c_thread(__unused void *arg, __unused wait_result_t wr)
++{
++	int cable = -1;
++	uint32_t n = 0, last_key = ~0u;
++
++	for (;; n++) {
++		uint8_t st1 = 0, st2 = 0, c6 = 0, wd = 0, devt1 = 0, adc = 0, fgd[2] = { 0 }, dump = 0;
++		bool chg_ok = a3c_chg_rd(0x00, &st1) && a3c_chg_rd(0x0b, &st2);
++		bool muic_ok = a3c_bb_read(&a3c_muic, 0x0a, &devt1, 1) && a3c_bb_read(&a3c_muic, 0x07, &adc, 1);
++		int now;
++
++		if (muic_ok) {
++			now = (devt1 & 0x40) ? A3C_DCP : (devt1 & 0x20) ? A3C_CDP :
++			    (devt1 & 0x04) ? A3C_USB : (chg_ok && (st1 & 0x0c)) ? A3C_VBUS : A3C_NONE;
++		} else {
++			now = (chg_ok && (st1 & 0x0c)) ? A3C_VBUS : A3C_NONE;
++		}
++		if (chg_ok && now != cable) {
++			if (now == A3C_NONE) {
++				a3c_detach();
++			} else {
++				a3c_attach(now);
++			}
++			cable = now;
++		}
++		if (chg_ok && cable != A3C_NONE) {
++			/* Clear the charger watchdog; restart charging if it had expired. */
++			if (a3c_chg_rd(0x08, &c6)) {
++				(void)a3c_chg_wr(0x08, (uint8_t)((c6 & 0xfc) | 0x01));
++			}
++			if (a3c_chg_rd(0x6d, &wd) && (wd & 0x01)) {
++				printf("A3XELTE CHG: charger watchdog had expired (0x6d=%#x), restarting\n", wd);
++				(void)a3c_chg_upd(0x04, 0x40, 0x00);
++				delay(50000);
++				(void)a3c_chg_upd(0x04, 0x40, 0x40);
++			}
++		}
++
++		bool mv_ok = a3c_bb_read(&a3c_fg, 0x04, fgd, 2);
++		uint32_t mv = mv_ok ? ((uint32_t)(fgd[0] | (fgd[1] << 8)) * 1000u) >> 13 : 0;
++		bool soc_ok = a3c_bb_read(&a3c_fg, 0x1a, &dump, 1) && (dump & 0x03) &&
++		    a3c_bb_read(&a3c_fg, 0x0a, fgd, 2) && !(fgd[1] & 0x80);
++		uint32_t centi = soc_ok ? ((uint32_t)(fgd[0] | (fgd[1] << 8)) * 10000u) >> 12 : 0;
++		if (centi > 10000) {
++			centi = 10000;
++		}
++		mv_ok = mv_ok && mv >= 2800 && mv <= 4600;
++		if (!soc_ok && mv_ok) {
++			centi = a3c_estimate(mv) * 100;
++		}
++		unsigned state = (st1 >> 4) & 3u;   /* 0 discharging, 1 full, 2 charging, 3 not charging */
++
++		a3c_state.mv = mv;
++		a3c_state.centipct = centi;
++		a3c_state.cable = (uint32_t)(cable < 0 ? A3C_NONE : cable);
++		a3c_state.charging = chg_ok && cable > A3C_NONE && state == 2;
++		a3c_state.full = chg_ok && cable > A3C_NONE && (state == 1 || (st2 & 0x20));
++		a3c_state.soc_valid = soc_ok;
++		a3c_state.valid = mv_ok;
++		a3c_state.seq++;
++
++		uint32_t key = (uint32_t)cable << 8 | state << 4 | (soc_ok ? 1u : 0u);
++		if (n < a3c_log || key != last_key || (n % 30) == 0) {
++			printf("A3XELTE CHG: #%u cable=%s devt1=%#x adc=%#x st1=%#x st2=%#x ctrl6=%#x wd=%#x "
++			    "vbat=%u mV soc=%u.%02u%% (%s) state=%u%s%s\n",
++			    n, a3c_cable_name[cable < 0 ? 0 : cable], devt1, adc, st1, st2, c6, wd,
++			    mv, centi / 100, centi % 100, soc_ok ? "gauge" : "voltage estimate", state,
++			    chg_ok ? "" : " charger-i2c-failed", muic_ok ? "" : " muic-i2c-failed");
++			last_key = key;
++		}
++		(void)tsleep(&a3c_chan, PZERO, "a3chg", hz * A3C_PERIOD_S);
++	}
++}
++
++bool a3xelte_battery_sample(uint32_t *mv, uint32_t *percent, bool *external, bool *charging,
++    bool *full, bool *soc_measured);
++
++bool
++a3xelte_battery_sample(uint32_t *mv, uint32_t *percent, bool *external, bool *charging,
++    bool *full, bool *soc_measured)
++{
++	if (!a3c_state.valid) {
++		return false;
++	}
++	*mv = a3c_state.mv;
++	*percent = (a3c_state.centipct + 50) / 100;
++	*external = a3c_state.cable != A3C_NONE;
++	*charging = a3c_state.charging;
++	*full = a3c_state.full;
++	*soc_measured = a3c_state.soc_valid;
++	return true;
++}
++
++void a3xelte_charger_start(void);
++
++void
++a3xelte_charger_start(void)
++{
++	static int started;
++	uint32_t enable = 1;
++	thread_t thread;
++	vm_offset_t cmu;
++	uint8_t id1 = 0, id2 = 0;
++
++	if (started) {
++		return;
++	}
++	started = 1;
++	(void)PE_parse_boot_argn("a3chg", &enable, sizeof(enable));
++	(void)PE_parse_boot_argn("a3chg_ma", &a3c_fast_ma, sizeof(a3c_fast_ma));
++	(void)PE_parse_boot_argn("a3chg_log", &a3c_log, sizeof(a3c_log));
++	if (!enable) {
++		printf("A3XELTE CHG: disabled by a3chg=0\n");
++		return;
++	}
++	cmu = ml_io_map(A3C_CMU_PERI_PA, 0x1000);
++	a3c_pinc = ml_io_map(A3C_PINC_PA, 0x1000);
++	a3c_hsi = ml_io_map(A3C_HSI_PA, 0x1000);
++	if (!cmu || !a3c_pinc || !a3c_hsi) {
++		printf("A3XELTE CHG: map failed\n");
++		return;
++	}
++	a3c_wr(cmu, A3C_GATE_PERIC, a3c_rd(cmu, A3C_GATE_PERIC) | A3C_GATE_HSI2C2);
++	/* gpc2-4/gpc2-5: function 2 (HSI2C2), no pull. */
++	a3c_wr(a3c_pinc, A3C_BANK_GPC2, (a3c_rd(a3c_pinc, A3C_BANK_GPC2) & ~0x00ff0000u) | 0x00220000u);
++	a3c_wr(a3c_pinc, A3C_BANK_GPC2 + 8, a3c_rd(a3c_pinc, A3C_BANK_GPC2 + 8) & ~0xf00u);
++	a3c_hsi_init();
++	a3c_bb_setup(&a3c_muic);
++	a3c_bb_setup(&a3c_fg);
++	if (a3c_chg_rd(0xa5, &id1) && a3c_chg_rd(0xaf, &id2)) {
++		a3c_devid = (uint8_t)(((id1 & 0xc0) >> 4) | ((id2 & 0xc0) >> 6));
++	}
++	printf("A3XELTE CHG: S2MU003 dev id %#x (0xa5=%#x 0xaf=%#x), charge %u mA, polling every %u s\n",
++	    a3c_devid, id1, id2, a3c_fast_ma, A3C_PERIOD_S);
++	if (kernel_thread_start(a3c_thread, NULL, &thread) != KERN_SUCCESS) {
++		printf("A3XELTE CHG: thread start failed\n");
++		return;
++	}
++	thread_deallocate(thread);
++}
++#endif /* ARM64_BOARD_CONFIG_A5XELTE */
+diff --git a/bsd/dev/a3xelte_wdt.c b/bsd/dev/a3xelte_wdt.c
+index f51de12..edbfd66 100644
+--- a/bsd/dev/a3xelte_wdt.c
++++ b/bsd/dev/a3xelte_wdt.c
+@@ -56,6 +56,7 @@ a3_wdt_thread(__unused void *arg, __unused wait_result_t wr)
+ 
+ void a3xelte_wdt_start(void);
+ extern void sweet_sample_start(void);   /* bsd/dev/sweet_sample.c, boot-arg sweetsample= */
++extern void a3xelte_charger_start(void); /* bsd/dev/a3xelte_charger.c, boot-arg a3chg= */
+ 
+ void
+ a3xelte_wdt_start(void)
+@@ -69,6 +70,7 @@ a3xelte_wdt_start(void)
+ 	}
+ 	started = 1;
+ 	sweet_sample_start();
++	a3xelte_charger_start();
+ 	(void)PE_parse_boot_argn("a3wdt", &enable, sizeof(enable));
+ 	(void)PE_parse_boot_argn("a3wdt_max", &a3_wdt_max_s, sizeof(a3_wdt_max_s));
+ 	if (!enable) {
+diff --git a/iokit/Kernel/arm/SweetBattery.cpp b/iokit/Kernel/arm/SweetBattery.cpp
+index f8957c2..b2a8053 100644
+--- a/iokit/Kernel/arm/SweetBattery.cpp
++++ b/iokit/Kernel/arm/SweetBattery.cpp
+@@ -13,10 +13,16 @@
+ #include <libkern/c++/OSCollectionIterator.h>
+ #include <pexpert/pexpert.h>
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+-/* a3xelte: no fuel-gauge driver (SWEET's is a Qualcomm PM6150 over SPMI), so the
+- * reads always fail and the service publishes its static 100%, AC, not charging. */
++/* a3xelte: SWEET's PM6150/SPMI reads do not exist here; the S2MU003 charger and fuel
++ * gauge are serviced by bsd/dev/a3xelte_charger.c, which this service polls instead. */
+ static int sweet_spmi_init(void) { return -1; }
+ static int sweet_spmi_read(unsigned, unsigned, uint8_t *) { return -1; }
++extern "C" bool a3xelte_battery_sample(uint32_t *mv, uint32_t *percent, bool *external,
++    bool *charging, bool *full, bool *soc_measured);
++#define SWEET_DESIGN_MAH 2300u /* SM-A310F EB-BA310ABE */
++#endif
++#ifndef SWEET_DESIGN_MAH
++#define SWEET_DESIGN_MAH 5020u
+ #else
+ /* bsd/dev/sweet_spmi.c */
+ extern "C" int sweet_spmi_init(void);
+@@ -108,11 +114,11 @@ void
+ SweetBattery::publish(unsigned percent, unsigned mv, int ma, bool external,
+     bool capable, bool charging, bool full, bool measured, bool currentValid)
+ {
+-	/* Use consistent mAh units (DT nominal=5020). powerd computes C*100/M. */
+-	const unsigned capacity = (5020u * percent + 50u) / 100u;
++	/* Use consistent mAh units (DT nominal). powerd computes C*100/M. */
++	const unsigned capacity = (SWEET_DESIGN_MAH * percent + 50u) / 100u;
+ 	setBatteryInstalled(true);
+ 	setCurrentCapacity(capacity);
+-	setMaxCapacity(5020);
++	setMaxCapacity(SWEET_DESIGN_MAH);
+ 	setExternalConnected(external);
+ 	setExternalChargeCapable(capable);
+ 	setIsCharging(charging);
+@@ -126,8 +132,8 @@ SweetBattery::publish(unsigned percent, unsigned mv, int ma, bool external,
+ 	putBool("FullyCharged", full);
+ 	putBool("AppleRawExternalConnected", external);
+ 	putNumber("AppleRawCurrentCapacity", capacity);
+-	putNumber("AppleRawMaxCapacity", 5020);
+-	putNumber("DesignCapacity", 5020);
++	putNumber("AppleRawMaxCapacity", SWEET_DESIGN_MAH);
++	putNumber("DesignCapacity", SWEET_DESIGN_MAH);
+ 	putNumber("InstantAmperage", (UInt32)ma);
+ 	/* iOS battery convention: centidegrees C; fixed 25 C, NOT measured. */
+ 	putNumber("Temperature", 2500);
+@@ -144,7 +150,7 @@ SweetBattery::publish(unsigned percent, unsigned mv, int ma, bool external,
+ 		const char *keys[] = {kIOBatteryCurrentChargeKey, kIOBatteryCapacityKey,
+ 		    kIOBatteryVoltageKey, kIOBatteryAmperageKey, kIOBatteryCycleCountKey,
+ 		    kIOBatteryFlagsKey};
+-		UInt32 values[] = {capacity, 5020, mv, (UInt32)ma, 0,
++		UInt32 values[] = {capacity, SWEET_DESIGN_MAH, mv, (UInt32)ma, 0,
+ 		    (UInt32)(kIOBatteryInstalled | (external ? kIOBatteryChargerConnect : 0) |
+ 		    (charging ? kIOBatteryCharge : 0))};
+ 		for (unsigned i = 0; i < sizeof(values) / sizeof(values[0]); ++i) {
+@@ -161,7 +167,7 @@ SweetBattery::publish(unsigned percent, unsigned mv, int ma, bool external,
+ 	int mode = measured ? 1 : 0;
+ 	if (mode != fLastMode) {
+ 		IOLog("SWEET BATTERY: %s, %u%% %umV external=%d charging=%d\n",
+-		    measured ? "PM6150 / estimated SOC" : "static fallback",
++		    measured ? "measured" : "static fallback",
+ 		    percent, mv, external, charging);
+ 		fLastMode = mode;
+ 	}
+@@ -213,6 +219,20 @@ SweetBattery::estimatePercent(unsigned mv)
+ void
+ SweetBattery::poll(void)
+ {
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	{
++		uint32_t mv, percent;
++		bool external, charging, full, socMeasured;
++		if (!a3xelte_battery_sample(&mv, &percent, &external, &charging, &full, &socMeasured)) {
++			publish(100, 4200, 0, true, true, false, true, false, false);
++			return;
++		}
++		/* A gauge-less (voltage) estimate never reports a critical level; see publish(). */
++		publish(full ? 100 : (percent ? percent : 1), mv, 0, external, external,
++		    charging, full, true, false);
++		return;
++	}
++#endif
+ 	uint8_t type, present, usb, path, charger, error, temperature;
+ 	uint16_t rawVoltage;
+ 	bool valid = fReal &&
+@@ -271,7 +291,13 @@ SweetBattery::start(IOService *provider)
+ 	}
+ 	int real = 0;
+ 	(void)PE_parse_boot_argn("sweetbattery", &real, sizeof(real));
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	(void)real;
++	(void)sweet_spmi_init(); /* stub; keeps it referenced */
++	fReal = true; /* a3xelte_charger.c samples every 10 s; republish every 30 s */
++#else
+ 	fReal = real == 1 && sweet_spmi_init() == 0;
++#endif
+ 	/* Publish a complete source BEFORE registerService wakes powerd. */
+ 	poll();
+ 	if (fReal) {
