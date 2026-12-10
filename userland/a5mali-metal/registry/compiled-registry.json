@@ -6,10 +6,12 @@
     "source_over_decoder_index": 3
   },
   "metallib_sha256": "11c74cc42ce5137b73d44d427f75764f886656d4ddb374422d56b609ed2762d9",
-  "include_sha256": "7f078df8ff8a6e536443b3aa7d005d146cfa01abb984c4fbb83cb57525af8714",
+  "include_sha256": "2396b556dc5e05a4a80c1daea23bd5364379f8e30eb3324ea5c10917850c372f",
   "generator_sha256": "ce72a4801db240066583f4bde1e7d7bae86eea8b23dfc962683d0dc3e2ae4811",
   "input_manifests": {
     "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/blur/manifest.json": "934db9603055efe7382c331b3cf820ea7456d6623f4ed5adba5a507d868a7c77",
+    "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/manifest.json": "23fd115899b0683f6848a666641ddfb277714c9487cba840f1f2208299c20ac6",
+    "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/manifest.json": "3545a9f9a40d395438e3e5dad68611d3ae2aa099a5a066ca06acc2d32a2355bc",
     "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r600/receipt.json": "b1bcac1048a14295aa5d7539a5d1e96ece353fa6a9ef8560058c7217658bf208",
     "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/captures/0185-600.json": "e2f809f528beff1876b1bdfbb4305fd750fd70fc587d804bb7bc071417bc21f1",
     "/home/robertarmin/Dokumentumok/iosa3xelte/out/host-tools/r601/receipt.json": "8dda21f975eef395d6887f82caa80780db867a77a8d9f813110514ee767a9eab",
@@ -3056,6 +3058,2342 @@
         {
           "row": 287,
           "pipeline": "PRGhAXm_Tn23A2Xhf_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 200,
+      "name": "buffer_image_blit_bgra8",
+      "vertex": "buffer_image_blit_vert_lph",
+      "fragment": "buffer_image_blit_frag_lph",
+      "formats": [
+        80,
+        80,
+        55,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 16,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          1,
+          0,
+          1,
+          5,
+          0,
+          0,
+          96,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0,
+          64,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          8,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          9,
+          3,
+          4,
+          5,
+          0,
+          0,
+          144,
+          68
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          1,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          9,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          8738
+        ],
+        [
+          2,
+          2,
+          1,
+          76,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 200,
+          "target": 0,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/buffer_image_blit_bgra8_rt0.vert.midgard",
+            "sha256": "2b414b0bcd68de68589e4b995e93f1c4c872296bdfef7441f59ca7989d228d39",
+            "bytes": 2000,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/buffer_image_blit_bgra8_rt0.frag.midgard",
+            "sha256": "e19a86d8a543c1eda6681ab229332c0a838f0786ccafed2d34fe7a8866368678",
+            "bytes": 1776,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 141,
+          "pipeline": "PBGRABsovXmw_TbibA3Xhf",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 202,
+      "name": "buffer_image_blit_r8",
+      "vertex": "buffer_image_blit_vert_lph",
+      "fragment": "buffer_image_blit_frag_lph",
+      "formats": [
+        10,
+        30,
+        55,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 16,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          1,
+          0,
+          1,
+          5,
+          0,
+          0,
+          96,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0,
+          64,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          8,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          9,
+          3,
+          4,
+          5,
+          0,
+          0,
+          144,
+          68
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          1,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          9,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          2
+        ],
+        [
+          2,
+          2,
+          1,
+          76,
+          4,
+          34
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 202,
+          "target": 0,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/buffer_image_blit_r8_rt0.vert.midgard",
+            "sha256": "2b414b0bcd68de68589e4b995e93f1c4c872296bdfef7441f59ca7989d228d39",
+            "bytes": 2000,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/buffer_image_blit_r8_rt0.frag.midgard",
+            "sha256": "e19a86d8a543c1eda6681ab229332c0a838f0786ccafed2d34fe7a8866368678",
+            "bytes": 1776,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 264,
+          "pipeline": "PL008BsovXmw_TbibA3Xhf",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 204,
+      "name": "buffer_image_blit_rgba16f",
+      "vertex": "buffer_image_blit_vert_lph",
+      "fragment": "buffer_image_blit_frag_lph",
+      "formats": [
+        115,
+        115,
+        55,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 56,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          1,
+          0,
+          1,
+          5,
+          0,
+          0,
+          96,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0,
+          64,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          8,
+          0,
+          64
+        ],
+        [
+          2,
+          1,
+          9,
+          3,
+          4,
+          5,
+          0,
+          0,
+          144,
+          68
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          1,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          9,
+          68,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          72,
+          4,
+          13107
+        ],
+        [
+          2,
+          2,
+          1,
+          76,
+          4,
+          13107
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 204,
+          "target": 0,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/buffer_image_blit_rgba16f_rt0.vert.midgard",
+            "sha256": "2b414b0bcd68de68589e4b995e93f1c4c872296bdfef7441f59ca7989d228d39",
+            "bytes": 2000,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/buffer_image_blit_rgba16f_rt0.frag.midgard",
+            "sha256": "eef75d71e91bffdcf093caf0428f8157e2bd5396091e0e93375d61392e3dcc8c",
+            "bytes": 1872,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          }
+        },
+        {
+          "id": 205,
+          "target": 1,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/buffer_image_blit_rgba16f_rt1.vert.midgard",
+            "sha256": "2b414b0bcd68de68589e4b995e93f1c4c872296bdfef7441f59ca7989d228d39",
+            "bytes": 2000,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/buffer_image_blit_rgba16f_rt1.frag.midgard",
+            "sha256": "e50495aba07b90ebb2787e8d069fa851cfcfa8659c55a04803d77b7bcaca6456",
+            "bytes": 1872,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 280,
+          "pipeline": "PRGhABsovXmw_TbibA3Xhf",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 206,
+      "name": "home_affordance_bgra8",
+      "vertex": "std_vert1_lph",
+      "fragment": "home_affordance_base_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 0,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          2,
+          0,
+          1,
+          1,
+          0,
+          64,
+          0,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          1,
+          2,
+          1,
+          0,
+          16,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          12,
+          0,
+          64
+        ],
+        [
+          2,
+          2,
+          3,
+          3,
+          0,
+          1,
+          0,
+          0,
+          352,
+          0
+        ],
+        [
+          2,
+          3,
+          0,
+          3,
+          0,
+          9,
+          0,
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          2,
+          4,
+          4,
+          1,
+          1,
+          0,
+          0,
+          384,
+          0
+        ],
+        [
+          2,
+          3,
+          1,
+          4,
+          1,
+          9,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          2,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          3,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          68,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 206,
+          "target": 0,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/home_affordance_bgra8_rt0.vert.midgard",
+            "sha256": "70b405db45ba8f8b3a0e43dcaed550eaeed1478c11897afc0788a9f3aec1afe3",
+            "bytes": 2192,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/home_affordance_bgra8_rt0.frag.midgard",
+            "sha256": "f532a5e1198142c9feb30637b4784dad3c9362d0bb41387eabb634652b0856df",
+            "bytes": 3424,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 204,
+          "pipeline": "PBGRAXm_ThomA2Xhf_Isrc_Isrc",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 207,
+      "name": "attachment_clear_bgra8",
+      "vertex": "path_blit_vert_lph",
+      "fragment": "attachment_clear_frag_lph",
+      "formats": [
+        80,
+        80,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 0,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          1,
+          0,
+          1,
+          5,
+          0,
+          0,
+          96,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0,
+          64,
+          0,
+          4
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          1,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          64,
+          4,
+          8738
+        ],
+        [
+          2,
+          2,
+          1,
+          68,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 208,
+          "target": 1,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/attachment_clear_bgra8_rt1.vert.midgard",
+            "sha256": "b47a05e54ba24baac6825b38e77a77147cb31c7d7fbb720c104fcadded01dc3f",
+            "bytes": 960,
+            "first_tag": 5,
+            "work_regs": 5,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/misc/attachment_clear_bgra8_rt1.frag.midgard",
+            "sha256": "d6092707daceb72ab71cd16532c837f3859793a9f3137fa3ccb251b4ec41cd04",
+            "bytes": 176,
+            "first_tag": 5,
+            "work_regs": 2,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "attachment_contracts": [
+        [
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 166,
+          "pipeline": "PBGRAXm_TatcA2S1Xhf",
+          "selected_attachment": 1
+        }
+      ]
+    },
+    {
+      "id": 400,
+      "name": "path_blit_original_mrt",
+      "vertex": "path_blit_vert_lph",
+      "fragment": "path_blit_frag_lph",
+      "formats": [
+        80,
+        80,
+        55,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 48,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          1,
+          0,
+          1,
+          5,
+          0,
+          0,
+          96,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0,
+          64,
+          0,
+          4
+        ],
+        [
+          2,
+          1,
+          1,
+          2,
+          3,
+          1,
+          0,
+          8,
+          0,
+          64
+        ],
+        [
+          2,
+          4,
+          2,
+          3,
+          2,
+          1,
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          1,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          2,
+          1,
+          1,
+          64,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          68,
+          4,
+          8738
+        ],
+        [
+          2,
+          2,
+          1,
+          72,
+          4,
+          8738
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 400,
+          "target": 2,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/path_blit.vert.midgard",
+            "sha256": "b945cc56041a528f31d0fccd6aa23424beea23bd883fd74389a6858db5eee2cf",
+            "bytes": 960,
+            "first_tag": 5,
+            "work_regs": 5,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/path_blit.frag.midgard",
+            "sha256": "52daf07b69b1612119ed442fbb936a1d39dbadf66c29e8eeab187ac5b0d944bc",
+            "bytes": 1600,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "limitation": "Host-compiled original MRT or ordered-fetch program only; not executable on the native SFBD runtime.",
+      "attachment_contracts": [
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            8,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 152,
+          "pipeline": "PBGRABsovXmw_TpblA3Xhf",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 401,
+      "name": "path_cubic_original_mrt",
+      "vertex": "path_cubic_vert_0_lph",
+      "fragment": "path_cubic_frag_lph",
+      "formats": [
+        80,
+        80,
+        55,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 32,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          1,
+          0,
+          1,
+          5,
+          0,
+          0,
+          96,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0,
+          64,
+          0,
+          4
+        ],
+        [
+          1,
+          1,
+          5,
+          2,
+          3,
+          1,
+          0,
+          16,
+          0,
+          8
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          1,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          5,
+          8,
+          4,
+          0
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 401,
+          "target": 2,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/path_cubic.vert.midgard",
+            "sha256": "e09feb53821c2d4af94e84eb0d8c64356514fce2644573ca551bc027bfc94d46",
+            "bytes": 4112,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/path_cubic.frag.midgard",
+            "sha256": "1ae4f88807c12a216448ebe41e1774d5fd541a13e90c475e593d0fabf8269dbd",
+            "bytes": 1728,
+            "first_tag": 5,
+            "work_regs": 4,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "limitation": "Host-compiled original MRT or ordered-fetch program only; not executable on the native SFBD runtime.",
+      "attachment_contracts": [
+        [
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            8,
+            1,
+            0,
+            0,
+            1,
+            1,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 153,
+          "pipeline": "PBGRABsovXmw_Tpc0A3Xhf",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 402,
+      "name": "path_rect_original_mrt",
+      "vertex": "path_rect_vert_lph",
+      "fragment": "path_rect_frag_lph",
+      "formats": [
+        80,
+        80,
+        55,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 32,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          1,
+          0,
+          1,
+          5,
+          0,
+          0,
+          96,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0,
+          64,
+          0,
+          4
+        ],
+        [
+          1,
+          1,
+          5,
+          2,
+          3,
+          1,
+          0,
+          16,
+          0,
+          8
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          1,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          5,
+          8,
+          4,
+          0
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 402,
+          "target": 2,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/path_rect.vert.midgard",
+            "sha256": "0e5cd77a2459951996b5e0e3ff8e6f667ff022cc47057dc55bdc8b16389b54d5",
+            "bytes": 2288,
+            "first_tag": 5,
+            "work_regs": 6,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/path_rect.frag.midgard",
+            "sha256": "e8020d1e3882765958cf97e7326819c798aea26a76ad2666be1ef22ad83be04a",
+            "bytes": 560,
+            "first_tag": 5,
+            "work_regs": 2,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "limitation": "Host-compiled original MRT or ordered-fetch program only; not executable on the native SFBD runtime.",
+      "attachment_contracts": [
+        [
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            8,
+            1,
+            0,
+            0,
+            1,
+            1,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 263,
+          "pipeline": "PBGRAXmw_TprcA3Xhf",
+          "selected_attachment": 0
+        }
+      ]
+    },
+    {
+      "id": 403,
+      "name": "stroke_line_original_mrt",
+      "vertex": "stroke_line_vert_lph",
+      "fragment": "stroke_line_frag_lph",
+      "formats": [
+        115,
+        115,
+        55,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "flags": 48,
+      "viewport": [
+        0,
+        0
+      ],
+      "resources": [
+        [
+          1,
+          1,
+          1,
+          0,
+          1,
+          5,
+          0,
+          0,
+          96,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          1,
+          2,
+          1,
+          0,
+          64,
+          0,
+          4
+        ],
+        [
+          1,
+          1,
+          5,
+          2,
+          3,
+          1,
+          0,
+          24,
+          0,
+          8
+        ]
+      ],
+      "push": [
+        [
+          1,
+          1,
+          1,
+          0,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          2,
+          4,
+          4,
+          0
+        ],
+        [
+          1,
+          1,
+          5,
+          8,
+          4,
+          0
+        ],
+        [
+          2,
+          2,
+          0,
+          64,
+          4,
+          13107
+        ],
+        [
+          2,
+          2,
+          1,
+          68,
+          4,
+          13107
+        ]
+      ],
+      "attributes": [
+        [
+          0,
+          31,
+          0,
+          1
+        ],
+        [
+          1,
+          29,
+          16,
+          1
+        ],
+        [
+          2,
+          29,
+          24,
+          1
+        ],
+        [
+          3,
+          27,
+          32,
+          1
+        ]
+      ],
+      "layouts": [
+        [
+          1,
+          48,
+          1,
+          1
+        ]
+      ],
+      "passes": [
+        {
+          "id": 403,
+          "target": 2,
+          "vertex": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/stroke_line.vert.midgard",
+            "sha256": "565ea04fe363d2547b62244fa4a4282efee1c6684306fc891096f17942ef40a4",
+            "bytes": 3136,
+            "first_tag": 5,
+            "work_regs": 8,
+            "tls": 0,
+            "wls": 0
+          },
+          "fragment": {
+            "path": "/tmp/claude-1000/s/876594699505/scratchpad/qcfam/path/stroke_line.frag.midgard",
+            "sha256": "dead5cf2345a8b37f9407c299de3cd4cb41cd96cd552dd5a1b514ec1409536df",
+            "bytes": 1568,
+            "first_tag": 5,
+            "work_regs": 7,
+            "tls": 0,
+            "wls": 0
+          }
+        }
+      ],
+      "limitation": "Host-compiled original MRT or ordered-fetch program only; not executable on the native SFBD runtime.",
+      "attachment_contracts": [
+        [
+          [
+            15,
+            1,
+            0,
+            0,
+            1,
+            5,
+            1,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ],
+          [
+            15,
+            0,
+            0,
+            0,
+            1,
+            0,
+            1,
+            0
+          ]
+        ]
+      ],
+      "qc_rows": [
+        {
+          "row": 283,
+          "pipeline": "PRGhABsovXmw_TstlA3Xhf",
           "selected_attachment": 0
         }
       ]
