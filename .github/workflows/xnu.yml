@@ -82,11 +82,16 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          # Only what the image lacks (a full brew install once hung this step for 8+ min).
-          for f in jq gum bash cmake ninja; do brew list "$f" >/dev/null 2>&1 || brew install "$f"; done
-          # build.sh only checks that xcodes exists (Xcode is preinstalled); no bottle on macOS 14
-          printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/xcodes >/dev/null
-          sudo chmod +x /usr/local/bin/xcodes
+          # build.sh only checks that xcodes and gum exist: Xcode is preinstalled, and gum only
+          # draws the interactive version menu, which MACOS_VERSION skips. Stub both; brew is
+          # called only for a tool the image really lacks (brew install hung this step twice).
+          for f in xcodes gum; do
+            printf '#!/bin/sh\nexit 0\n' | sudo tee /usr/local/bin/$f >/dev/null
+            sudo chmod +x /usr/local/bin/$f
+          done
+          for f in jq cmake ninja; do command -v "$f" >/dev/null || brew install "$f"; done
+          b=$(command -v bash); "$b" -c '[ "${BASH_VERSINFO[0]}" -ge 4 ]' || brew install bash
+          for f in jq cmake ninja bash; do echo "$f: $(command -v $f)"; done
           sw_vers
           ls -d /Applications/Xcode*.app
           XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
