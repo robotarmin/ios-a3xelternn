@@ -432,3 +432,6 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
   lock, encoders memset the whole block - no cross-process/thread clobbering. Suspects: fragment bounds written per
   block (a5g3d_native_write_bounds with base) or block-k encodings.
 - Boot 48 image (out/b48): boot 45 cmdline + `a5pass=0` (one block, no merging, no in-place).
+- Boot 48 (`hwlogs/live-boot48-20261210-212432.txt`, BOOT `4428736b…`, a5pass=0): owner "crazy slow". Cause: CPU governor
+  read BUCK2 1312.5 mV, outside its 1287.5-1300 mV window, so it capped the CPU at 800 MHz (100 % load); FB 0.3-0.7 fps.
+  No GPU fault so far. Fix 0453 (accept 1287.5-1350 mV), not built.

@@ -1,0 +1,26 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0453: CPU 1500 MHz also when BUCK2 is above the OPP voltage
+
+Boot 48 read B2CTRL2 0x90 = 1312.5 mV at governor start (left by the previous boot; a warm
+reset keeps the PMIC), failed the 1287.5-1300 mV window and capped the CPU at 800 MHz for the
+whole boot (owner: "crazy slow"). Accept 1287.5-1350 mV: any voltage at or above the 1500 MHz
+OPP covers every table step, and the 0435 per-step writes set the table voltage on the first
+switch.
+
+---
+diff --git a/bsd/dev/a3xelte_thermal.c b/bsd/dev/a3xelte_thermal.c
+index 9591980..b8fdc93 100644
+--- a/bsd/dev/a3xelte_thermal.c
++++ b/bsd/dev/a3xelte_thermal.c
+@@ -248,7 +248,10 @@ a3f_unlock_top(void)
+ 	uint32_t uv = 400000u + (uint32_t)v * 6250u;
+ 	a3f_vsel = v;
+ 	a3f_vknown = true;
+-	if (uv < 1287500u || uv > 1300000u) {
++	/* 0453: boot 48 read 0x90 = 1312.5 mV (rail left higher by the previous boot; a warm reset
++	 * keeps the PMIC) and stayed at 800 MHz. Any voltage at or above the OPP covers 1500 MHz;
++	 * 1350 mV is the cap. The per-step writes (0435) set the table voltage on the first switch. */
++	if (uv < 1287500u || uv > 1350000u) {
+ 		printf("A3XELTE CPUFREQ: BUCK2 %u uV is not the 1500 MHz OPP; staying at %u MHz max\n", uv,
+ 		    a3f_tab[a3f_top].mhz);
+ 		return;

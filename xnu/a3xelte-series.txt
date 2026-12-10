@@ -274,3 +274,4 @@ xnu/a3xelte/0449-a3xelte-iosurface-key-encodings.patch
 xnu/a3xelte/0450-a3xelte-launchd-job-trim.patch
 xnu/a3xelte/0451-a3xelte-metal-payload-inplace-plugin-job-trim.patch
 xnu/a3xelte/0452-a3xelte-wifi-link-from-4way.patch
+xnu/a3xelte/0453-a3xelte-cpu-buck2-above-opp.patch
