@@ -145,10 +145,19 @@ def make_backend(out):
     target = out / 'backend'
     target.mkdir()
     for name in ('misc_compile.py', 'misc_resource_lowering.h',
-                 'misc_native_rt.h', 'misc_dynamic.h'):
+                 'misc_native_rt.h', 'misc_dynamic.h', 'misc_anisotropy.h'):
         shutil.copyfile(base / name, target / name)
     original = (base / 'misc_backend.c').read_text()
     anchor = '   pan_preprocess_nir(nir,inputs.gpu_id);'
+    # The shared backend later gained this pass itself (build_midgard_ios.py requires it
+    # exactly once); keep it single so the native output stays the pinned one.
+    if 'nir_lower_variable_initializers' in original:
+        (target / 'misc_backend.c').write_text(original)
+        spec = importlib.util.spec_from_file_location('private_misc_compile',
+                                                      target / 'misc_compile.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        return module
     if original.count(anchor) != 1:
         raise ValueError('base backend changed: initializer insertion point unknown')
     patched = original.replace(anchor,

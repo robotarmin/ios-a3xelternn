@@ -24,7 +24,7 @@ VS = {'spirv_bytes': 5336,
       'native_info': {'first_tag': 5, 'textures': 0, 'work_regs': 8,
                       'tls': 0, 'wls': 0, 'attributes': 3, 'ubos': 3, 'samplers': 0}}
 VARIANTS = {
-    604: {'capture_sha256': '01d852c1d660c60a2e60388e176f6daf9aba7d6323bab56506cc45f3a5ab2306',
+    604: {'capture_sha256': 'bd61605b86b689a02a4c1f6c304c9e547afacfa4c64cb02dc782dfa681efbb9f',  # a3xelte regenerated (A5: 01d852c1...)
           'changed_constant': ('fc_texture_function', '03'),
           'frag': {'spirv_bytes': 808432,
                    'spirv_sha256': 'b816361bf46e9b3a098be7e4ed0f36ca9040f7933ff0b525e54ecee980edb051',
@@ -34,7 +34,7 @@ VARIANTS = {
                                    'tls': 0, 'wls': 0, 'attributes': 0, 'ubos': 5, 'samplers': 1}},
           'fragment_math': 'sample(Texture3, UV, bias) * interpolated VAR1 RGBA',
           'live_varyings': ['VAR0 float2 UV', 'VAR1 float4 color']},
-    605: {'capture_sha256': 'b075867ed8d73adda3995935f20c2fd35e901720d5ecd3257086feb315640977',
+    605: {'capture_sha256': 'f8022901d923a1adf5179b9f714ef7138754eaa010b2a4d26fb26e367b322812',  # a3xelte regenerated (A5: b075867e...)
           'changed_constant': ('fc_image_function0', '1d'),
           'frag': {'spirv_bytes': 808432,
                    'spirv_sha256': '2da4136a03b4ebcf6ca1353852f47b22fa6f76173e32a0fd475d3f575af9e823',
