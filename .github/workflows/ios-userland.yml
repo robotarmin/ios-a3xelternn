@@ -127,11 +127,20 @@ jobs:
             build_by_default: false, install: false)
           MESON
           grep -q "^subdir('src/panfrost')" "$M/meson.build" || printf "\nsubdir('src/panfrost')\n" >> "$M/meson.build"
+          # Driverless Mesa builds NIR as a stub; force full NIR as build_midgard_ios.py does.
+          python3 - "$M/meson.build" <<'PYM'
+          import sys
+          p=sys.argv[1]; s=open(p).read()
+          cm=("with_gfx_compute = true\nadd_project_arguments('-DHAVE_GFX_COMPUTE', language: ['c', 'cpp'])\nsubdir('src')")
+          assert s.count("subdir('src')")==1
+          open(p,'w').write(s.replace("subdir('src')",cm))
+          PYM
           cd "$W" && meson setup build mesa-26.2.4 -Dbuildtype=debugoptimized -Db_ndebug=false \
             -Ddefault_library=static -Dgallium-drivers= -Dvulkan-drivers= -Dtools= -Dplatforms= \
             -Dllvm=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dglx=disabled \
             -Dzstd=disabled -Dshader-cache=disabled -Dlibunwind=disabled -Dvalgrind=disabled \
-            -Dxmlconfig=disabled -Dexpat=disabled -Dspirv-tools=disabled -Dbuild-tests=false 2>&1 | tail -30
+            -Dxmlconfig=disabled -Dexpat=disabled -Dspirv-tools=disabled -Dbuild-tests=false \
+            -Dc_args=-Wno-misleading-indentation 2>&1 | tail -30
           ninja -C build src/panfrost/a5_t720_copy_shader src/compiler/spirv/libvtn.a 2>&1 | tail -20
       - name: Build A5MaliMetal plugin bundle with the Mesa runtime encoders
         run: |
