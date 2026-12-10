@@ -39,13 +39,20 @@ def verified_no_timeout_air(path, src):
     if (host['target'] != 'aarch64-apple-darwin' or
             host['sha256'] != sha(host_path) or host['bytes'] != host_path.stat().st_size):
         raise ValueError('paired host translator differs from patched build')
-    help_text = subprocess.check_output([str(host_path), '--help'], text=True)
-    if '  --no-timeout ' not in help_text:
-        raise ValueError('patched host CLI does not support --no-timeout')
+    # The host twin is aarch64-apple-darwin: it runs only on an Apple-silicon Mac. On Intel
+    # runners (owner: prefer Intel, Apple silicon is rarely available) the hash bindings above
+    # still tie both binaries to the patched build; the CLI check is recorded as skipped.
+    import platform
+    cli_verified = False
+    if platform.system() == 'Darwin' and platform.machine() == 'arm64':
+        help_text = subprocess.check_output([str(host_path), '--help'], text=True)
+        if '  --no-timeout ' not in help_text:
+            raise ValueError('patched host CLI does not support --no-timeout')
+        cli_verified = True
     return {'ios_sha256': ios['sha256'], 'host_sha256': host['sha256'],
             'patch_sha256': manifest['patch_sha256'],
             'source_revision': manifest['source_revision'],
-            'no_timeout_cli_verified': True}
+            'no_timeout_cli_verified': cli_verified}
 
 
 def verified_generic_backend(path, src):

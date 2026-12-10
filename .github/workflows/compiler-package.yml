@@ -1,0 +1,38 @@
+name: compiler-package
+# Packages the on-device shader compiler from an existing ios-userland run's artifacts
+# (no rebuild of the translator, Mesa or spirv-val). Same steps as ios-userland's
+# compiler-package job.
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ios-userland run whose ios-air-translator / ios-spirv-val / ios-midgard-plugin to use
+        required: true
+      runner:
+        description: GitHub runner label
+        default: macos-15-intel
+jobs:
+  compiler-package:
+    runs-on: ${{ inputs.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: ios-air-translator, path: art/air, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: ios-spirv-val, path: art/spirv, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - uses: actions/download-artifact@v4
+        with: { name: ios-midgard-plugin, path: art/midgard, run-id: "${{ inputs.run_id }}", github-token: "${{ github.token }}" }
+      - name: Build and sign the compiler package
+        run: |
+          set -o pipefail
+          chmod +x art/air/metal2vulkan-* art/spirv/spirv-val art/midgard/midgard*
+          python3 userland/a5xelte-air-translation/ios/prepare_package.py \
+            art/air/metal2vulkan-ios art/midgard/midgard art/spirv/spirv-val \
+            art/air/vk12-floor.json "$RUNNER_TEMP/pkg/compiler" \
+            --generic602 art/midgard/midgard-generic602 \
+            --prevalidated userland/a5xelte-air-translation/ios/prevalidated
+          mkdir -p out
+          (cd "$RUNNER_TEMP/pkg" && tar czf "$GITHUB_WORKSPACE/out/a5shader-compiler.tgz" compiler compiler-package-manifest.json)
+          ls -la out; tar tzvf out/a5shader-compiler.tgz
+      - uses: actions/upload-artifact@v4
+        with: { name: ios-shader-compiler, path: out/ }
