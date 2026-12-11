@@ -479,3 +479,19 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
     "scheduled" (none if another command buffer writes it, or over 16 MiB: then no early scheduled);
     execution reads the copies (per-thread table in sharedTransfer). Needs ios-userland, then a
     payload patch (0468), then xnu.yml.
+
+- Boot 50 (2026-12-11; plugin run 48753940138, xnu.yml run 48754695311, kernel 0468, image out/b50/boot-a2-xnu.img
+  sha256 104dbdad…, boot 49 cmdline). Log hwlogs/live-boot50-*.txt.
+  Confirmed: "0465 AS1 pool reserved" (tables, 2 MiB jobs, 4 MiB heap); Wi-Fi 34 SDIO interrupts in 10 s for 45 frames
+  (boot 49: 392702); no backboardd/SpringBoard crash. Settled home screen: ~10 fps, backboardd CBs 11-14 ms total
+  (execute 8-10 ms), GPU busy 1-5% (0467); fragment time dominates, geometry ~1 ms; occasional 50-120 ms passes.
+  New limit: CPU 100% at 1500 MHz. SpringBoard has many running threads; widget extensions are killed for check-in
+  timeout and relaunched (WeatherWidget again with a new pid); Spotlight calls AppleKeyStore sel 17
+  (kAKSGetDeviceState) ~20k times, each logged by SweetKeyStore.cpp.
+  Control Center: the screen froze while the phone compiled new shaders (metal2vulkan/midgard-generic602,
+  5-74 s per stage under full CPU); it opened after ~1 min and closing needed further compiles.
+  The compiled cache persists across boots (/private/var/tmp/a5mali-shader-compiled).
+  Next batch (not started): pull the USERDATA shader cache in TWRP (tools/a3xelte-pull-userdata.sh, base
+  out/a4/userdata-boot27.img) and embed every publication (--compiled-stage/--compiled-request);
+  non-blocking pipeline compile (skip the layer until ready); rate-limit the AKS log and find why Spotlight
+  polls device state; stop the widget relaunch loop.
