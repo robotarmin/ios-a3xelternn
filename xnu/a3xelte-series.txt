@@ -284,3 +284,4 @@ xnu/a3xelte/0459-a3xelte-present-producer-fence.patch
 xnu/a3xelte/0460-a3xelte-blur-summaries.patch
 xnu/a3xelte/0461-a3xelte-wifi-ack-all-sdio-sources.patch
 xnu/a3xelte/0463-a3xelte-gpu-queue-admission-wakeup.patch
+xnu/a3xelte/0464-a3xelte-metal-payload-overhaul-plugin.patch
