@@ -275,3 +275,12 @@ xnu/a3xelte/0450-a3xelte-launchd-job-trim.patch
 xnu/a3xelte/0451-a3xelte-metal-payload-inplace-plugin-job-trim.patch
 xnu/a3xelte/0452-a3xelte-wifi-link-from-4way.patch
 xnu/a3xelte/0453-a3xelte-cpu-buck2-above-opp.patch
+xnu/a3xelte/0454-a3xelte-iosurface-zero-size-placeholder.patch
+xnu/a3xelte/0455-a3xelte-native-clear-fbd-in-block.patch
+xnu/a3xelte/0456-a3xelte-gpu-job-interrupt.patch
+xnu/a3xelte/0457-a3xelte-gpu-clock-floor.patch
+xnu/a3xelte/0458-a3xelte-gpu-shared-tiler-heap.patch
+xnu/a3xelte/0459-a3xelte-present-producer-fence.patch
+xnu/a3xelte/0460-a3xelte-blur-summaries.patch
+xnu/a3xelte/0461-a3xelte-wifi-ack-all-sdio-sources.patch
+xnu/a3xelte/0463-a3xelte-gpu-queue-admission-wakeup.patch

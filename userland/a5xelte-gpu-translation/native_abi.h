@@ -26,8 +26,13 @@ enum { A5NativeQuerySelector=17, A5NativeSubmitSelector=18,
         * jobs are already encoded in block k of that mapping, for GPU VA
         * A5NativeJobVA + k * A5NativeJobBytes. Nothing is copied. */
        A5NativeInPlaceCapability=512, A5NativeJobMemoryType=0x6a6f6273, A5NativeBatchInPlace=1,
-       A5NativeBulkWriteMax=0x100000, A5NativeBufferMax=0x800000 };
+       A5NativeBulkWriteMax=0x100000, A5NativeBufferMax=0x800000,
+       /* 0459: producer fence. With A5NativeFenceCapability, A5NativePendingSelector takes an
+        * A5NativePendingRequest: delta +1 before the command buffer is reported scheduled,
+        * -1 once its work is terminal, for each IOSurface id it writes. */
+       A5NativeFenceCapability=1024, A5NativePendingSelector=21, A5NativePendingMax=8 };
 typedef struct { uint32_t version,size,reserved0,reserved1; } A5NativeHeader;
+typedef struct { A5NativeHeader header; int32_t delta; uint32_t count; uint32_t ids[A5NativePendingMax]; } A5NativePendingRequest;
 typedef struct {
     A5NativeHeader header;
     uint64_t surfaces[A5NativeSlots], buffers[A5NativeSlots];
@@ -99,7 +104,14 @@ static inline int A5NativeCheckJobChain(const uint8_t *p,uint32_t bytes,uint64_t
 {
     if(!p||bytes!=A5NativeJobBytes||!base||base>UINT64_MAX-bytes||
         !A5NativeJobOffset(fragment,bytes)||!A5NativeJobHeader(p,fragment,9,0))return -1;
-    if(clear)return vertex==UINT32_MAX&&tiler==UINT32_MAX?0:-1;
+    /* 0455: a clear has no job links, so without this it validated at every block address and
+     * the kernel ran a clear encoded for block 0 from block 7 against block 0's descriptor
+     * (boot 47 TILE_RANGE_FAULT). Its framebuffer pointer (fragment payload word 2, tag bits
+     * below 64) must lie inside the block it is checked for. */
+    if(clear){
+        const uint64_t fb=A5NativeJobPointer(p,fragment+40)&~63ull;
+        return vertex==UINT32_MAX&&tiler==UINT32_MAX&&fb>=base&&fb<base+bytes?0:-1;
+    }
     if(!A5NativeJobOffset(vertex,bytes)||!A5NativeJobOffset(tiler,bytes)||
         !A5NativeJobSeparate(vertex,tiler)||!A5NativeJobSeparate(vertex,fragment)||
         !A5NativeJobSeparate(tiler,fragment)||!A5NativeJobHeader(p,tiler,7,0))return -1;

@@ -980,6 +980,17 @@ typedef struct {float red,green,blue,alpha;} A5MaliDrawBlendColor;
     [_condition unlock];
 }
 
+/* 0459: IOSurface id a GPU write to this texture lands in, or 0 */
+static uint32_t A5MaliWrittenSurfaceID(id resource)
+{
+    if(![resource isKindOfClass:[A5MaliMetalTexture class]])return 0;
+    A5MaliMetalTexture *texture=resource;
+    for(unsigned depth=0;!texture.privateSurface.iosurface&&texture.parentTexture&&depth<64;depth++)
+        texture=texture.parentTexture;
+    IOSurfaceRef surface=texture.privateSurface.iosurface;
+    return surface?IOSurfaceGetID(surface):0;
+}
+
 - (void)commit
 {
     [_condition lock];
@@ -1002,10 +1013,26 @@ typedef struct {float red,green,blue,alpha;} A5MaliDrawBlendColor;
     const uint64_t committedAt=traceTiming?A5MaliWallUS():0;
     A5MaliResourceDependencies *dependencies=A5MaliDependenciesForDevice(self.device);
     A5MaliDependencyTicket *ticket=nil;
+    /* 0459: early "scheduled". Boot 46: every CoreAnimation frame waited for "scheduled"
+     * (128 of 128 waits), which this backend only reported after the GPU finished, so
+     * CoreAnimation, encoding and the GPU ran in lockstep on one core. With the kernel's
+     * producer fence (A5NativeFenceCapability) the written IOSurfaces are registered as
+     * pending first; the framebuffer present waits for them, so the command buffer can be
+     * reported scheduled as soon as it is queued. More than A5NativePendingMax written
+     * surfaces keeps the old terminal-only behaviour. */
+    struct { uint32_t ids[A5NativePendingMax]; } pendingSet;unsigned pendingCount=0;BOOL pendingOverflow=NO;
+    A5MaliClient *fenceClient=submit?[[self.device privateDevice] client]:NULL;
+    const BOOL fence=submit&&A5MaliNativeFenceSupported(fenceClient);
     if(submit){
         @try{
             NSMutableArray<A5MaliResourceUse *> *uses=[NSMutableArray new];
             for(NSDictionary *record in _resourceUses.allValues){
+                if(fence&&([record[@"access"] unsignedIntegerValue]&A5MaliResourceAccessWrite)){
+                    const uint32_t sid=A5MaliWrittenSurfaceID(record[@"resource"]);
+                    BOOL seen=!sid;
+                    for(unsigned i=0;i<pendingCount&&!seen;i++)seen=pendingSet.ids[i]==sid;
+                    if(!seen){if(pendingCount<A5NativePendingMax)pendingSet.ids[pendingCount++]=sid;else pendingOverflow=YES;}
+                }
                 A5MaliStorageIdentity *storage=A5MaliStorageForResource(record[@"resource"]);
                 if(!storage)[NSException raise:NSInvalidArgumentException format:@"unknown encoded resource"];
                 [uses addObject:[[A5MaliResourceUse alloc]initWithStorage:storage
@@ -1022,6 +1049,26 @@ typedef struct {float red,green,blue,alpha;} A5MaliDrawBlendColor;
     if(diagnose)fprintf(stderr,"A5XELTE Metal commit: cb=%u phase=begin submit=%u first_error=%x render_encoders=%lu blit_encoders=%lu draw_calls=%lu queued_draws=%lu clear_commands=%lu blit_commands=%lu\n",
         _diagnosticID,submit,(unsigned)priorError,(unsigned long)_renderEncoders,(unsigned long)_blitEncoders,
         (unsigned long)_drawCalls,(unsigned long)_queuedDraws,(unsigned long)_clearCommands,(unsigned long)_blitCommands);
+    BOOL early=fence&&ticket&&!pendingOverflow;
+    if(early&&pendingCount&&A5MaliNativeSurfacesPending(fenceClient,pendingSet.ids,pendingCount,1)!=KERN_SUCCESS)early=NO;
+    const unsigned registered=early?pendingCount:0;
+    if(early){
+        NSArray<MTLCommandBufferHandler> *earlyScheduled=nil;
+        [_condition lock];
+        if(!_error&&_status==MTLCommandBufferStatusCommitted){
+            _status=MTLCommandBufferStatusScheduled;
+            earlyScheduled=[_scheduled copy];
+            [_scheduled removeAllObjects];
+            [_condition broadcast];
+        }
+        [_condition unlock];
+        if(earlyScheduled.count)[_queue dispatchScheduled:^{
+            for(MTLCommandBufferHandler handler in earlyScheduled)handler((id<MTLCommandBuffer>)self);
+        }];
+        static unsigned earlyReports;
+        if(++earlyReports<=4||!(earlyReports&1023))fprintf(stderr,"A5XELTE Metal 0459: early scheduled cb=%u surfaces=%u (%u reports)\n",
+            _diagnosticID,registered,earlyReports);
+    }
     const uint64_t queuedAt=traceTiming?A5MaliWallUS():0;
     [_queue submitWork:^{
     const uint64_t startedAt=traceTiming?A5MaliWallUS():0;
@@ -1060,6 +1107,8 @@ typedef struct {float red,green,blue,alpha;} A5MaliDrawBlendColor;
         }
         if(!ambiguous)[_privateBuffer retireTerminalWork];
         [_resourceUses removeAllObjects];
+        /* 0459: terminal (or failed); an ambiguous GPU job leaves the kernel's stale timeout */
+        if(registered&&!ambiguous)(void)A5MaliNativeSurfacesPending(fenceClient,pendingSet.ids,registered,-1);
     }
     for(A5MaliTexturePassBacking *lease in _memorylessPassBackings)[lease invalidateAfterCompletion];
     [_memorylessPassBackings removeAllObjects];
@@ -1112,8 +1161,8 @@ typedef struct {float red,green,blue,alpha;} A5MaliDrawBlendColor;
     }];
 }
 
-/* Until IOMFB carries producer dependencies, the submitted SPI waits for
- * terminal work as well. Never release the compositor before its pixels. */
+/* 0459: with the kernel producer fence this returns once the command buffer is queued (the
+ * framebuffer present waits for the pixels); without it, after terminal work as before. */
 - (BOOL)commitAndWaitUntilSubmitted
 {
     [self commit];

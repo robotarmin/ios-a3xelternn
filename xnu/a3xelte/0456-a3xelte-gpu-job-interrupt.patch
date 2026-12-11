@@ -1,0 +1,113 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0456: GPU: job waits sleep on the Mali JOB/MMU interrupts
+
+Boots 45/46: jobs longer than 2 ms were polled with IOSleep(1), which woke 1-3 ms late (18 ms of
+sleep for one 20 ms pass), and shorter jobs were spun on the CPU the plugin needs for encoding.
+INTID 314 (SPI 282, "JOB") and 315 (SPI 283, "MMU") from exynos7580.dtsi now wake the
+submitter after a 100 us spin. The source masks are set only while a submitter sleeps and the
+handler clears them, so every other path still reads RAW status. a3gpu_irq=0 restores polling.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index 36c299a..8f5b6d0 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -12,6 +12,8 @@
+ #include <IOKit/IOLib.h>
+ #include <kern/clock.h>
+ #include "A5XELTEGPUPoll.h"
++#include <kern/sched_prim.h>
++#include <machine/machine_routines.h>
+ #include <pexpert/pexpert.h>
+ #include <IOKit/IOLocks.h>
+ #include <IOKit/IOBufferMemoryDescriptor.h>
+@@ -744,6 +798,75 @@ a5g3d_as1_rect(const A5G3DAS1Rect &rect)
+     return encoded;
+ }
+ 
++/*
++ * 0456: interrupt-driven job waits. Boots 45/46: a job longer than 2 ms was polled with
++ * IOSleep(1), which woke 1-3 ms late (sleep_ns 18 ms for 15 sleeps on a 20 ms pass), and
++ * shorter ones burnt the CPU that the plugin needed for encoding. The Mali JOB (SPI 282) and
++ * MMU (SPI 283) lines (exynos7580.dtsi "JOB", "MMU") wake the submitter instead. The source
++ * masks are only non-zero while a submitter sleeps; the handler zeroes them (level lines), so
++ * every other path keeps reading RAW status as before. The wait is re-armed every 10 ms and
++ * keeps the old poll budget. a3gpu_irq=0 keeps the polled wait.
++ */
++extern "C" bool a5xelte_irq_register(uint32_t intid, bool edge, void (*fn)(void *), void *arg);
++static vm_offset_t gAS1IrqGPU;
++static int gAS1IrqOn = -1;
++static uint32_t gAS1IrqEvent;
++static volatile uint64_t gAS1IrqWakes;
++static uint64_t gAS1IrqSleeps;
++
++static void
++a5g3d_as1_irq(void *)
++{
++    const vm_offset_t gpu = gAS1IrqGPU;
++    if (gpu) {
++        *reinterpret_cast<volatile uint32_t *>(gpu + 0x1008) = 0;
++        *reinterpret_cast<volatile uint32_t *>(gpu + 0x2008) = 0;
++    }
++    ++gAS1IrqWakes;
++    thread_wakeup((event_t)&gAS1IrqEvent);
++}
++
++static bool
++a5g3d_as1_irq_ready(vm_offset_t gpu)
++{
++    if (gAS1IrqOn < 0) {
++        int on = 1;
++        PE_parse_boot_argn("a3gpu_irq", &on, sizeof(on));
++        gAS1IrqOn = 0;
++        if (on && gpu) {
++            a5g3d_as1_write(gpu, 0x1008, 0);
++            a5g3d_as1_write(gpu, 0x2008, 0);
++            gAS1IrqGPU = gpu;
++            const bool job = a5xelte_irq_register(314u, false, a5g3d_as1_irq, nullptr);
++            const bool mmu = job && a5xelte_irq_register(315u, false, a5g3d_as1_irq, nullptr);
++            gAS1IrqOn = job ? 1 : 0;
++            IOLog("A5XELTE G3D: 0456 job interrupt %s (JOB INTID 314%s)\n", job ? "on" : "off",
++                mmu ? ", MMU INTID 315" : ", MMU polled");
++        }
++    }
++    return gAS1IrqOn == 1 && gpu == gAS1IrqGPU && ml_get_interrupts_enabled() && preemption_enabled();
++}
++
++/* Sleeps until the JOB/MMU line fires or 10 ms pass. Returns the microseconds slept. */
++static unsigned
++a5g3d_as1_irq_wait(vm_offset_t gpu, uint32_t slotMask)
++{
++    const uint64_t begin = mach_absolute_time();
++    uint64_t deadline = 0;
++    clock_interval_to_deadline(10, kMillisecondScale, &deadline);
++    (void)assert_wait_deadline((event_t)&gAS1IrqEvent, THREAD_UNINT, deadline);
++    a5g3d_as1_write(gpu, 0x1008, slotMask);
++    a5g3d_as1_write(gpu, 0x2008, 0x00020002u);   /* AS1 page and bus fault */
++    __sync_synchronize();
++    thread_block(THREAD_CONTINUE_NULL);
++    a5g3d_as1_write(gpu, 0x1008, 0);
++    a5g3d_as1_write(gpu, 0x2008, 0);
++    ++gAS1IrqSleeps;
++    uint64_t ns = 0;
++    absolutetime_to_nanoseconds(mach_absolute_time() - begin, &ns);
++    return (unsigned)(ns / 1000u) + 1u;
++}
++
+ /* The caller holds the AS1 lease lock and the global GPU staging token.
+  * Neither the descriptor BO nor an imported surface may be freed after START
+  * until this function proves a terminal fence and an idle job slot.
+@@ -821,6 +944,13 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+             break;
+         /* Sample terminal/fault RAW once more after the last pause. */
+         if(waitedUS>=pollBudget*10u)break;
++        /* 0456: spin 100 us for vertex/tiler jobs, then sleep on the job interrupt */
++        if(waitedUS>=100u && a5g3d_as1_irq_ready(gpu)){
++            const unsigned slept=a5g3d_as1_irq_wait(gpu,slotMask);
++            pollStats.sleepNS+=(uint64_t)slept*1000u;++pollStats.sleeps;
++            waitedUS+=slept;
++            continue;
++        }
+         a5g3d_poll_pause(&waitedUS,pollBudget*10u,&pollStats);
+     }
+     if (completion) {

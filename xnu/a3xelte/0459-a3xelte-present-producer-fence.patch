@@ -1,0 +1,250 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0459: Metal: producer fence for the framebuffer, early "scheduled"
+
+Boot 46: CoreAnimation waited for "scheduled" before every frame (128 of 128 waits), and the
+plugin only reported it after the GPU finished, so CoreAnimation, encoding and the GPU ran in
+lockstep. New native selector 21 (A5NativeFenceCapability): the plugin adds +1 for each IOSurface
+a command buffer writes before it reports it scheduled, and -1 when the work is terminal. The
+vsync present holds a swap while any enabled layer is still pending and shows it on a later
+vsync; a count older than 500 ms is treated as stale. a3fence=0 turns the capability off.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp b/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp
+index 8e14cf9..fb544ad 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUUserClient.cpp
+@@ -132,6 +132,19 @@ public:
+ 
+ OSDefineMetaClassAndStructors(A5XELTEGPUUserClient, IOUserClient);
+ 
++/* 0459: producer fence / early "scheduled" (a3fence, default 1) */
++static bool
++a5native_fence_wanted(void)
++{
++    static int on = -1;
++    if (on < 0) {
++        int v = 1;
++        PE_parse_boot_argn("a3fence", &v, sizeof(v));
++        on = v ? 1 : 0;
++    }
++    return on == 1;
++}
++
+ static bool
+ a5gpu_valid_header(const A5GPUClientHeader *header, uint32_t size)
+ {
+@@ -350,13 +363,14 @@ A5XELTEGPUUserClient::query(IOExternalMethodArguments *args)
+     result.header.size = sizeof(result);
+     result.maxResources = kA5GPUClientMaxResources;
+     result.supportedOperations = ((1u << 15) - 1u) |
+-        (a5g3d_as1_native_available() ? ((1u<<16)|(1u<<17)|(1u<<18)|(1u<<19)) : 0);
++        (a5g3d_as1_native_available() ? ((1u<<16)|(1u<<17)|(1u<<18)|(1u<<19)|(1u<<20)) : 0);
+     result.gpuCommandsSupported = 15 |
+         (a5g3d_as1_read_surf_available() ? 16 : 0) |
+         (a5g3d_as1_native_available() ? (A5NativeCapability|A5NativeBatchCapability|
+             (a5g3d_as1_native_pass_wanted() ? A5NativePassCapability : 0) |
+             (a5g3d_as1_surface_slots() > 4 ? A5NativeWindowCapability : 0) |
+-            (a5g3d_as1_inplace_wanted() ? A5NativeInPlaceCapability : 0)) : 0);
++            (a5g3d_as1_inplace_wanted() ? A5NativeInPlaceCapability : 0) |
++            (a5native_fence_wanted() ? A5NativeFenceCapability : 0)) : 0);
+     memcpy(args->structureOutput, &result, sizeof(result));
+     args->structureOutputSize = sizeof(result);
+     return kIOReturnSuccess;
+@@ -1058,6 +1072,23 @@ A5XELTEGPUUserClient::compilerComplete(IOExternalMethodArguments *args)
+ 
+ #include "A5XELTENativeClient.inc"
+ 
++/* 0459: producer fence counts for the framebuffer present (SweetSurface.h) */
++static IOReturn
++a5native_pending(IOExternalMethodArguments *args)
++{
++    if (!args || !args->structureInput || args->structureInputSize != sizeof(A5NativePendingRequest) ||
++        args->structureOutputSize != 0 || args->asyncReferenceCount != 0)
++        return kIOReturnBadArgument;
++    A5NativePendingRequest q;
++    memcpy(&q, args->structureInput, sizeof(q));
++    if (q.header.version != 1 || q.header.size != sizeof(q) || q.header.reserved0 || q.header.reserved1 ||
++        (q.delta != 1 && q.delta != -1) || !q.count || q.count > A5NativePendingMax)
++        return kIOReturnBadArgument;
++    for (uint32_t i = 0; i < q.count; ++i)
++        sweet_surface_gpu_pending_add(q.ids[i], q.delta);
++    return kIOReturnSuccess;
++}
++
+ IOReturn
+ A5XELTEGPUUserClient::externalMethod(uint32_t selector,
+     IOExternalMethodArguments *args, __unused IOExternalMethodDispatch *dispatch,
+@@ -1109,6 +1140,8 @@ A5XELTEGPUUserClient::externalMethod(uint32_t selector,
+         return nativeBulkWrite(args);
+     case A5NativeBatchSelector:
+         return nativeBatch(args);
++    case A5NativePendingSelector:
++        return a5native_pending(args);
+     default:
+         return kIOReturnUnsupported;
+     }
+diff --git a/iokit/Kernel/arm/A5XELTENativeABI.h b/iokit/Kernel/arm/A5XELTENativeABI.h
+index 435ec91..4f28264 100644
+--- a/iokit/Kernel/arm/A5XELTENativeABI.h
++++ b/iokit/Kernel/arm/A5XELTENativeABI.h
+@@ -26,8 +26,13 @@ enum { A5NativeQuerySelector=17, A5NativeSubmitSelector=18,
+         * jobs are already encoded in block k of that mapping, for GPU VA
+         * A5NativeJobVA + k * A5NativeJobBytes. Nothing is copied. */
+        A5NativeInPlaceCapability=512, A5NativeJobMemoryType=0x6a6f6273, A5NativeBatchInPlace=1,
+-       A5NativeBulkWriteMax=0x100000, A5NativeBufferMax=0x800000 };
++       A5NativeBulkWriteMax=0x100000, A5NativeBufferMax=0x800000,
++       /* 0459: producer fence. With A5NativeFenceCapability, A5NativePendingSelector takes an
++        * A5NativePendingRequest: delta +1 before the command buffer is reported scheduled,
++        * -1 once its work is terminal, for each IOSurface id it writes. */
++       A5NativeFenceCapability=1024, A5NativePendingSelector=21, A5NativePendingMax=8 };
+ typedef struct { uint32_t version,size,reserved0,reserved1; } A5NativeHeader;
++typedef struct { A5NativeHeader header; int32_t delta; uint32_t count; uint32_t ids[A5NativePendingMax]; } A5NativePendingRequest;
+ typedef struct {
+     A5NativeHeader header;
+     uint64_t surfaces[A5NativeSlots], buffers[A5NativeSlots];
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index 2b8c981..220ecfc 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -510,6 +510,8 @@ a3xelte_fb_dump(uintptr_t pixels, uint32_t width, uint32_t height, uint32_t stri
+ }
+ #endif
+ 
++static uint32_t get32(const uint8_t *p, uint32_t off);
++
+ void
+ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+ {
+@@ -584,6 +586,33 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+ 		}
+ 	}
+ 	IOLockUnlock(fb->fLock);
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	/* 0459: producer fence. The Metal plugin reports "scheduled" before its GPU work runs, so
++	 * a layer may still be rendering when its swap arrives. Keep the swap for a later vsync
++	 * while any enabled layer has registered GPU writes; a newer SwapEnd replaces it. */
++	if (rec != NULL) {
++		const uint32_t mask = get32(rec, 0x104);
++		bool busy = false;
++		for (uint32_t layer = 0; layer < 4 && !busy; ++layer) {
++			if (mask & (1u << layer)) {
++				busy = sweet_surface_gpu_busy(get32(rec, 0x54 + 4u * layer));
++			}
++		}
++		if (busy) {
++			IOLockLock(fb->fLock);
++			if (!fb->fDirty) {
++				fb->fDirty = true;      /* fPending still holds this record */
++			}
++			IOLockUnlock(fb->fLock);
++			IOFreeData(rec, SWEET_FB_SWAP_REC_SIZE);
++			rec = NULL;
++			static uint64_t deferred;
++			if (++deferred <= 8 || !(deferred & 1023)) {
++				IOLog("SWEET FB: 0459 swap held for GPU work (%llu vsyncs so far)\n", deferred);
++			}
++		}
++	}
++#endif
+ 	if (rec != NULL) {
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 		uint64_t before = fb->fPerfLog ? mach_absolute_time() : 0;
+diff --git a/iokit/Kernel/arm/SweetSurface.cpp b/iokit/Kernel/arm/SweetSurface.cpp
+index 0e5e3ce..9bc7eb3 100644
+--- a/iokit/Kernel/arm/SweetSurface.cpp
++++ b/iokit/Kernel/arm/SweetSurface.cpp
+@@ -45,6 +45,7 @@
+ #include <sys/proc.h>
+ #include <pexpert/pexpert.h>
+ #include <libkern/OSAtomic.h>
++#include <kern/clock.h>
+ 
+ enum {
+ 	kSweetSurfaceCreate             = 0,
+@@ -1036,6 +1044,57 @@ IOSurfaceRootUserClient::getTargetAndTrapForIndex(IOService **targetP, UInt32 in
+ uint64_t sweet_surface_write_epoch(SweetSurface *s){return s?(uint64_t)OSAddAtomic64(0,&s->writeEpoch):0;}
+ void sweet_surface_did_write(SweetSurface *s){if(s)OSIncrementAtomic64(&s->writeEpoch);}
+ 
++void
++sweet_surface_gpu_pending_add(uint32_t id, int32_t delta)
++{
++	SweetSurface *s = sweet_surface_copy(id);
++	if (s == NULL || delta == 0) {
++		if (s) {
++			s->release();
++		}
++		return;
++	}
++	for (;;) {
++		const SInt32 old = s->gpuPending;
++		SInt32 next = old + delta;
++		if (next < 0) {
++			next = 0;
++		}
++		if (OSCompareAndSwap((UInt32)old, (UInt32)next, (volatile UInt32 *)&s->gpuPending)) {
++			if (delta > 0) {
++				s->gpuPendingAt = mach_absolute_time();
++			}
++			break;
++		}
++	}
++	s->release();
++}
++
++bool
++sweet_surface_gpu_busy(uint32_t id)
++{
++	SweetSurface *s = sweet_surface_copy(id);
++	if (s == NULL) {
++		return false;
++	}
++	bool busy = s->gpuPending > 0;
++	if (busy) {
++		uint64_t ns = 0;
++		absolutetime_to_nanoseconds(mach_absolute_time() - s->gpuPendingAt, &ns);
++		if (ns > 500000000ull) {
++			static unsigned stale;
++			if (++stale <= 8) {
++				IOLog("SWEET SURFACE: 0459 surface %u GPU write pending for %llu ms; treated as done\n",
++				    id, ns / 1000000ull);
++			}
++			s->gpuPending = 0;
++			busy = false;
++		}
++	}
++	s->release();
++	return busy;
++}
++
+ static int sweet_cache_mode = -1;
+ bool
+ sweet_surface_cache_tracking(void)
+diff --git a/iokit/Kernel/arm/SweetSurface.h b/iokit/Kernel/arm/SweetSurface.h
+index 6b6f2a4..c378016 100644
+--- a/iokit/Kernel/arm/SweetSurface.h
++++ b/iokit/Kernel/arm/SweetSurface.h
+@@ -33,6 +33,9 @@ public:
+     volatile int64_t writeEpoch = 0;
+     /* 0448: CPU cache state of the pixels (kSweetCache* bits); 0 = unknown (clean before GPU) */
+     volatile UInt32 cacheState = 0;
++    /* 0459: GPU writes registered by the Metal plugin and not finished yet */
++    volatile SInt32 gpuPending = 0;
++    volatile uint64_t gpuPendingAt = 0;
+ #endif
+ 	uint32_t width, height, bytesPerRow, offset, pixelFormat, allocSize;
+ 	uint16_t bytesPerElement;
+@@ -103,6 +106,14 @@ bool sweet_surface_cache_tracking(void);
+ IOReturn sweet_surface_gpu_will_access(SweetSurface *, uint64_t bytes);
+ IOReturn sweet_surface_gpu_did_write(SweetSurface *, uint64_t bytes);
+ void sweet_surface_cpu_will_access(SweetSurface *, bool write);
++/*
++ * 0459: producer fence for the framebuffer. The Metal plugin reports "scheduled" before its
++ * GPU work runs; first it adds +1 here for every surface the command buffer writes, and -1
++ * when the work is terminal. The vsync present skips a swap whose layers are still pending
++ * (it is shown on a later vsync). A count older than 500 ms is treated as stale.
++ */
++void sweet_surface_gpu_pending_add(uint32_t id, int32_t delta);
++bool sweet_surface_gpu_busy(uint32_t id);
+ #endif
+ 
+ #endif /* SWEET */

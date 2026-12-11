@@ -916,6 +916,9 @@ static int encode(const A5RuntimeMiscDraw*m,uint8_t*d){
  return a5_runtime_preload(d,r->descriptorGPUVA,&m->colorAttachments[pass->logicalTarget]);
 }
 int A5MaliEncodeRuntimeMiscPass(const A5RuntimeMiscDraw*m,void*out,size_t n){
- if(!out||n!=SIZE)return A5RuntimeInvalid;memset(out,0,n);
+ /* 0462: the tiler heap is GPU-only (the kernel now points every tiler at its shared heap;
+  * Panfrost never clears a heap either): zero the rest of the block, not 64 KiB per draw more */
+ if(!out||n!=SIZE)return A5RuntimeInvalid;
+ memset(out,0,HEAP);memset((uint8_t*)out+HEAP+HEAP_SIZE,0,n-(HEAP+HEAP_SIZE));
  int rc=m?encode(m,out):A5RuntimeInvalid;if(rc)memset(out,0,n);return rc;
 }

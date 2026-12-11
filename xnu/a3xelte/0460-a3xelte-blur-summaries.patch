@@ -1,0 +1,61 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0460: GPU: one summary line per blur-stage surface
+
+Boots 45/46 lost most A5BLURD hex rows in the log path (every 64x64 stage had 64 missing rows),
+so the blur output could not be compared with its input. Each blur-stage surface, the 720x1280
+source included, now gets one A5BLURS line: mean BGRA, non-zero samples on a 64x64 grid and
+4x4 cell means. 24 blur draws by default (a5blurdump); full rows only with a5blurrows=1.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index f9f08cc..55ddaa5 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -306,9 +307,11 @@ A5G3DAS1SubmitStatus a5g3d_as1_submit_native(A5G3DAS1Context *ctx,
+  * tools/a3xelte-blurdump.py turns them into PNGs. CPU aliases are reconciled first. */
+ static int a5_blurdump=-1;
+ static unsigned a5_blurdump_seq;
++static bool a5_blurrows;   /* 0460: full A5BLURD rows (a5blurrows=1) */
+ static void a5g3d_blur_dump(A5G3DAS1Context*ctx,uint32_t profile,uint32_t reads,uint32_t writes)
+ {
+- if(a5_blurdump<0){int n=6;PE_parse_boot_argn("a5blurdump",&n,sizeof(n));a5_blurdump=n<0?0:n;}
++ if(a5_blurdump<0){int n=24;PE_parse_boot_argn("a5blurdump",&n,sizeof(n));a5_blurdump=n<0?0:n;
++  int rows=0;PE_parse_boot_argn("a5blurrows",&rows,sizeof(rows));a5_blurrows=rows!=0;}
+  if(profile<99||profile>108||a5_blurdump_seq>=(unsigned)a5_blurdump)return;
+  const unsigned seq=a5_blurdump_seq++;
+  static const char hexd[]="0123456789abcdef";
+@@ -320,11 +323,33 @@ static void a5g3d_blur_dump(A5G3DAS1Context*ctx,uint32_t profile,uint32_t reads,
+   IOLog("A5BLUR %u profile=%u slot=%u role=%s surface=%u %ux%u bpr=%u fmt=%08x%s\n",seq,profile,i,
+    (writes&(1u<<i))?"write":"read",sf->id,sf->width,sf->height,sf->bytesPerRow,sf->pixelFormat,
+    bytes>65536||sf->bytesPerElement!=4||bytes>ctx->mappedBytes[i]?" skipped":"");
+-  if(bytes>65536||sf->bytesPerElement!=4||bytes>ctx->mappedBytes[i])continue;
++  if(sf->bytesPerElement!=4||bytes>ctx->mappedBytes[i]||!sf->width||!sf->height)continue;
++  /* 0460: boots 45/46 lost most A5BLURD rows in the log path. One summary line per surface
++   * (any size, sampled on a 64x64 grid): mean BGRA, non-zero samples, 4x4 cell means. */
+   if(sf->memory->performOperation(kIOMemoryIncoherentIOFlush,0,ctx->mappedBytes[i])!=kIOReturnSuccess)continue;
+   if(writes&(1u<<i))OSBitAndAtomic(~(UInt32)kSweetCacheGPUWrote,&sf->cacheState); /* 0448: just invalidated */
+   const uint8_t*px=reinterpret_cast<const uint8_t*>(sf->kernelAddress());
+   if(!px)continue;
++  {
++   uint64_t sum[4]={0,0,0,0},cell[16][4];uint32_t cellN[16],nz=0,n=0;
++   bzero(cell,sizeof(cell));bzero(cellN,sizeof(cellN));
++   for(uint32_t gy=0;gy<64;gy++)for(uint32_t gx=0;gx<64;gx++){
++    const uint32_t x=gx*sf->width/64u,y=gy*sf->height/64u;
++    const uint8_t*q=px+(size_t)y*sf->bytesPerRow+(size_t)x*4u;
++    const unsigned c=(gy/16u)*4u+gx/16u;
++    for(unsigned k=0;k<4;k++){sum[k]+=q[k];cell[c][k]+=q[k];}
++    cellN[c]++;n++;nz+=(q[0]|q[1]|q[2]|q[3])!=0;
++   }
++   char grid[16*9+1];unsigned o=0;
++   for(unsigned c=0;c<16;c++){
++    for(unsigned k=0;k<4;k++){const unsigned v=(unsigned)(cell[c][k]/cellN[c]);grid[o++]=hexd[v>>4];grid[o++]=hexd[v&15];}
++    grid[o++]=c==15?0:' ';
++   }
++   grid[o]=0;
++   IOLog("A5BLURS %u slot=%u %s surface=%u mean_bgra=%llu,%llu,%llu,%llu nonzero=%u/%u cells=%s\n",seq,i,
++    (writes&(1u<<i))?"write":"read",sf->id,sum[0]/n,sum[1]/n,sum[2]/n,sum[3]/n,nz,n,grid);
++  }
++  if(bytes>65536||!a5_blurrows)continue;
+   const uint32_t rowBytes=sf->width*4u;
+   for(uint32_t y=0;y<sf->height;y++)
+    for(uint32_t x=0;x<rowBytes;x+=128u){

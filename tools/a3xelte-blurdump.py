@@ -30,6 +30,8 @@ def main():
         m = dre.search(line)
         if m:
             seq, slot, y, x, hx = m.groups()
+            if len(hx) % 2:          # line cut by the USB log; keep the whole bytes
+                hx = hx[:-1]
             data.setdefault((int(seq), int(slot)), {})[(int(y), int(x))] = bytes.fromhex(hx)
     for key in sorted(heads):
         prof, role, sid, w, h, skipped = heads[key]

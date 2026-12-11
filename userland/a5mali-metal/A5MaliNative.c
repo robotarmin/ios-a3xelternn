@@ -31,6 +31,18 @@ uint8_t *A5MaliNativeJobMemory(A5MaliClient *c)
 
 void A5MaliBeginNativeSubmissionTracking(void){if(!nativeBatch||!nativeBatch->error)submissionMayBeActive=0;if(nativeBatch)nativeBatch->accepted=0;}
 int A5MaliNativeSubmissionMayBeActive(void){return submissionMayBeActive;}
+int A5MaliNativeFenceSupported(A5MaliClient *c)
+{ return c&&c->connection&&(c->gpuCommandsSupported&A5NativeFenceCapability)&&
+    (c->supportedOperations&(1u<<(A5NativePendingSelector-1))); }
+kern_return_t A5MaliNativeSurfacesPending(A5MaliClient *c,const uint32_t *ids,unsigned count,int delta)
+{
+ if(!A5MaliNativeFenceSupported(c)||!ids||!count||count>A5NativePendingMax||(delta!=1&&delta!=-1))
+  return kIOReturnUnsupported;
+ A5NativePendingRequest q;memset(&q,0,sizeof(q));
+ q.header.version=1;q.header.size=sizeof(q);q.delta=delta;q.count=count;
+ memcpy(q.ids,ids,count*sizeof(*ids));
+ return IOConnectCallStructMethod(c->connection,A5NativePendingSelector,&q,sizeof(q),NULL,NULL);
+}
 static int valid(A5NativeHeader h,size_t bytes,size_t actual)
 { return h.version==1 && h.size==bytes && actual==bytes && !h.reserved0 && !h.reserved1; }
 static kern_return_t nativeCall(A5MaliClient *c,uint32_t selector,

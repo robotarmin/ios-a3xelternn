@@ -1,0 +1,32 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0457: GPU: hold the top DVFS step while the queue is in use
+
+Boot 45 spent 107 of 145 s at 160 MHz: frames came after idle gaps, so the 100 ms load windows
+never caught up. While work arrives the GPU now stays at the top step the thermal level allows;
+the idle path still drops it after 1 s without work. a3gpu_floor=0 restores the load governor.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index 03518ec..6d59de5 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -228,7 +229,18 @@ a5g3d_dvfs_tick(void)
+     if (level >= 2 && top < 5) top = 5;
+     else if (level == 1 && top < 3) top = 3;
+     unsigned next = gA5G3DStep;
+-    if (next < top)
++    /* 0457: boot 45 spent 107 of 145 s at 160 MHz, and its frames were too bursty for
++     * load windows to follow (each one came after an idle gap at the bottom step). While the
++     * queue is in use the GPU stays at the top step the thermal level allows; the idle path
++     * drops it after 1 s without work. a3gpu_floor=0 restores the load governor. */
++    static int floorOn = -1;
++    if (floorOn < 0) {
++        floorOn = 1;
++        PE_parse_boot_argn("a3gpu_floor", &floorOn, sizeof(floorOn));
++    }
++    if (floorOn)
++        next = top;
++    else if (next < top)
+         next = top;
+     /* 0438: boot 42 sat at 266 MHz with 88-92 % load (one step per window up to 95 %):
+      * jump to the top at 80 %, one step up from 60 %, one down below 40 %. */

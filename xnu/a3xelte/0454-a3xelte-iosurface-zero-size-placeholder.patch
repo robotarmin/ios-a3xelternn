@@ -1,0 +1,26 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0454: IOSurface: a 0x0 surface gets one page instead of failing
+
+Boot 45: PosterBoard creates a 0x0 placeholder surface for the wallpaper selector; create
+returned 0xe00002bd and the selector showed pink tiles. A surface with a zero allocation size
+now gets one page, as on iOS.
+
+---
+diff --git a/iokit/Kernel/arm/SweetSurface.cpp b/iokit/Kernel/arm/SweetSurface.cpp
+index 0e5e3ce..9bc7eb3 100644
+--- a/iokit/Kernel/arm/SweetSurface.cpp
++++ b/iokit/Kernel/arm/SweetSurface.cpp
+@@ -795,6 +796,13 @@ IOSurfaceRootUserClient::create(IOExternalMethodArguments *args)
+ 	}
+ 	s->parentID = args->scalarInputCount > 0 ? (uint32_t)args->scalarInput[0] : 0;
+ 	ret = sweet_surface_layout(s, props);
++	/* 0454: PosterBoard creates a 0x0 placeholder (every size key 0) before it knows the
++	 * wallpaper size; real IOSurface accepts it. A zero-length buffer cannot be allocated or
++	 * mapped, so such a surface gets one page. Boots 44-46: this create failed with
++	 * 0xe00002bd, the Metal import then failed and every wallpaper preview was pink. */
++	if (ret == kIOReturnSuccess && s->allocSize == 0) {
++		s->allocSize = (uint32_t)page_size;
++	}
+ 	if (ret == kIOReturnSuccess) {
+ 		IOBufferMemoryDescriptor *mem = NULL;
+ 		if ((uint64_t)OSAddAtomic64(s->allocSize, (volatile SInt64 *)&sweet_surface_wired) +

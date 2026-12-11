@@ -1,0 +1,49 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0463: GPU: queue admission sleeps until the owner releases
+
+Boot 45: a draw that found the GPU queue busy (the vsync present copy, for example) waited in
+IOSleep(1) steps, a median 2.2 ms per contended admission. Waiters now sleep on the queue state
+and a5g3d_queue_release wakes them; the 1 ms deadline stays as a fallback.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index 03518ec..6d59de5 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -24,6 +24,7 @@
+ #include <IOKit/IOLib.h>
+ #include <kern/clock.h>
+ #include <kern/thread_call.h>
++#include <kern/sched_prim.h>
+ #include "A5XELTEGPUPoll.h"
+ #include <IOKit/IOBufferMemoryDescriptor.h>
+ #include <pexpert/pexpert.h>
+@@ -632,8 +644,18 @@ a5g3d_queue_acquire_runtime_wait(IOService **owner, uint64_t *token,
+         }
+         if (mach_absolute_time()>=deadline) {status="deadline";break;}
+         /* No aperture access or START has occurred. The current reservation
+-         * owner does not need the AS1/client lock held by these callers. */
+-        IOSleep(1);++sleeps;
++         * owner does not need the AS1/client lock held by these callers.
++         * 0463: sleep until the owner releases (thread_wakeup in a5g3d_queue_release), at most
++         * 1 ms; boot 45 lost a median 2.2 ms per contended admission to IOSleep(1). */
++        {
++            uint64_t wake = 0;
++            clock_interval_to_deadline(1, kMillisecondScale, &wake);
++            (void)assert_wait_deadline((event_t)&gA5G3DQueueState, THREAD_UNINT, wake);
++            if (__sync_fetch_and_add(&gA5G3DQueueState, 0u) == 0u)
++                thread_wakeup((event_t)&gA5G3DQueueState);
++            thread_block(THREAD_CONTINUE_NULL);
++        }
++        ++sleeps;
+     }
+     static unsigned reports=0;
+     if ((sleeps || !acquired) && (++reports<=16 || !acquired || !(reports&63))) {
+@@ -652,6 +674,7 @@ a5g3d_queue_release(IOService *owner, uint64_t token)
+         !__sync_bool_compare_and_swap(&gA5G3DQueueState, 3u, 0u))
+         return false;
+     a5g3d_idle_arm();
++    thread_wakeup((event_t)&gA5G3DQueueState);   /* 0463: admission waiters */
+     return true;
+ }
+ 

@@ -1,0 +1,176 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0458: GPU: one 4 MiB tiler heap for every job chain
+
+Every draw had a 64 KiB tiler heap inside its job block, and with render-pass merging up to
+eight draws shared item 0's. Small primitives (glyphs, icons) take a heap chunk per 16/32/64
+pixel bin, so busy passes could run out (boots 45/46 ended in GPU faults inside merged passes).
+The kernel maps one 4 MiB heap at GPU VA 0x1c000000 (two L3 tables) and points the validated
+framebuffer descriptor's tiler context (+216/+224) at it before each chain. Panfrost also uses
+one large heap. a3gpu_heap=0 keeps the per-block heaps.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index 36c299a..8f5b6d0 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -42,7 +44,10 @@ enum {
+     kAS1BufferTablePage = kAS1JobTablePage + 1,
+     kAS1SmallTablesPerSlot = 2,
+     kAS1SmallTablePage = kAS1BufferTablePage + 16,
+-    kAS1TablePages = kAS1SmallTablePage + kAS1SmallSlots * kAS1SmallTablesPerSlot,
++    /* 0458: two L3 tables for the shared 4 MiB tiler heap */
++    kAS1HeapTablePage = kAS1SmallTablePage + kAS1SmallSlots * kAS1SmallTablesPerSlot,
++    kAS1HeapTables = 2,
++    kAS1TablePages = kAS1HeapTablePage + kAS1HeapTables,
+     kAS1TableBytes = kAS1TablePages * kAS1Page,
+     kAS1Base = 0x10000000,
+     kAS1Window = 0x2000000,
+@@ -56,9 +61,16 @@ enum {
+     kAS1SmallWindow = 0x400000,
+     kAS1WideLockWidth = 29, /* 0447: 1 GiB from VA 0: big, job, buffer and small windows */
+     kAS1BGRA = 0x42475241,
++    /* 0458: one tiler heap for every job chain (only one runs at a time). Boots 45/46: the
++     * 64 KiB per-block heap was shared by up to eight merged draws; small primitives
++     * (glyphs, icons) take a chunk per 16/32/64-pixel bin. Panfrost uses a large heap too. */
++    kAS1HeapVA = 0x1c000000,
++    kAS1HeapBytes = kAS1HeapTables * 512 * kAS1Page,
+ };
+ static const uint64_t kAS1PageDescriptor = 0x2c1ULL;
+-static_assert(kAS1TableBytes == 0x8c000 &&
++static_assert(kAS1TableBytes == 0x8e000 &&
++    kAS1HeapVA >= kAS1BufferBase + kAS1BufferSlots * kAS1BufferWindow &&
++    kAS1HeapVA + kAS1HeapBytes <= kAS1SmallBase && !(kAS1HeapVA & 0x1fffff) &&
+     kAS1BigSlots * kAS1Window == kAS1JobVA - kAS1Base &&
+     kAS1Slots <= 32 &&
+     kAS1SmallBase >= kAS1BufferBase + kAS1BufferSlots * kAS1BufferWindow &&
+@@ -137,6 +149,7 @@ struct A5G3DAS1Context {
+     bool installed;
+     bool poisoned;
+     uint32_t jobRegion;     /* 0442: mapped job bytes, kAS1JobRegion or kAS1JobBytes */
++    IOBufferMemoryDescriptor *heap;   /* 0458: shared tiler heap, or null (per-block heaps) */
+ };
+ 
+ bool a5g3d_as1_read_surf_available()
+@@ -376,6 +389,29 @@ a5g3d_as1_tables_init(A5G3DAS1Context *ctx)
+     for (uint32_t table = 0; table < 16; ++table)
+         l2[(kAS1BufferBase >> 21) + table] =
+             (physical + (kAS1BufferTablePage + table) * kAS1Page) | 3u;
++    /* 0458: tiler heap pages (any physical layout, below 4 GiB) */
++    if (ctx->heap) {
++        bool ok = true;
++        for (uint32_t table = 0; table < kAS1HeapTables; ++table)
++            l2[(kAS1HeapVA >> 21) + table] =
++                (physical + (kAS1HeapTablePage + table) * kAS1Page) | 3u;
++        uint64_t *heapL3 = reinterpret_cast<uint64_t *>(bytes + kAS1HeapTablePage * kAS1Page);
++        for (uint32_t page = 0; page < kAS1HeapBytes / kAS1Page; ++page) {
++            IOByteCount len = 0;
++            const uint64_t pa = ctx->heap->getPhysicalSegment((IOByteCount)page * kAS1Page, &len,
++                kIOMemoryMapperNone);
++            if (!pa || (pa & 4095) || pa > 0xffffefffULL) { ok = false; break; }
++            heapL3[page] = pa | kAS1PageDescriptor;
++        }
++        if (!ok) {
++            for (uint32_t table = 0; table < kAS1HeapTables; ++table)
++                l2[(kAS1HeapVA >> 21) + table] = 0;
++            bzero(heapL3, kAS1HeapTables * kAS1Page);
++            ctx->heap->release();
++            ctx->heap = nullptr;
++            IOLog("A5XELTE G3D: 0458 tiler heap pages unusable; per-block heaps\n");
++        }
++    }
+     /* 0447: small windows, two L3 tables each */
+     for (uint32_t table = 0; table < kAS1SmallSlots * kAS1SmallTablesPerSlot; ++table)
+         l2[(kAS1SmallBase >> 21) + table] =
+@@ -472,6 +508,20 @@ a5g3d_as1_create()
+     ctx->tables = IOBufferMemoryDescriptor::withOptions(
+         kIODirectionInOut | kIOMemoryPhysicallyContiguous,
+         kAS1TableBytes, kAS1Page);
++    /* 0458: shared tiler heap; a3gpu_heap=0 keeps the per-block 64 KiB heaps */
++    {
++        int heapOn = 1;
++        PE_parse_boot_argn("a3gpu_heap", &heapOn, sizeof(heapOn));
++        ctx->heap = heapOn ? IOBufferMemoryDescriptor::withOptions(
++            kIODirectionInOut, kAS1HeapBytes, kAS1Page) : nullptr;
++        if (ctx->heap &&
++            ctx->heap->performOperation(kIOMemoryIncoherentIOFlush, 0, kAS1HeapBytes) != kIOReturnSuccess) {
++            ctx->heap->release();
++            ctx->heap = nullptr;
++        }
++        IOLog("A5XELTE G3D: 0458 tiler heap %s (%u KiB at GPU VA %#x)\n", ctx->heap ? "on" : "off",
++            (unsigned)kAS1HeapBytes / 1024u, (unsigned)kAS1HeapVA);
++    }
+     /* 0442: eight job blocks for render-pass merging; one block (the old layout) if the
+      * contiguous 2 MiB is not available or a5pass=0. */
+     ctx->jobRegion = a5g3d_as1_native_pass_wanted() ? kAS1JobRegion : kAS1JobBytes;
+@@ -497,6 +547,8 @@ a5g3d_as1_create()
+             ctx->tables->release();
+         if (ctx->jobs)
+             ctx->jobs->release();
++        if (ctx->heap)
++            ctx->heap->release();
+         IODelete(ctx, A5G3DAS1Context, 1);
+         return nullptr;
+     }
+@@ -505,6 +557,8 @@ a5g3d_as1_create()
+         IOLockUnlock(lock);
+         ctx->tables->release();
+         ctx->jobs->release();
++        if (ctx->heap)
++            ctx->heap->release();
+         IODelete(ctx, A5G3DAS1Context, 1);
+         return nullptr;
+     }
+@@ -1064,6 +1194,24 @@ a5g3d_as1_submit(A5G3DAS1Context *ctx,
+ 
+ extern "C" void a5g3d_dvfs_tick(void);
+ extern "C" void a5g3d_dvfs_busy(uint64_t ns);
++/* 0458: point a validated in-block framebuffer descriptor's tiler context (Framebuffer +192,
++ * heap start/end at +216/+224, Mesa v4.xml) at the shared heap. The caller stores the block. */
++static void
++a5g3d_as1_tiler_heap(A5G3DAS1Context *ctx, uint32_t tilerAbs)
++{
++    if (!ctx->heap)
++        return;
++    uint8_t *jb = static_cast<uint8_t *>(ctx->jobs->getBytesNoCopy());
++    uint64_t fbd = 0;
++    memcpy(&fbd, jb + tilerAbs + 0xb0, 8);
++    fbd &= ~63ull;
++    if (fbd < kAS1JobVA || fbd + 232 > kAS1JobVA + ctx->jobRegion)
++        return;
++    const uint32_t o = (uint32_t)(fbd - kAS1JobVA);
++    const uint64_t start = kAS1HeapVA, end = (uint64_t)kAS1HeapVA + kAS1HeapBytes;
++    memcpy(jb + o + 216, &start, 8);
++    memcpy(jb + o + 224, &end, 8);
++}
+ #include "A5XELTENativeQueue.inc"
+ 
+ void
+@@ -1098,6 +1246,8 @@ a5g3d_as1_destroy(A5G3DAS1Context *ctx)
+             ctx->buffer[i]->release();
+     ctx->tables->release();
+     ctx->jobs->release();
++    if (ctx->heap)
++        ctx->heap->release();
+     IODelete(ctx, A5G3DAS1Context, 1);
+     IOLockUnlock(lock);
+ }
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index f9f08cc..55ddaa5 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -186,6 +186,7 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+     /* 0449: in-place jobs are already in the block */
+     if (input!=static_cast<uint8_t *>(ctx->jobs->getBytesNoCopy())+base)
+         memcpy(static_cast<uint8_t *>(ctx->jobs->getBytesNoCopy())+base,input,r.jobBytes);
++    if (!clear) a5g3d_as1_tiler_heap(ctx,base+r.tilerOffset);   /* 0458 */
+     /* 0442: the job block is stored here; both job runs below are continuations */
+     if (ctx->jobs->performOperation(kIOMemoryIncoherentIOStore,base,kAS1JobBytes)!=kIOReturnSuccess)
+         return kAS1SubmitIOError;
+@@ -382,6 +407,7 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_pass_locked(A5G3DAS1Context*
+   a5pw64(jb,t+0xb0,fbd);
+   prevT=t;prevIdx=it;
+  }
++ a5g3d_as1_tiler_heap(ctx,t0);   /* 0458: every tiler of the pass uses item 0's descriptor */
+  if(ctx->jobs->performOperation(kIOMemoryIncoherentIOStore,b0,n*kAS1JobBytes)!=kIOReturnSuccess)return kAS1SubmitIOError;
+  const uint64_t copyEnd=mach_absolute_time();
+  for(uint32_t i=0;i<kAS1Slots;i++)

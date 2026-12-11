@@ -1,0 +1,25 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0461: Wi-Fi: acknowledge every enabled SDIO interrupt source
+
+Boot 48: "SDIO interrupt works: 49141 in 10 s, 50 frames". HOSTINTMASK enables 0xf0 | CHIPACTIVE
+(as brcmfmac does), but w_poll acknowledged only bits 5-7, so SW0 and CHIPACTIVE kept the level
+interrupt asserted and the service thread woke about 5000 times a second. All enabled sources
+are acknowledged now.
+
+---
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 945d07e..a9e51a2 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -1776,7 +1776,10 @@ w_poll(void)
+ 	if (w_bp_rd32(w_sdio_base + SD_INTSTATUS, &is)) {
+ 		return false;
+ 	}
+-	uint32_t ack = is & (I_HMB_FC_CHANGE | I_HMB_FRAME_IND | I_HMB_HOST_INT);
++	/* 0461: acknowledge every source HOSTINTMASK enables (0xf0 | CHIPACTIVE), as brcmfmac does.
++	 * Boot 48: SW0 (bit 4) and CHIPACTIVE stayed set, so the level SDIO interrupt fired again at
++	 * once: 49141 interrupts in 10 s for 50 frames, a core spent waking the service thread. */
++	uint32_t ack = is & (0xf0u | I_CHIPACTIVE);
+ 	if (ack) {
+ 		(void)w_w32(w_sdio_base + SD_INTSTATUS, ack);
+ 	}

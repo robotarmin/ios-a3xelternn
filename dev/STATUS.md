@@ -435,3 +435,20 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
 - Boot 48 (`hwlogs/live-boot48-20261210-212432.txt`, BOOT `4428736b…`, a5pass=0): owner "crazy slow". Cause: CPU governor
   read BUCK2 1312.5 mV, outside its 1287.5-1300 mV window, so it capped the CPU at 800 MHz (100 % load); FB 0.3-0.7 fps.
   No GPU fault so far. Fix 0453 (accept 1287.5-1350 mV), not built.
+- 2026-12-11 overhaul batch (code only, nothing built or run yet). Owner asked for one complete fix set aimed at a
+  smooth Metal UI instead of fix-per-boot rounds. Frame-budget analysis of boot 45 (88-draw frame 193-216 ms): kernel
+  submit ~55 % (GPU waits at 160 MHz, IOSleep(1) wakes 1-3 ms late, 256 KiB cleans), plugin encode ~32 %, uploads ~11 %;
+  CoreAnimation waited for "scheduled" on every frame, which was only reported after the GPU finished (lockstep on one
+  core of four). Kernel patches (series, applied in order on the 0453 tree, result identical to the work tree):
+  0454 0x0 IOSurface gets a page (pink wallpaper selector); 0455 clear validated only for the block holding its FBD
+  (boot 47 TILE_RANGE_FAULT cause, confirmed by code); 0456 GPU job waits on Mali JOB/MMU interrupts (INTID 314/315,
+  `a3gpu_irq=0` off); 0457 GPU at the top DVFS step while in use (`a3gpu_floor=0` off); 0458 one shared 4 MiB tiler heap
+  at GPU VA 0x1c000000 instead of 64 KiB per block shared by up to 8 merged draws (suspected boot 45/46 hang cause,
+  not proven; `a3gpu_heap=0` off); 0459 producer fence: selector 21 counts pending GPU writes per IOSurface, vsync
+  present holds a swap until its layers are done (500 ms stale limit; `a3fence=0` off); 0460 one A5BLURS summary line
+  per blur-stage surface (row dumps were lost in the log path, so the blur/dock-colour bug is not diagnosed yet);
+  0461 Wi-Fi acknowledges every enabled SDIO source (boot 48: 49141 interrupts in 10 s for 50 frames); 0463 GPU queue
+  admission woken by the releaser instead of IOSleep(1). Plugin (needs an ios-userland run, then a new payload patch):
+  early "scheduled" with the fence, clear ABI check, misc encoder no longer zeroes the 64 KiB tiler heap per draw
+  (0462); host test test_native_chain updated and passing locally. tools/a3xelte-blurdump.py tolerates cut lines.
+  Next: ios-userland run -> regenerate payload (new 0464) -> one xnu.yml run -> boot 49 with the boot 45 cmdline.

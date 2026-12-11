@@ -18,6 +18,11 @@ kern_return_t A5MaliSubmitNative(A5MaliClient *,
  * After Submit18 begins, only a valid terminal-fence reply proves retirement.
  * Reset once before a command buffer starts on its actual worker thread. */
 void A5MaliBeginNativeSubmissionTracking(void);
+/* 0459: producer fence (A5NativeFenceCapability): +1 for each written IOSurface id before the
+ * command buffer is reported scheduled, -1 once its work is terminal. Goes straight to the
+ * connection (a batch session on another thread may own c->call). */
+int A5MaliNativeFenceSupported(A5MaliClient *c);
+kern_return_t A5MaliNativeSurfacesPending(A5MaliClient *c, const uint32_t *ids, unsigned count, int delta);
 /* Internal command-buffer preparation: zero fence means queued, never complete.
  * End flushes actual hardware and restores the original transport. */
 kern_return_t A5MaliBeginNativeBatch(A5MaliClient *);

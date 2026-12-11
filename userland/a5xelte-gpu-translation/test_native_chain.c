@@ -29,7 +29,11 @@ int main(void){
  assert(A5NativeCheckJobChain(p,A5NativeJobBytes,A5NativeJobVA,0,0x100,A5NativeJobBytes,0)<0);
  assert(A5NativeCheckJobChain(p,A5NativeJobBytes-1,A5NativeJobVA,0,0x100,0x200,0)<0);
  assert(A5NativeCheckJobChain(p,A5NativeJobBytes,UINT64_MAX,0,0x100,0x200,0)<0);
+ /* 0455: a clear's framebuffer descriptor (fragment payload +8, job +40) must be in the block */
+ assert(A5NativeCheckJobChain(p,A5NativeJobBytes,A5NativeJobVA,UINT32_MAX,UINT32_MAX,0x200,1)<0);
+ ptr(p,0x228,A5NativeJobVA+0x300);
  assert(A5NativeCheckJobChain(p,A5NativeJobBytes,A5NativeJobVA,UINT32_MAX,UINT32_MAX,0x200,1)==0);
+ assert(A5NativeCheckJobChain(p,A5NativeJobBytes,A5NativeJobVA+7u*A5NativeJobBytes,UINT32_MAX,UINT32_MAX,0x200,1)<0);
  assert(A5NativeCheckJobChain(p,A5NativeJobBytes,A5NativeJobVA,0,UINT32_MAX,0x200,1)<0);
  free(p);puts("PASS bounded native preload chain, dependencies, cycle/type/range/dirty-header rejection and clear");return 0;
 }
