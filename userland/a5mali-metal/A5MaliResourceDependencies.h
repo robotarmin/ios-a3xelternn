@@ -72,6 +72,8 @@ typedef NS_OPTIONS(NSUInteger,A5MaliResourceAccess) {
  * CPU access must share the caller's normal resource/commit exclusion protocol.
  * A wait from its own active conflicting worker throws, never pretends done. */
 - (BOOL)isCompleteForStorage:(A5MaliStorageIdentity *)storage;
+/* 0468: a failed ticket, or a pending one other than `except` that writes this storage */
+- (BOOL)hasOtherWriterForStorage:(A5MaliStorageIdentity *)storage except:(nullable A5MaliDependencyTicket *)except;
 - (void)waitForStorage:(A5MaliStorageIdentity *)storage
     access:(A5MaliResourceAccess)access;
 @end

@@ -212,6 +212,22 @@ static BOOL usesConflict(NSArray<A5MaliResourceUse *> *a,NSArray<A5MaliResourceU
         return YES;
     }@finally{[_condition unlock];}
 }
+- (BOOL)hasOtherWriterForStorage:(A5MaliStorageIdentity *)storage except:(A5MaliDependencyTicket *)except
+{
+    if(!storage){invalid(@"missing resource storage");return YES;}
+    [_condition lock];
+    @try{
+        for(A5MaliDependencyTicket *ticket in _failed)
+            for(A5MaliResourceUse *use in ticket.uses)
+                if(A5MaliResourceStoragesAlias(storage,use.storage))return YES;
+        for(A5MaliDependencyTicket *ticket in _pending){
+            if(ticket==except)continue;
+            for(A5MaliResourceUse *use in ticket.uses)
+                if((use.access&A5MaliResourceAccessWrite)&&A5MaliResourceStoragesAlias(storage,use.storage))return YES;
+        }
+        return NO;
+    }@finally{[_condition unlock];}
+}
 - (void)waitForStorage:(A5MaliStorageIdentity *)storage access:(A5MaliResourceAccess)access
 {
     A5MaliResourceUse *requested=[[A5MaliResourceUse alloc]initWithStorage:storage access:access];

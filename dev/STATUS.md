@@ -469,3 +469,13 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
      costs ~200 ms and errors -> blinking. Contiguous allocations must be reserved once at boot and reused.
   3. Wi-Fi SDIO IRQ storm worse after 0461: 392702 interrupts in 10 s (boot 48: 49141). Acking INTSTATUS
      does not drop the in-band DAT1 interrupt; w_idle re-arms immediately.
+  Fix batch after boot 49 (not built yet):
+  - 0465 kernel: contiguous AS1 tables/job region and the tiler heap reserved once at GPU service start
+    and reused by every AS1 owner; a create while AS1 is owned fails at once ("0465 AS1 pool reserved").
+  - 0466 kernel: Wi-Fi SDIO line masked at the GIC (new a5xelte_irq_mask) except while the service
+    thread sleeps; CTRL INT_ENABLE also passes IDMAC interrupts that INTMASK cannot mask.
+  - 0467 kernel: "G3D 0467 profile cost" every 5 s: top ten profiles by GPU time, geometry vs fragment.
+  - 0468 plugin: -commit copies every Shared buffer the command buffer reads before the early
+    "scheduled" (none if another command buffer writes it, or over 16 MiB: then no early scheduled);
+    execution reads the copies (per-thread table in sharedTransfer). Needs ios-userland, then a
+    payload patch (0468), then xnu.yml.

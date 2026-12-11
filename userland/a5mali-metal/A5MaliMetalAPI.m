@@ -1050,6 +1050,13 @@ static uint32_t A5MaliWrittenSurfaceID(id resource)
         _diagnosticID,submit,(unsigned)priorError,(unsigned long)_renderEncoders,(unsigned long)_blitEncoders,
         (unsigned long)_drawCalls,(unsigned long)_queuedDraws,(unsigned long)_clearCommands,(unsigned long)_blitCommands);
     BOOL early=fence&&ticket&&!pendingOverflow;
+    /* 0468: CPU-alias reads are copied now, before "scheduled" lets QuartzCore reuse them */
+    NSMapTable *snapshots=nil;
+    if(early){
+        BOOL safe=NO;
+        snapshots=A5MaliSnapshotSharedReads(_resourceUses.allValues,ticket,16u*1024u*1024u,&safe);
+        if(!safe){early=NO;snapshots=nil;}
+    }
     if(early&&pendingCount&&A5MaliNativeSurfacesPending(fenceClient,pendingSet.ids,pendingCount,1)!=KERN_SUCCESS)early=NO;
     const unsigned registered=early?pendingCount:0;
     if(early){
@@ -1081,18 +1088,19 @@ static uint32_t A5MaliWrittenSurfaceID(id resource)
              * typed backend retires every native draw synchronously. */
             [dependencies waitForDependenciesAndMarkExecuting:ticket];
             if(traceTiming)dependenciesAt=A5MaliWallUS();
-            /* IOMFB has no producer-fence dependency for an early SwapEnd.
-             * Shared source snapshots are also materialized by this backend.
-             * Keep Scheduled callbacks/acceptance behind terminal execution
-             * until both contracts have an explicit safe handoff. */
+            /* Early "scheduled" (0459/0468) needs both handoffs: the kernel producer
+             * fence for IOMFB, and the commit-time Shared snapshots read here. */
+            A5MaliSetSubmissionSnapshots(snapshots);
             if(![_privateBuffer commitAndWait:&submissionError])
                 submissionError=submissionError?:metalError(kIOReturnError);
+            A5MaliSetSubmissionSnapshots(nil);
             if(traceTiming)executionAt=A5MaliWallUS();
         }
     }@catch(NSException *exception){
         if(traceTiming)executionAt=A5MaliWallUS();
         submissionError=metalCommandException(exception,"resource-execution",self->_diagnosticID);
     }@finally{
+        A5MaliSetSubmissionSnapshots(nil);
         /* Encoding failures never submit, and validated terminal native
          * fences (or pre-submit rejection) let operation captures retire even
          * when QuartzCore keeps the completed command-buffer object alive. */

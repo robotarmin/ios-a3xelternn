@@ -1,0 +1,79 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0467: GPU: per-profile geometry and fragment time every 5 s
+
+Boot 49 ran at 2-10 fps with 22-65 ms of GPU execution per CoreAnimation frame. Every 5 s the
+kernel logs the ten shader profiles that cost most (draws, vertex+tiler ms, fragment ms, worst
+draw) and the GPU busy share, so the next optimisation targets measured costs. Merged passes are
+logged as profile|0x10000.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTENativeQueue.inc b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+index 55ddaa5..9b2ada4 100644
+--- a/iokit/Kernel/arm/A5XELTENativeQueue.inc
++++ b/iokit/Kernel/arm/A5XELTENativeQueue.inc
+@@ -43,6 +43,40 @@ bool a5g3d_as1_native_span(A5G3DAS1Context *ctx,uint32_t slot,bool buffer,
+  * validated chain carries the preload (chain==1); any unexpected layout,
+  * non-finite or non-positive 1/W keeps the original bounds. a5fragbound=0
+  * disables it. */
++/* 0467: where the GPU time goes. Per profile: draws, geometry (vertex+tiler) and fragment
++ * time; one summary every 5 s with the ten profiles that cost most, and the busy share of
++ * the window. AS1 lock held by every caller. */
++struct A5ProfCost { uint32_t profile, draws; uint64_t geomNS, fragNS, maxNS; };
++static A5ProfCost a5_prof[48];
++static uint64_t a5_prof_since, a5_prof_busy;
++static void a5g3d_prof_add(uint32_t profile, uint32_t draws, uint64_t geomAbs, uint64_t fragAbs)
++{
++    uint64_t g=0,f=0; absolutetime_to_nanoseconds(geomAbs,&g); absolutetime_to_nanoseconds(fragAbs,&f);
++    unsigned i=0; while(i<48 && a5_prof[i].draws && a5_prof[i].profile!=profile) i++;
++    if(i==48){ i=0; for(unsigned j=1;j<48;j++) if(a5_prof[j].geomNS+a5_prof[j].fragNS<a5_prof[i].geomNS+a5_prof[i].fragNS) i=j;
++        a5_prof[i]=A5ProfCost{}; }
++    a5_prof[i].profile=profile; a5_prof[i].draws+=draws; a5_prof[i].geomNS+=g; a5_prof[i].fragNS+=f;
++    if(g+f>a5_prof[i].maxNS) a5_prof[i].maxNS=g+f;
++    a5_prof_busy+=g+f;
++    const uint64_t now=mach_absolute_time();
++    if(!a5_prof_since){ a5_prof_since=now; return; }
++    uint64_t win=0; absolutetime_to_nanoseconds(now-a5_prof_since,&win);
++    if(win<5000000000ULL) return;
++    char line[768]; int o=snprintf(line,sizeof(line),"A5XELTE G3D 0467 profile cost (%llu ms, GPU busy %llu%%):",
++        win/1000000ULL,a5_prof_busy*100ULL/win);
++    for(unsigned k=0;k<10;k++){
++        int best=-1; for(unsigned j=0;j<48;j++) if(a5_prof[j].draws && (best<0 ||
++            a5_prof[j].geomNS+a5_prof[j].fragNS>a5_prof[best].geomNS+a5_prof[best].fragNS)) best=(int)j;
++        if(best<0) break;
++        A5ProfCost &c=a5_prof[best];
++        if(o>0 && o<(int)sizeof(line)) o+=snprintf(line+o,sizeof(line)-o," p%u n=%u g=%llu f=%llu max=%llu",
++            c.profile,c.draws,c.geomNS/1000000ULL,c.fragNS/1000000ULL,c.maxNS/1000ULL);
++        c.draws=0;
++    }
++    IOLog("%s (ms; max in us)\n",line);
++    for(unsigned j=0;j<48;j++) a5_prof[j]=A5ProfCost{};
++    a5_prof_since=now; a5_prof_busy=0;
++}
+ static int a5_fragbound_mode=-1;
+ static uint64_t a5_fragbound_shrunk,a5_fragbound_full,a5_fragbound_tiles,a5_fragbound_kept;
+ static inline uint32_t a5fb_rd32(const uint8_t *b,uint32_t o){uint32_t v;memcpy(&v,b+o,4);return v;}
+@@ -225,10 +259,12 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_locked(A5G3DAS1Context *ctx,
+         chain==1?base+A5NativePreloadOffset:UINT32_MAX,true,true);
+     if (status==kAS1SubmitCompleted && chain==1)
+         a5g3d_native_fragment_bounds(ctx,r,base);
++    const uint64_t fragBegin=mach_absolute_time();   /* 0467 */
+     if (status==kAS1SubmitCompleted)
+         status=a5g3d_as1_run_job(ctx,gpu,0,base+r.fragmentOffset,out,
+             &out->fragmentFence,&started,0,200000,UINT32_MAX,true,true);
+     const uint64_t jobsEnd=mach_absolute_time();
++    if (status==kAS1SubmitCompleted) a5g3d_prof_add(r.profileID,1,fragBegin-admissionEnd,jobsEnd-fragBegin);
+     { uint64_t busy=0; absolutetime_to_nanoseconds(jobsEnd-admissionEnd,&busy); a5g3d_dvfs_busy(busy); }
+     if (status==kAS1SubmitCompleted && flushOutput)
+         for (uint32_t i=0;i<kAS1Slots;i++)
+@@ -457,9 +493,11 @@ static A5G3DAS1SubmitStatus a5g3d_as1_submit_native_pass_locked(A5G3DAS1Context*
+     n,rq[0].profileID,rq[n-1].profileID,x0,y0,x1,y1,a5_pass_runs+1,a5_pass_draws+n);
+   }
+  }
++ const uint64_t fragBegin=mach_absolute_time();   /* 0467 */
+  if(status==kAS1SubmitCompleted)
+   status=a5g3d_as1_run_job(ctx,gpu,0,f0,out,&out->fragmentFence,&started,0,200000,UINT32_MAX,true,true);
+  const uint64_t jobsEnd=mach_absolute_time();
++ if(status==kAS1SubmitCompleted) a5g3d_prof_add(rq[0].profileID|0x10000u,n,fragBegin-admissionEnd,jobsEnd-fragBegin);
+  {uint64_t busy=0;absolutetime_to_nanoseconds(jobsEnd-admissionEnd,&busy);a5g3d_dvfs_busy(busy);}
+  static unsigned costs;
+  if(++costs<=8||!(costs&255)||status!=kAS1SubmitCompleted){

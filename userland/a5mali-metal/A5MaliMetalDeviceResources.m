@@ -453,6 +453,45 @@ MTLSizeAndAlign A5MaliBGRA8TextureSizeAndAlign(MTLTextureDescriptor *d)
 }
 @end
 
+/* 0468: CPU-alias snapshots taken at commit. Boot 49: with the early "scheduled" (0459)
+ * QuartzCore reused or released Shared/no-copy memory before the backend read it during
+ * execution, and backboardd died in -readBytesForSubmission: (a read past an 80 KiB mapping).
+ * -commit now copies every Shared buffer the command buffer reads before reporting it
+ * scheduled; execution reads those copies through this per-thread table. */
+static __thread __unsafe_unretained NSMapTable *gA5SubmissionSnapshots;
+void A5MaliSetSubmissionSnapshots(NSMapTable *snapshots){gA5SubmissionSnapshots=snapshots;}
+static A5MaliSharedReadBuffer *sharedSourceOf(id resource)
+{
+    if([resource isKindOfClass:A5MaliSharedReadBuffer.class])return resource;
+    if([resource isKindOfClass:A5MaliMetalTexture.class]){
+        A5MaliPrivateBuffer *parent=[(A5MaliMetalTexture *)resource buffer];
+        if([parent isKindOfClass:A5MaliSharedReadBuffer.class])return (A5MaliSharedReadBuffer *)parent;
+    }
+    return nil;
+}
+NSMapTable *A5MaliSnapshotSharedReads(NSArray<NSDictionary *> *records,A5MaliDependencyTicket *ticket,NSUInteger limit,BOOL *safe)
+{
+    *safe=YES;
+    NSMapTable *table=[NSMapTable strongToStrongObjectsMapTable];
+    NSUInteger total=0;
+    for(NSDictionary *record in records){
+        A5MaliSharedReadBuffer *buffer=sharedSourceOf(record[@"resource"]);
+        if(!buffer||[table objectForKey:buffer])continue;
+        const NSUInteger access=[record[@"access"] unsignedIntegerValue];
+        /* GPU writes to it (this or an earlier command buffer): a commit-time copy is stale */
+        A5MaliStorageIdentity *storage=A5MaliStorageForResource(buffer);
+        if((access&A5MaliResourceAccessWrite)||!storage||
+            [A5MaliDependenciesForDevice(buffer.device) hasOtherWriterForStorage:storage except:ticket]||
+            !buffer.readyForRead||buffer.length>limit-total){*safe=NO;return nil;}
+        NSMutableData *copy=[NSMutableData dataWithLength:buffer.length];
+        if(!copy||[buffer a5TransferBytesWithoutWaiting:copy.mutableBytes offset:0
+            length:copy.length write:NO]!=KERN_SUCCESS){*safe=NO;return nil;}
+        total+=copy.length;
+        [table setObject:copy forKey:buffer];
+    }
+    return table;
+}
+
 @interface A5MaliSharedReadBuffer ()
 - (nullable instancetype)initSharedWithDevice:(A5MaliRestrictedDevice *)device
     length:(NSUInteger)length;
@@ -572,6 +611,10 @@ MTLSizeAndAlign A5MaliBGRA8TextureSizeAndAlign(MTLTextureDescriptor *d)
 {
     if (!bytes || !length || offset > _sharedLength || length > _sharedLength - offset)
         return kIOReturnBadArgument;
+    if(!write&&gA5SubmissionSnapshots){
+        NSData *copy=[gA5SubmissionSnapshots objectForKey:self];
+        if(copy&&copy.length>=offset+length){memcpy(bytes,(const uint8_t *)copy.bytes+offset,length);return KERN_SUCCESS;}
+    }
     [_sharedLock lock];
     if(atomic_load_explicit(&_sharedPurgeState,memory_order_acquire)!=MTLPurgeableStateNonVolatile){
         [_sharedLock unlock];return kIOReturnNotReady;}

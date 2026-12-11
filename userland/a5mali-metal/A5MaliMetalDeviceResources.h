@@ -129,6 +129,10 @@ BOOL A5MaliResourcesAlias(id a,id b);
 A5MaliStorageIdentity * _Nullable A5MaliStorageForResource(id resource);
 A5MaliResourceDependencies *A5MaliDependenciesForDevice(A5MaliRestrictedDevice *device);
 BOOL A5MaliResourceIsComplete(id resource);
+/* 0468: copies of the Shared buffers a command buffer reads (nil and *safe=NO when a copy at
+ * commit would be wrong or exceeds limit bytes); execution reads them on this thread */
+NSMapTable * _Nullable A5MaliSnapshotSharedReads(NSArray<NSDictionary *> *records,A5MaliDependencyTicket * _Nullable ticket,NSUInteger limit,BOOL *safe);
+void A5MaliSetSubmissionSnapshots(NSMapTable * _Nullable snapshots);
 void A5MaliWaitForResource(id resource,A5MaliResourceAccess access);
 
 /* Valid sizes describe driver allocations, not heap allocation support. */

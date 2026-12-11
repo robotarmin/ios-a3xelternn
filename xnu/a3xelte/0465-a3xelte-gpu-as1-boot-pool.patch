@@ -1,0 +1,219 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0465: GPU: contiguous AS1 tables, job region and tiler heap reserved once
+
+Boot 49: after backboardd restarted, every AS1 create scanned for 568 KiB and 2 MiB of contiguous
+memory (vm_page_find_contiguous failed 2646 times, ~100 ms per scan) and every command buffer
+failed with NoMemory, so the screen blinked. The tables, the job region and the 4 MiB tiler heap
+are now allocated at GPU service start and reused by every AS1 owner; a create while another
+client owns AS1 fails at once without allocating.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index 6d59de5..0625fd7 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -1301,6 +1301,8 @@ public:
+ 
+ OSDefineMetaClassAndStructors(A5XELTEGPU, IOService);
+ 
++void a5g3d_as1_reserve();   /* 0465, A5XELTEGPUAS1.cpp */
++
+ bool
+ A5XELTEGPU::start(IOService *provider)
+ {
+@@ -1346,6 +1348,8 @@ A5XELTEGPU::start(IOService *provider)
+         setProperty(kIOUserClientClassKey, "A5XELTEGPUUserClient");
+     registerService();
+     IOLog("A5XELTE G3D: resource service registered; GPU power unchanged; CPU display active\n");
++    if (enabled == 8)
++        a5g3d_as1_reserve();   /* 0465: contiguous AS1 pool while memory is unfragmented */
+     if (enabled >= 2) {
+         a5g3d_probe_existing_power(this, enabled, fTestMemory, fRuntimeGPU);
+     }
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index 8f5b6d0..1c3a95b 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -407,8 +407,7 @@ a5g3d_as1_tables_init(A5G3DAS1Context *ctx)
+             for (uint32_t table = 0; table < kAS1HeapTables; ++table)
+                 l2[(kAS1HeapVA >> 21) + table] = 0;
+             bzero(heapL3, kAS1HeapTables * kAS1Page);
+-            ctx->heap->release();
+-            ctx->heap = nullptr;
++            ctx->heap = nullptr;   /* 0465: the pool keeps it */
+             IOLog("A5XELTE G3D: 0458 tiler heap pages unusable; per-block heaps\n");
+         }
+     }
+@@ -496,70 +495,94 @@ a5g3d_as1_update(A5G3DAS1Context *ctx, bool disable)
+     return ok ? kAS1UpdateApplied : kAS1UpdateUncertain;
+ }
+ 
+-A5G3DAS1Context *
+-a5g3d_as1_create()
++/* 0465: the physically contiguous page tables (568 KiB) and job region (2 MiB), and the 4 MiB
++ * tiler heap, are allocated once, at GPU service start while memory is unfragmented, and reused
++ * by every AS1 owner. Boot 49: after backboardd restarted, vm_page_find_contiguous failed 2646
++ * times (~100 ms per scan, two per frame) and every command buffer failed with NoMemory: the
++ * screen blinked. A create while another client owns AS1 now fails at once without allocating. */
++static IOBufferMemoryDescriptor *gAS1PoolTables, *gAS1PoolJobs, *gAS1PoolHeap;
++static uint32_t gAS1PoolJobRegion;
++static bool gAS1PoolTried;
++
++static void
++a5g3d_as1_pool_fill_locked()
+ {
+-    IOLock *lock = a5g3d_as1_lock();
+-    if (!lock)
+-        return nullptr;
+-    A5G3DAS1Context *ctx = IONewZero(A5G3DAS1Context, 1);
+-    if (!ctx)
+-        return nullptr;
+-    ctx->tables = IOBufferMemoryDescriptor::withOptions(
+-        kIODirectionInOut | kIOMemoryPhysicallyContiguous,
+-        kAS1TableBytes, kAS1Page);
+-    /* 0458: shared tiler heap; a3gpu_heap=0 keeps the per-block 64 KiB heaps */
+-    {
+-        int heapOn = 1;
+-        PE_parse_boot_argn("a3gpu_heap", &heapOn, sizeof(heapOn));
+-        ctx->heap = heapOn ? IOBufferMemoryDescriptor::withOptions(
+-            kIODirectionInOut, kAS1HeapBytes, kAS1Page) : nullptr;
+-        if (ctx->heap &&
+-            ctx->heap->performOperation(kIOMemoryIncoherentIOFlush, 0, kAS1HeapBytes) != kIOReturnSuccess) {
+-            ctx->heap->release();
+-            ctx->heap = nullptr;
++    if (gAS1PoolTried)
++        return;
++    gAS1PoolTried = true;
++    gAS1PoolTables = IOBufferMemoryDescriptor::withOptions(
++        kIODirectionInOut | kIOMemoryPhysicallyContiguous, kAS1TableBytes, kAS1Page);
++    int heapOn = 1;
++    PE_parse_boot_argn("a3gpu_heap", &heapOn, sizeof(heapOn));
++    gAS1PoolHeap = heapOn ? IOBufferMemoryDescriptor::withOptions(
++        kIODirectionInOut, kAS1HeapBytes, kAS1Page) : nullptr;
++    if (gAS1PoolHeap) {
++        bzero(gAS1PoolHeap->getBytesNoCopy(), kAS1HeapBytes);
++        if (gAS1PoolHeap->performOperation(kIOMemoryIncoherentIOFlush, 0, kAS1HeapBytes) != kIOReturnSuccess) {
++            gAS1PoolHeap->release();
++            gAS1PoolHeap = nullptr;
+         }
+-        IOLog("A5XELTE G3D: 0458 tiler heap %s (%u KiB at GPU VA %#x)\n", ctx->heap ? "on" : "off",
+-            (unsigned)kAS1HeapBytes / 1024u, (unsigned)kAS1HeapVA);
+     }
+     /* 0442: eight job blocks for render-pass merging; one block (the old layout) if the
+      * contiguous 2 MiB is not available or a5pass=0. */
+-    ctx->jobRegion = a5g3d_as1_native_pass_wanted() ? kAS1JobRegion : kAS1JobBytes;
+-    ctx->jobs = IOBufferMemoryDescriptor::withOptions(
+-        kIODirectionInOut | kIOMemoryPhysicallyContiguous,
+-        ctx->jobRegion, kAS1Page);
+-    if (!ctx->jobs && ctx->jobRegion != kAS1JobBytes) {
++    gAS1PoolJobRegion = a5g3d_as1_native_pass_wanted() ? kAS1JobRegion : kAS1JobBytes;
++    gAS1PoolJobs = IOBufferMemoryDescriptor::withOptions(
++        kIODirectionInOut | kIOMemoryPhysicallyContiguous, gAS1PoolJobRegion, kAS1Page);
++    if (!gAS1PoolJobs && gAS1PoolJobRegion != kAS1JobBytes) {
+         IOLog("A5XELTE G3D pass: no contiguous %u KiB job region; one block, no pass merging\n",
+-            ctx->jobRegion / 1024u);
+-        ctx->jobRegion = kAS1JobBytes;
+-        ctx->jobs = IOBufferMemoryDescriptor::withOptions(
+-            kIODirectionInOut | kIOMemoryPhysicallyContiguous,
+-            kAS1JobBytes, kAS1Page);
+-    }
+-    if (ctx->jobs) {
+-        bzero(ctx->jobs->getBytesNoCopy(), ctx->jobRegion);
+-        /* 0449: no dirty CPU lines may stay behind in blocks the GPU writes (tiler heap,
+-         * polygon lists) once jobs are encoded in place and stored per block */
+-        (void)ctx->jobs->performOperation(kIOMemoryIncoherentIOStore, 0, ctx->jobRegion);
++            gAS1PoolJobRegion / 1024u);
++        gAS1PoolJobRegion = kAS1JobBytes;
++        gAS1PoolJobs = IOBufferMemoryDescriptor::withOptions(
++            kIODirectionInOut | kIOMemoryPhysicallyContiguous, kAS1JobBytes, kAS1Page);
+     }
+-    if (!ctx->tables || !ctx->jobs || !a5g3d_as1_tables_init(ctx)) {
+-        if (ctx->tables)
+-            ctx->tables->release();
+-        if (ctx->jobs)
+-            ctx->jobs->release();
+-        if (ctx->heap)
+-            ctx->heap->release();
+-        IODelete(ctx, A5G3DAS1Context, 1);
++    IOLog("A5XELTE G3D: 0465 AS1 pool reserved: tables %s, jobs %u KiB %s, tiler heap %s (%u KiB at GPU VA %#x)\n",
++        gAS1PoolTables ? "ok" : "FAILED", gAS1PoolJobRegion / 1024u, gAS1PoolJobs ? "ok" : "FAILED",
++        gAS1PoolHeap ? "on" : "off", (unsigned)kAS1HeapBytes / 1024u, (unsigned)kAS1HeapVA);
++}
++
++void
++a5g3d_as1_reserve()
++{
++    IOLock *lock = a5g3d_as1_lock();
++    if (!lock)
++        return;
++    IOLockLock(lock);
++    a5g3d_as1_pool_fill_locked();
++    IOLockUnlock(lock);
++}
++
++A5G3DAS1Context *
++a5g3d_as1_create()
++{
++    IOLock *lock = a5g3d_as1_lock();
++    if (!lock)
+         return nullptr;
+-    }
+     IOLockLock(lock);
+-    if (gAS1Owner) {
++    a5g3d_as1_pool_fill_locked();
++    if (gAS1Owner || !gAS1PoolTables || !gAS1PoolJobs) {
++        static unsigned refusals;
++        if (++refusals <= 4 || !(refusals & 1023))
++            IOLog("A5XELTE G3D: 0465 AS1 create refused (%s, %u times)\n",
++                gAS1Owner ? "owned by another client" : "no reserved pool", refusals);
+         IOLockUnlock(lock);
+-        ctx->tables->release();
+-        ctx->jobs->release();
+-        if (ctx->heap)
+-            ctx->heap->release();
++        return nullptr;
++    }
++    A5G3DAS1Context *ctx = IONewZero(A5G3DAS1Context, 1);
++    if (!ctx) {
++        IOLockUnlock(lock);
++        return nullptr;
++    }
++    ctx->tables = gAS1PoolTables;
++    ctx->jobs = gAS1PoolJobs;
++    ctx->heap = gAS1PoolHeap;
++    ctx->jobRegion = gAS1PoolJobRegion;
++    bzero(ctx->jobs->getBytesNoCopy(), ctx->jobRegion);
++    /* 0449: no dirty CPU lines may stay behind in blocks the GPU writes (tiler heap,
++     * polygon lists) once jobs are encoded in place and stored per block */
++    (void)ctx->jobs->performOperation(kIOMemoryIncoherentIOStore, 0, ctx->jobRegion);
++    if (!a5g3d_as1_tables_init(ctx)) {
+         IODelete(ctx, A5G3DAS1Context, 1);
++        IOLockUnlock(lock);
+         return nullptr;
+     }
+     gAS1Owner = ctx;
+@@ -1244,10 +1267,7 @@ a5g3d_as1_destroy(A5G3DAS1Context *ctx)
+     for (uint32_t i = 0; i < kAS1BufferSlots; ++i)
+         if (ctx->buffer[i])
+             ctx->buffer[i]->release();
+-    ctx->tables->release();
+-    ctx->jobs->release();
+-    if (ctx->heap)
+-        ctx->heap->release();
++    /* 0465: tables, job region and tiler heap stay in the pool for the next owner */
+     IODelete(ctx, A5G3DAS1Context, 1);
+     IOLockUnlock(lock);
+ }
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.h b/iokit/Kernel/arm/A5XELTEGPUAS1.h
+index c4c4d6b..eeac5ed 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.h
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.h
+@@ -12,6 +12,8 @@ struct A5G3DAS1Context;
+ /* Only one user client can own hardware AS1 at a time. Returned mappings
+  * are private to that client and have fixed, kernel-selected GPU VAs. */
+ A5G3DAS1Context *a5g3d_as1_create();
++/* 0465: reserve the contiguous AS1 pool now (GPU service start) */
++void a5g3d_as1_reserve();
+ /* Validate retained backing without reserving windows or touching GPU MMIO. */
+ bool a5g3d_as1_surface_backing_valid(SweetSurface *,uint32_t *mappedBytes);
+ bool a5g3d_as1_map(A5G3DAS1Context *, uint32_t slot, SweetSurface *,

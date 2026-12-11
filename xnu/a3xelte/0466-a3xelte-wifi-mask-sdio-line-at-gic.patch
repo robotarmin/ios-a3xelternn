@@ -1,0 +1,74 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0466: Wi-Fi: mask the SDIO line at the GIC outside idle
+
+Boot 49: 392702 interrupts in 10 s for 47 frames (0461 made it worse). CTRL INT_ENABLE, on for the
+interrupt path, also passes the IDMAC interrupts (IDINTEN 0x103 is needed for DMA, 0444), which
+INTMASK does not mask, so every DMA CMD53 kept the level line up. The handler now masks the SPI at
+the distributor (new a5xelte_irq_mask); w_idle clears IDSTS and unmasks it only while the service
+thread sleeps.
+
+---
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index a9e51a2..bff346a 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -60,6 +60,7 @@ extern void SweetNetworkStackStart(void);       /* iokit/Kernel/arm/SweetNetwork
+ extern void SweetIOKitDaemonStandIn(void);
+ extern void thread_set_thread_name(thread_t thread, const char *name);
+ extern bool a5xelte_irq_register(uint32_t intid, bool edge, void (*fn)(void *), void *arg);   /* pe_fiq.c */
++extern void a5xelte_irq_mask(uint32_t intid, bool masked);                                     /* pe_fiq.c, 0466 */
+ extern uint32_t a5xelte_irq_count(uint32_t intid);
+ extern uint32_t a5xelte_fast_opt(const char *name);
+ extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
+@@ -2811,9 +2812,14 @@ static int w_irq_ev;
+ static volatile bool w_irq_on;
+ static uint64_t w_irq_since, w_irq_frames0;
+ 
++/* 0466: boot 49, 392702 interrupts in 10 s for 47 frames. CTRL INT_ENABLE (on for this path)
++ * also passes the IDMAC interrupts (IDINTEN 0x103 is required for DMA, 0444), which INTMASK does
++ * not mask: every DMA CMD53 kept the level line up and the handler ran again at once. The handler
++ * masks the line at the GIC instead; w_idle unmasks it only while the service thread sleeps. */
+ static void
+ w_irq(__unused void *arg)
+ {
++	a5xelte_irq_mask(W_IRQ_INTID, true);
+ 	w_wr(w_mmc, M_INTMASK, 0);
+ 	thread_wakeup((event_t)&w_irq_ev);
+ }
+@@ -2853,8 +2859,12 @@ w_idle(unsigned ms)
+ 	clock_interval_to_deadline(ms, NSEC_PER_MSEC, &d);
+ 	(void)assert_wait_deadline(&w_irq_ev, THREAD_UNINT, d);
+ 	w_wr(w_mmc, M_RINTSTS, W_SDIO_INT);
++	w_wr(w_mmc, M_IDSTS, 0x3ffu);              /* 0466: no stale IDMAC status on the line */
+ 	w_wr(w_mmc, M_INTMASK, W_SDIO_INT);
++	a5xelte_irq_mask(W_IRQ_INTID, false);
+ 	thread_block(THREAD_CONTINUE_NULL);
++	a5xelte_irq_mask(W_IRQ_INTID, true);       /* 0466: masked while the thread works (DMA) */
++	w_wr(w_mmc, M_INTMASK, 0);
+ }
+ 
+ static void
+diff --git a/pexpert/arm/pe_fiq.c b/pexpert/arm/pe_fiq.c
+index 8641055..001fc2a 100644
+--- a/pexpert/arm/pe_fiq.c
++++ b/pexpert/arm/pe_fiq.c
+@@ -350,6 +350,19 @@ a5xelte_irq_dispatch(uint32_t intid)
+ 	return true;
+ }
+ 
++/* 0466: mask/unmask one SPI at the distributor (ICENABLER/ISENABLER: single-bit writes, no
++ * read-modify-write, safe from the handler) */
++void a5xelte_irq_mask(uint32_t intid, bool masked);
++void
++a5xelte_irq_mask(uint32_t intid, bool masked)
++{
++	if (!a5_gicd_base || intid < 32u || intid >= A5_IRQ_MAX) {
++		return;
++	}
++	a5_gic_write32(a5_gicd_base, (masked ? 0x180u : 0x100u) + (intid / 32u) * 4u, 1u << (intid % 32u));
++	__builtin_arm_dsb(DSB_SY);
++}
++
+ uint32_t
+ a5xelte_irq_count(uint32_t intid)
+ {
