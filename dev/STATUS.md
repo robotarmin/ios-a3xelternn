@@ -452,3 +452,20 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
   early "scheduled" with the fence, clear ABI check, misc encoder no longer zeroes the 64 KiB tiler heap per draw
   (0462); host test test_native_chain updated and passing locally. tools/a3xelte-blurdump.py tolerates cut lines.
   Next: ios-userland run -> regenerate payload (new 0464) -> one xnu.yml run -> boot 49 with the boot 45 cmdline.
+
+- Boot 49 (2026-12-11; plugin run 48740262607, xnu.yml run 48741215329, kernel 0464 sha256 59439a93…,
+  boot image out/b49/boot-a2-xnu.img sha256 5c82ca52…, boot 45 cmdline). Log hwlogs/live-boot49-*.txt.
+  Working on hardware: CPU 1495 MHz (0453), Wi-Fi joins in 718 ms, 0456 GPU job IRQ (14 ms job slept 13.97 ms),
+  0457 clock floor (800 MHz), 0458 4 MiB tiler heap, 0459 fence/early scheduled. No GPU faults.
+  Before the crash: 2-10 fps (peak 10.1), backboardd CBs 22-65 ms execute, a 3-draw pass 119 ms.
+  User report: screen blinks, unusable, at most ~1 fps.
+  Failures found:
+  1. backboardd SIGSEGV in -[A5MaliSharedReadBuffer readBytesForSubmission:] (sharedTransfer memcpy) from
+     encodeCompiledMiscDraw block_invoke_2 (buffer-texture snapshot, A5MaliMetalAPI.m ~1879); far = end of an
+     80 KiB mapping. The early "scheduled" (0459) lets QuartzCore release CPU-alias (Shared/no-copy) memory
+     before the backend snapshots it at execution. The old comment in -commit had warned about this half.
+  2. After the restart every CB fails e00002bd: vm_page_find_contiguous(num=142) (the 0x8e000 AS1 table
+     block, grown by 0458) and num=512 (2 MiB job region) fail 1816 times, ~100 ms per scan, so each frame
+     costs ~200 ms and errors -> blinking. Contiguous allocations must be reserved once at boot and reused.
+  3. Wi-Fi SDIO IRQ storm worse after 0461: 392702 interrupts in 10 s (boot 48: 49141). Acking INTSTATUS
+     does not drop the in-band DAT1 interrupt; w_idle re-arms immediately.
