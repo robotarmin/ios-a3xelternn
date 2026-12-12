@@ -123,7 +123,9 @@ int main(void)
     }});
     completed(entered);stillWaiting(done);[quarantine failTicket:failed];completed(done);
     assert(dependencyThrew&&![quarantine isCompleteForStorage:hostAlias]);
-    mustThrow(^{[quarantine waitForStorage:hostAlias access:A5MaliResourceAccessRead];});
+    /* 0475: a quarantined storage accessed from a framework callback must not
+     * abort the client; the CPU access is a best effort and the pages stay pinned. */
+    [quarantine waitForStorage:hostAlias access:A5MaliResourceAccessRead];
     mustThrow(^{(void)[quarantine beginCommand:other uses:@[use(hostAlias,A5MaliResourceAccessRead)]];});
     [quarantine finishTicket:failed];[quarantine failTicket:failed];
     assert(![quarantine isCompleteForStorage:host]);
@@ -131,7 +133,7 @@ int main(void)
     A5MaliDependencyTicket *unrelated=[quarantine beginCommand:other uses:@[use(hostAdjacent,A5MaliResourceAccessWrite)]];
     [quarantine waitForDependenciesAndMarkExecuting:unrelated];[quarantine finishTicket:unrelated];
     assert([quarantine isCompleteForStorage:hostAdjacent]);
-    mustThrow(^{[quarantine failTicket:unrelated];});
+    [quarantine failTicket:unrelated];   /* 0475: no abort on a completed ticket */
     __weak id failedCommand,failedOwner;
     @autoreleasepool {
         A5MaliResourceDependencies *lifetimeRegistry=[A5MaliResourceDependencies new];

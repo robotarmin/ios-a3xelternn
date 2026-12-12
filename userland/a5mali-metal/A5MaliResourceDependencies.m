@@ -1,10 +1,20 @@
 /* SPDX-License-Identifier: MIT */
 #import "A5MaliResourceDependencies.h"
 #include <limits.h>
+#include <stdio.h>
 
 enum { A5MaliMaxStorageSpans=64,A5MaliMaxPendingCommands=256,A5MaliMaxUses=4096 };
 static void invalid(NSString *reason)
 { [NSException raise:NSInvalidArgumentException format:@"%@",reason]; }
+/* 0475: framework callbacks (CoreAnimation's dealloc queue, the main run loop)
+ * are not places to throw: an uncaught exception there aborts the client. These
+ * are diagnostic lines, rate limited so a repeated frame cannot flood a serial
+ * console. */
+static void a5DependencyWarn(const char *what)
+{
+    static unsigned said;
+    if(__sync_fetch_and_add(&said,1)<12)fprintf(stderr,"A5XELTE Metal dependencies: %s\n",what);
+}
 static BOOL validKind(A5MaliStorageKind kind)
 { return kind>=A5MaliStorageUnknown&&kind<=A5MaliStorageAllocation; }
 A5MaliStorageSpan A5MaliMakeWholeStorageSpan(A5MaliStorageKind kind,uint64_t identity)
@@ -187,8 +197,12 @@ static BOOL usesConflict(NSArray<A5MaliResourceUse *> *a,NSArray<A5MaliResourceU
     [_condition lock];
     @try{
         [self checkTicket:ticket];if(ticket.failed)return;
-        if(ticket.terminal)
-            [NSException raise:NSInternalInconsistencyException format:@"completed GPU work cannot become quarantined"];
+        if(ticket.terminal){
+            /* 0475: a submission that finished concurrently must not abort the
+             * client from a dispatch completion block. */
+            a5DependencyWarn("completed GPU work could not become quarantined; kept complete");
+            return;
+        }
         retiredCommand=ticket.command;retiredEarlier=ticket.earlier;
         ticket.failed=YES;ticket.terminal=YES;ticket.executingThread=nil;
         ticket.command=nil;ticket.earlier=@[];
@@ -233,7 +247,12 @@ static BOOL usesConflict(NSArray<A5MaliResourceUse *> *a,NSArray<A5MaliResourceU
     A5MaliResourceUse *requested=[[A5MaliResourceUse alloc]initWithStorage:storage access:access];
     [_condition lock];
     @try{
-        [self rejectQuarantinedUses:@[requested]];
+        /* 0475: a CPU access (replaceRegion/getBytes/purge) must not abort the
+         * client because an earlier GPU submission was quarantined. Boot 51:
+         * SpringBoard and backboardd died with SIGABRT in CoreAnimation's
+         * mtl_dealloc/main-runloop paths after the GPU job fault quarantined
+         * their storage. The kernel still pins those pages; a CPU access is a
+         * best effort, not a fatal error. */
         NSMutableArray *snapshot=[NSMutableArray array];
         for(A5MaliDependencyTicket *ticket in _pending)
             if(usesConflict(@[requested],ticket.uses))[snapshot addObject:ticket];
@@ -249,9 +268,7 @@ static BOOL usesConflict(NSArray<A5MaliResourceUse *> *a,NSArray<A5MaliResourceU
             if(ticket.executingThread==NSThread.currentThread)
                 [NSException raise:NSInternalInconsistencyException format:@"active command cannot wait on its own storage"];
             [_condition wait];
-            [self rejectQuarantinedUses:@[requested]];
         }
-        [self rejectQuarantinedUses:@[requested]];
     }@finally{[_condition unlock];}
 }
 @end
