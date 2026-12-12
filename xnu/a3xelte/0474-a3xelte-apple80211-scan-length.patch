@@ -52,31 +52,3 @@ index fcaba68..3af9043 100644
  	if (asked->channel_count != 0 && asked->channel_count <= 64 && what->frequency_count == 0) {
  		error = EINVAL;                 /* (nothing of what is asked for is a channel of this radio's) */
  	} else {
-@@ -824,6 +829,27 @@ hakios_apple80211_ioctl(u_long command, void *data)
- 	}
- 	proc_selfname(who, sizeof(who));
- 	error = is_set ? set(request, what, sizeof(what)) : get(request);
-+	/* 0473: the two requests iOS 16 makes that the herolte/donor names do not cover, kept
-+	 * as evidence so they can be implemented: 383 (a set of 4104 bytes) and 387 (a get of
-+	 * 37 bytes) from configd. The first bytes of a set are shown (never a join's key: those
-+	 * are logged by set_join without the bytes). */
-+	if (error == EOPNOTSUPP && is_set && request->req_len != 0 && request->req_data != USER_ADDR_NULL &&
-+	    (request->req_type == 383 || request->req_type == 387)) {
-+		static unsigned unknown_said;
-+		if (unknown_said++ < 4) {
-+			uint8_t head[32];
-+			size_t n = request->req_len < sizeof(head) ? request->req_len : sizeof(head);
-+			if (copyin(request->req_data, head, n) == 0) {
-+				char bytes[3 * sizeof(head) + 1];
-+				unsigned o = 0;
-+				for (size_t i = 0; i < n; i++) {
-+					o += snprintf(bytes + o, sizeof(bytes) - o, "%02x", head[i]);
-+				}
-+				printf("apple80211: unknown set %d, %u bytes: first %zu %s\n", request->req_type,
-+				    request->req_len, n, bytes);
-+			}
-+		}
-+	}
- 	note(request, is_set, error);
- 	unsigned kind = request->req_type < 512 ? request->req_type : 511;
- 	bool important = kind == 10 || kind == 19 || kind == 20 || kind == 21 || kind == 22;
