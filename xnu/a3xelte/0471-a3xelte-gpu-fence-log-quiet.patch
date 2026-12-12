@@ -1,0 +1,38 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0471: one G3D fence line per draw only for the first 64, then every 4096th
+
+Every GPU submission logged a full fence line through IOLog (console ring and USB log),
+about two lines per draw and 1500 per boot. The 0467 five-second summary stays; the first
+64 fences (bring-up) and every 4096th are still said, every incomplete one always.
+a5g3dverbose=1 logs all of them again.
+
+---
+diff --git a/iokit/Kernel/arm/A5XELTEGPU.cpp b/iokit/Kernel/arm/A5XELTEGPU.cpp
+index 0625fd7..1634546 100644
+--- a/iokit/Kernel/arm/A5XELTEGPU.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPU.cpp
+@@ -885,9 +885,21 @@ a5g3d_queue_submit(IOService *service, vm_offset_t gpu,
+         completion->headerStatus = headerFlushed ? header[0] : 0xffffffffu;
+         completion->matchingWords = matchingWords;
+     }
+-    IOLog("A5XELTE G3D: fence=%llu slot=%u irq=%08x mmu=%08x gpu=%08x js=%08x state=%08x pending=%08x header=%08x pixels=%u/256 complete=%u\n",
+-        fence, slot, jobIRQ, mmuIRQ, gpuIRQ, slotStatus, jsState, pending,
+-        headerFlushed ? header[0] : 0xffffffffu, matchingWords, complete);
++    /* 0471: one line per draw competed with the 10 fps the UI had; the 0467 summary every
++     * 5 s is the one that matters. First 64 fences (bring-up), then every 4096th, and any
++     * incomplete one; a5g3dverbose=1 logs all. */
++    static int fenceLog = -1;
++    static unsigned fenceCount;
++    if (fenceLog < 0) {
++        fenceLog = 0;
++        PE_parse_boot_argn("a5g3dverbose", &fenceLog, sizeof(fenceLog));
++    }
++    fenceCount++;
++    if (fenceLog || fenceCount <= 64 || !(fenceCount & 4095) || !complete) {
++        IOLog("A5XELTE G3D: fence=%llu slot=%u irq=%08x mmu=%08x gpu=%08x js=%08x state=%08x pending=%08x header=%08x pixels=%u/256 complete=%u\n",
++            fence, slot, jobIRQ, mmuIRQ, gpuIRQ, slotStatus, jsState, pending,
++            headerFlushed ? header[0] : 0xffffffffu, matchingWords, complete);
++    }
+     static unsigned pollReports=0;
+     if(++pollReports<=8 || !(pollReports&255) || !complete){
+         uint64_t wallNS=0;absolutetime_to_nanoseconds(pollEnd-pollBegin,&wallNS);

@@ -495,3 +495,32 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
   out/a4/userdata-boot27.img) and embed every publication (--compiled-stage/--compiled-request);
   non-blocking pipeline compile (skip the layer until ready); rate-limit the AKS log and find why Spotlight
   polls device state; stop the widget relaunch loop.
+
+## Handoff 2026-12-12 (boot 51: frame pacing, 30 fps path, Wi-Fi evidence)
+Goal set by the owner: 30 fps on the full Metal SpringBoard, and a stable Wi-Fi link that can be
+chosen and joined from iOS. Boot 50 measured 9.9 fps on the settled home screen with backboardd
+command buffers of 11-14 ms for 10 draws and the GPU busy 1%: the limit is CPU/timer pacing, not
+the GPU. New patches (all opt-out boot args, plugin payload unchanged at 0468):
+- `0469` SweetFramebuffer: `mach_timer_coalescing_enabled = FALSE` (`a3fb_tcoal=1` keeps it) and
+  `IOMFBDisplayRefresh` at 120 Hz (`a3fb_cahz=N`, 0 leaves it out), ported from herolte 0323
+  (Scion/S9+). CoreAnimation timers are otherwise allowed to fire up to 100 ms late, which matches
+  boot 50's 100.8 ms frame interval exactly. Expect `A3XELTE FB: timer coalescing off; CoreAnimation told 120 Hz`.
+- `0470` sweet_sample: `A5XELTE TOP 10s:` lists the ten busiest processes every `a3top` seconds
+  (default 10, 0 off), and WidgetKit extensions are capped at `a3widgetcap=30` percent of one core
+  (herolte 0324) so the check-in-timeout relaunch loop cannot starve the window server.
+- `0471` GPU: the per-draw `A5XELTE G3D: fence=` line is said for the first 64 submissions, then
+  every 4096th (incomplete always; `a5g3dverbose=1` for all). The 0467 five-second summary stays.
+- `0472` AppleKeyStore: each caller/selector is said twice, then every 1024th (`a5akslog=1` for all);
+  Spotlight's selector-17 polling no longer writes tens of thousands of lines.
+- `0473` Wi-Fi/net: the first 24 BOOTP frames either way (ports 67/68, op, offered address) and every
+  change of en0's IPv4 address are logged (`a3netdhcp=0` off). Apple80211 sets of type 383 (4104
+  bytes) and gets of 387 (37 bytes) from configd, refused by the donor table, are recorded with the
+  first bytes of a set so they can be identified. Boot 50 did join `Telekom-5201e6` in 763 ms and
+  bring en0 up; DHCP/IP was not visible in the log.
+Boot 51 cmdline (out/b51) = boot 50 minus `sweetsample=... a5uidiag=1 a3fbdump=60 a5fb_perf=1`.
+The dynamic shader cache from boot 50 (`/private/var/tmp/a5mali-shader-compiled`) stays valid
+because the payload is unchanged, so boot 51 should not repeat the 40 s `fixed_frag_lph_cph`
+compile. Untouched: USERDATA p23, SYSTEM p20, RECOVERY p11, EFS. Only BOOT p10 is written.
+Build: xnu.yml on branch `dev` with 0469-0473; no ios-userland run. Open after boot 51: TOP's top
+consumer, whether DHCP gets an address (`net: en0 IPv4 ...`), the first `A5XELTE FB:` swap rate,
+and whether Settings lists and joins networks (wifid's scan/join requests and 383/387 contents).

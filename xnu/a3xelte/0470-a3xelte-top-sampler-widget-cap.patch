@@ -1,0 +1,195 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0470: per-process CPU top every 10 s; 30% cap on widget extensions
+
+Boot 50 ran at 10 fps with the GPU idle; which process spends the CPU was unknown, and
+widget extensions were killed for check-in timeout and relaunched in a loop. Every a3top
+seconds (default 10, 0 off) the ten processes that used the most CPU are logged
+(A5XELTE TOP 10s: ... | all N% of 400%). WidgetKit extensions (name contains Widge) get a
+per-task CPU share, a3widgetcap=30 percent of one core by default (0 off), so they run and
+draw at a fixed cost instead of starving the window server (herolte 0324). The existing
+sweetsample/a5uidiag thread sampler is unchanged and still off unless asked for.
+
+---
+diff --git a/bsd/dev/sweet_sample.c b/bsd/dev/sweet_sample.c
+index f61dc53..a20cba3 100644
+--- a/bsd/dev/sweet_sample.c
++++ b/bsd/dev/sweet_sample.c
+@@ -23,14 +23,51 @@
+ #include <sys/systm.h>
+ #include <sys/proc.h>
+ #include <sys/proc_internal.h>
++#include <mach/task.h>
++#include <mach/task_info.h>
+ #include <kern/task.h>
+ #include <kern/thread.h>
++#include <kern/clock.h>
+ #include <pexpert/pexpert.h>
+ 
+ extern task_t proc_task(proc_t);
+ extern int hz;
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ extern void thread_terminate_self(void);
++
++/*
++ * 0470: a WidgetKit extension that cannot check in keeps being relaunched, and each
++ * relaunch renders its SwiftUI graph again: the herolte port measured five widgets at
++ * ~60% of a core each, the cores the window server needed. A per-task CPU share lets
++ * the extension run and draw at a fixed cost instead of starving the UI. Boot arg
++ * a3widgetcap=N (percent of one core, default 30, 0 off).
++ */
++#define A3_RUSE_THROTTLE 0x01           /* TASK_POLICY_RESOURCE_ATTRIBUTE_THROTTLE */
++extern int proc_set_task_ruse_cpu(task_t task, uint16_t policy, uint8_t percentage, uint64_t interval,
++    uint64_t deadline, int cpumon_entitled);
++
++static void
++a3_widget_cap(task_t task, const char *name)
++{
++	static int percent = -1;
++	static unsigned told;
++
++	if (percent < 0) {
++		percent = 30;
++		PE_parse_boot_argn("a3widgetcap", &percent, sizeof(percent));
++	}
++	bool widget = false;
++	for (const char *c = name; *c != '\0' && !widget; c++) {
++		widget = strncmp(c, "Widge", 5) == 0;
++	}
++	if (percent <= 0 || percent > 100 || !widget) {
++		return;
++	}
++	int err = proc_set_task_ruse_cpu(task, A3_RUSE_THROTTLE, (uint8_t)percent, 0, 0, 1);
++	if (told++ < 24) {
++		printf("A5XELTE CAP: %s limited to %d%% of a core: %d\n", name, percent, err);
++	}
++}
+ #endif
+ extern void sweet_sample_start(void);
+ 
+@@ -106,6 +143,104 @@ sweet_sample_thread(__unused void *arg, __unused wait_result_t wr)
+ #endif
+ }
+ 
++/*
++ * 0470: every a3top seconds (default 10, 0 off), the processes that used the most CPU
++ * in that interval: "A5XELTE TOP 10s: SpringBoard 92% backboardd 40% ..." (100% is one
++ * core). Boot 50 ran at 9.9 fps with the GPU busy 1% and the CPU at 1500 MHz; this says
++ * which process spends the other 99%. Widget extensions are also capped here.
++ */
++#define A3_TOP_PROCS 512
++static struct { int pid; uint64_t abs; char name[20]; uint64_t delta; } a3_top[A3_TOP_PROCS];
++static unsigned a3_top_n;
++static uint64_t a3_top_gen;
++
++static int
++a3_top_proc(proc_t p, __unused void *arg)
++{
++	task_t task = proc_task(p);
++	if (task == TASK_NULL) {
++		return PROC_RETURNED;
++	}
++	task_absolutetime_info_data_t ti;
++	mach_msg_type_number_t count = TASK_ABSOLUTETIME_INFO_COUNT;
++	if (task_info(task, TASK_ABSOLUTETIME_INFO, (task_info_t)&ti, &count) != KERN_SUCCESS) {
++		return PROC_RETURNED;
++	}
++	uint64_t abs = ti.total_user + ti.total_system + ti.threads_user + ti.threads_system;
++	int pid = proc_pid(p);
++	unsigned i = 0;
++	while (i < a3_top_n && a3_top[i].pid != pid) {
++		i++;
++	}
++	if (i == a3_top_n) {
++		if (a3_top_n == A3_TOP_PROCS) {
++			return PROC_RETURNED;
++		}
++		a3_top_n++;
++		a3_top[i].pid = pid;
++		a3_top[i].abs = abs;            /* first sight: no delta yet */
++		proc_name(pid, a3_top[i].name, sizeof(a3_top[i].name));
++	}
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	a3_widget_cap(task, a3_top[i].name);
++#endif
++	a3_top[i].delta = abs > a3_top[i].abs ? abs - a3_top[i].abs : 0;
++	a3_top[i].abs = abs;
++	return PROC_RETURNED;
++}
++
++static void
++a3_top_thread(__unused void *arg, __unused wait_result_t wr)
++{
++	static int chan;
++	int interval = 10;
++	if (!PE_parse_boot_argn("a3top", &interval, sizeof(interval))) {
++		interval = 10;
++	}
++	if (interval <= 0) {
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++		thread_terminate_self();
++#endif
++		return;
++	}
++	printf("A5XELTE TOP: every %d s, ten busiest processes; widget cap from a3widgetcap\n", interval);
++	for (;;) {
++		(void)tsleep(&chan, PZERO, "a3top", interval * hz);
++		for (unsigned i = 0; i < a3_top_n; i++) {
++			a3_top[i].delta = 0;
++		}
++		proc_iterate(PROC_ALLPROCLIST, a3_top_proc, NULL, NULL, NULL);
++		if (a3_top_gen++ == 0) {
++			continue;               /* the first pass only takes the baseline */
++		}
++		char line[512];
++		int len = snprintf(line, sizeof(line), "A5XELTE TOP %ds:", interval);
++		uint64_t total = 0;
++		for (unsigned i = 0; i < a3_top_n; i++) {
++			total += a3_top[i].delta;
++		}
++		for (int k = 0; k < 10 && len < (int)sizeof(line) - 40; k++) {
++			unsigned best = A3_TOP_PROCS;
++			for (unsigned i = 0; i < a3_top_n; i++) {
++				if (a3_top[i].delta && (best == A3_TOP_PROCS || a3_top[i].delta > a3_top[best].delta)) {
++					best = i;
++				}
++			}
++			if (best == A3_TOP_PROCS) {
++				break;
++			}
++			uint64_t ns = 0;
++			absolutetime_to_nanoseconds(a3_top[best].delta, &ns);
++			len += snprintf(line + len, sizeof(line) - len, " %s %llu%%", a3_top[best].name,
++			    ns / ((uint64_t)interval * 10000000ull));
++			a3_top[best].delta = 0;
++		}
++		uint64_t tns = 0;
++		absolutetime_to_nanoseconds(total, &tns);
++		printf("%s | all %llu%% of 400%%\n", line, tns / ((uint64_t)interval * 10000000ull));
++	}
++}
++
+ void
+ sweet_sample_start(void)
+ {
+@@ -113,12 +248,20 @@ sweet_sample_start(void)
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 	int enabled = 0;
+ 	PE_parse_boot_argn("a5uidiag", &enabled, sizeof(enabled));
+-	if (!enabled) return;
++	if (!enabled) {
++		if (kernel_thread_start(a3_top_thread, NULL, &thread) == KERN_SUCCESS) {
++			thread_deallocate(thread);
++		}
++		return;
++	}
+ 	printf("A5XELTE UI diag: sampler enabled; delay=90 interval=60 rounds=32 threads=32 server_threads=16 split_stack=1 best_effort=1\n");
+ #endif
+ 	if (kernel_thread_start(sweet_sample_thread, NULL, &thread) == KERN_SUCCESS) {
+ 		thread_deallocate(thread);
+ 	}
++	if (kernel_thread_start(a3_top_thread, NULL, &thread) == KERN_SUCCESS) {
++		thread_deallocate(thread);
++	}
+ }
+ 
+ #endif /* ARM64_BOARD_CONFIG_SWEET || ARM64_BOARD_CONFIG_A5XELTE */

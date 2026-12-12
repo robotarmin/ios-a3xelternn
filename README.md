@@ -4,8 +4,9 @@ iOS 16.7.16 running on a Samsung Galaxy A3 2016 (SM-A310F). Experimental.
 
 ![demo](media/demo.gif)
 
-**Works:** boots to the lock and home screen, touch, all four buttons.
-**Not yet:** GPU acceleration (in progress), Wi-Fi, cellular, sound, camera. It is slow.
+**Works:** boots to the lock and home screen, touch, all four buttons, GPU-accelerated drawing
+(Mali-T720), Wi-Fi association (IP configuration still in progress).
+**Not yet:** stable Wi-Fi/IP setup, cellular, sound, camera. It is slow.
 
 > This replaces Android on the phone. You need TWRP and a full backup. Only use a phone you can afford to lose.
 

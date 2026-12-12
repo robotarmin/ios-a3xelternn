@@ -289,3 +289,8 @@ xnu/a3xelte/0465-a3xelte-gpu-as1-boot-pool.patch
 xnu/a3xelte/0466-a3xelte-wifi-mask-sdio-line-at-gic.patch
 xnu/a3xelte/0467-a3xelte-gpu-profile-cost-summary.patch
 xnu/a3xelte/0468-a3xelte-metal-payload-shared-snapshots.patch
+xnu/a3xelte/0469-a3xelte-fb-timer-coalescing-refresh.patch
+xnu/a3xelte/0470-a3xelte-top-sampler-widget-cap.patch
+xnu/a3xelte/0471-a3xelte-gpu-fence-log-quiet.patch
+xnu/a3xelte/0472-a3xelte-aks-log-rate-limit.patch
+xnu/a3xelte/0473-a3xelte-wifi-dhcp-evidence.patch

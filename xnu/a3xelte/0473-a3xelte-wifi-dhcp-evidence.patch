@@ -1,0 +1,167 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0473: Wi-Fi: DHCP and IPv4 evidence, unknown Apple80211 sets
+
+Boot 50 connected to the standing network (WPA2 4-way, keys, en0 link up) but the log did
+not say whether configd's DHCP client got an address, so whether the network is usable from
+iOS is not known. The first 24 BOOTP frames either way (ports 67/68, bootp op, offered
+address) and every change of en0's IPv4 address are now logged (a3netdhcp=0 off). The two
+requests iOS 16 makes that the donor names do not cover (set 383, get 387 from configd) are
+recorded with the first bytes of a set, so the next boot identifies them instead of guessing.
+
+---
+diff --git a/bsd/dev/sweet_apple80211.c b/bsd/dev/sweet_apple80211.c
+index fcaba68..8344fd0 100644
+--- a/bsd/dev/sweet_apple80211.c
++++ b/bsd/dev/sweet_apple80211.c
+@@ -824,6 +824,27 @@ hakios_apple80211_ioctl(u_long command, void *data)
+ 	}
+ 	proc_selfname(who, sizeof(who));
+ 	error = is_set ? set(request, what, sizeof(what)) : get(request);
++	/* 0473: the two requests iOS 16 makes that the herolte/donor names do not cover, kept
++	 * as evidence so they can be implemented: 383 (a set of 4104 bytes) and 387 (a get of
++	 * 37 bytes) from configd. The first bytes of a set are shown (never a join's key: those
++	 * are logged by set_join without the bytes). */
++	if (error == EOPNOTSUPP && is_set && request->req_len != 0 && request->req_data != USER_ADDR_NULL &&
++	    (request->req_type == 383 || request->req_type == 387)) {
++		static unsigned unknown_said;
++		if (unknown_said++ < 4) {
++			uint8_t head[32];
++			size_t n = request->req_len < sizeof(head) ? request->req_len : sizeof(head);
++			if (copyin(request->req_data, head, n) == 0) {
++				char bytes[3 * sizeof(head) + 1];
++				unsigned o = 0;
++				for (size_t i = 0; i < n; i++) {
++					o += snprintf(bytes + o, sizeof(bytes) - o, "%02x", head[i]);
++				}
++				printf("apple80211: unknown set %d, %u bytes: first %zu %s\n", request->req_type,
++				    request->req_len, n, bytes);
++			}
++		}
++	}
+ 	note(request, is_set, error);
+ 	unsigned kind = request->req_type < 512 ? request->req_type : 511;
+ 	bool important = kind == 10 || kind == 19 || kind == 20 || kind == 21 || kind == 22;
+diff --git a/bsd/dev/sweet_net.c b/bsd/dev/sweet_net.c
+index 49a9c8a..5402bd3 100644
+--- a/bsd/dev/sweet_net.c
++++ b/bsd/dev/sweet_net.c
+@@ -50,6 +50,7 @@ struct net_if {
+ 	const struct hakios_net_link *link;
+ 	bool            up;             /* the link says frames can pass */
+ 	ifnet_t         ifp;
++	uint32_t        ip;             /* 0473: the last IPv4 address said in the log */
+ 	lck_mtx_t       tx_lock;        /* one frame at a time to the link */
+ 	/* What has gone through: said once a minute while anything moves. */
+ 	struct {
+@@ -79,6 +80,38 @@ net_if_unit(unsigned unit)
+  */
+ #define NAMES_MAX       3000
+ static uint32_t net_trace, net_names;
++static uint32_t net_dhcp = 1, net_dhcp_said, net_dhcp_copied;
++
++/* 0473: is DHCP getting anywhere? The first 24 BOOTP frames either way, with the ports,
++ * the bootp op (1 request, 2 reply) and the address the server offered. */
++static void
++trace_dhcp(const char *way, const uint8_t *frame, size_t length)
++{
++	const uint8_t *ip, *l4;
++	uint16_t sp, dp;
++
++	if (net_dhcp == 0 || net_dhcp_said >= 24 || length < ETHER_HDR_LEN + 28 ||
++	    (uint16_t)(frame[12] << 8 | frame[13]) != ETHERTYPE_IP) {
++		return;
++	}
++	ip = frame + ETHER_HDR_LEN;
++	if (ip[9] != IPPROTO_UDP) {
++		return;
++	}
++	l4 = ip + 4 * (ip[0] & 0xf);
++	if (l4 + 8 + 20 > frame + length) {
++		return;
++	}
++	sp = (uint16_t)(l4[0] << 8 | l4[1]);
++	dp = (uint16_t)(l4[2] << 8 | l4[3]);
++	if (!((sp == 68 && dp == 67) || (sp == 67 && dp == 68))) {
++		return;
++	}
++	net_dhcp_said++;
++	printf("net: DHCP %s %zu bytes: %u.%u.%u.%u:%u -> %u.%u.%u.%u:%u op %u yiaddr %u.%u.%u.%u\n", way, length,
++	    ip[12], ip[13], ip[14], ip[15], sp, ip[16], ip[17], ip[18], ip[19], dp, l4[8],
++	    l4[8 + 16], l4[8 + 17], l4[8 + 18], l4[8 + 19]);
++}
+ 
+ static void
+ trace_frame(const char *way, const uint8_t *frame, size_t length, size_t whole)
+@@ -153,6 +186,14 @@ net_output(ifnet_t ifp, mbuf_t packet)
+ 	bool sent = false;
+ 
+ 	if (length <= HAKIOS_NET_FRAME_MAX && n->up) {
++		uint8_t start[64];
++		size_t have = length < sizeof(start) ? length : sizeof(start);
++		/* only the first frames of a boot: a BOOTP frame is early, and the copy is not
++		 * wanted on every packet of a working network */
++		if (net_dhcp && net_dhcp_said < 24 && net_dhcp_copied++ < 400 &&
++		    mbuf_copydata(packet, 0, have, start) == 0) {
++			trace_dhcp("out", start, have);
++		}
+ 		bpf_tap_out(ifp, DLT_EN10MB, packet, NULL, 0);
+ 		trace_packet(packet, length);
+ 		lck_mtx_lock(&n->tx_lock);
+@@ -184,6 +225,7 @@ hakios_net_input_unit(unsigned unit, const uint8_t *frame, size_t length)
+ 	if (n == NULL) {
+ 		return;
+ 	}
++	trace_dhcp("in ", frame, length);
+ 	trace_frame("in ", frame, length, length);
+ 	if (length < ETHER_HDR_LEN || length > HAKIOS_NET_FRAME_MAX || mbuf_allocpacket(MBUF_DONTWAIT, length, &chunks, &packet) != 0) {
+ 		n->count.dropped_in++;
+@@ -313,6 +355,32 @@ hakios_net_link_state(bool up)
+ 	hakios_net_link_state_unit(0, up);
+ }
+ 
++/* 0473: the interface's IPv4 address, said when it appears and when it changes (configd's
++ * DHCP client sets it through the ordinary socket layer). */
++static void
++net_log_ipv4(struct net_if *n)
++{
++	ifaddr_t *list = NULL;
++	struct sockaddr_in sin;
++
++	if (ifnet_get_address_list(n->ifp, &list) != 0 || list == NULL) {
++		return;
++	}
++	for (unsigned i = 0; list[i] != NULL; i++) {
++		if (ifaddr_address_family(list[i]) != AF_INET) {
++			continue;
++		}
++		memset(&sin, 0, sizeof(sin));
++		if (ifaddr_address(list[i], (struct sockaddr *)&sin, sizeof(sin)) == 0 &&
++		    sin.sin_addr.s_addr != n->ip) {
++			n->ip = sin.sin_addr.s_addr;
++			const uint8_t *a = (const uint8_t *)&sin.sin_addr.s_addr;
++			printf("net: en%u IPv4 %u.%u.%u.%u\n", n->unit, a[0], a[1], a[2], a[3]);
++		}
++	}
++	ifnet_free_address_list(list);
++}
++
+ /* The interface's own thread: for a link that wants to be asked, and for the minute's line in the log. */
+ static void
+ net_thread(void *parameter, __unused wait_result_t result)
+@@ -323,6 +391,9 @@ net_thread(void *parameter, __unused wait_result_t result)
+ 
+ 	for (unsigned tick = 1;; tick++) {
+ 		quiet = n->link->poll != NULL && n->link->poll() ? 0 : quiet + 1;
++		if (tick % 2048 == 0) {
++			net_log_ipv4(n);
++		}
+ 		/* about once a minute, if anything has moved since */
+ 		total = n->count.sent + n->count.received + n->count.dropped_out + n->count.dropped_in;
+ 		if (tick % 8192 == 0 && total != said) {
+@@ -430,5 +501,6 @@ hakios_net_init(void)
+ {
+ 	PE_parse_boot_argn("net_trace", &net_trace, sizeof(net_trace));
+ 	PE_parse_boot_argn("net_names", &net_names, sizeof(net_names));
++	PE_parse_boot_argn("a3netdhcp", &net_dhcp, sizeof(net_dhcp));
+ }
+ #endif /* ARM64_BOARD_CONFIG_SWEET || ARM64_BOARD_CONFIG_HEROLTE */
