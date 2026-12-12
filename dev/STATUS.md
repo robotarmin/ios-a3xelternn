@@ -309,3 +309,16 @@ the Metal line.
   p10. The phone USERDATA must go back to the pre-Metal state first: `out/a4/userdata-boot27.img`
   (15.2 GiB, sha256 `a89c610e02108196…`). Confirm it carries the boot 27b poster fix before
   writing; the USERDATA now on the phone is the Metal-era one (boot 51/52, compiled shader cache).
+
+## Boot 53 (2026-12-12): first pre-Metal boot with the ported stack
+- Kernel run 49033802335 green in 17m12s (commit `5faa4b9`, no-brew CI); kernel sha256
+  `c4dc0daf724fde45d0a781f5b1da42eaf0616f5c7ac5b042bdc3a92699f144a8`.
+- Boot image `out/b53/boot-a2-xnu.img` sha256 `f0007167fdcd48497e81ab9ea57539449095aa1b9dba24f20351208229f57cc2`,
+  built with the boot 27/27b cmdline (`out/b24-cmdline.txt`; Wi-Fi firmware/NVRAM/MAC embedded).
+  BOOT p10 flashed from TWRP and read back: hash matches.
+- Rebooted; the phone left TWRP and the kernel's CDC-ECM interface enumerated
+  (`enp0s20f0u2u2u1`), so the new kernel is alive. Live capture:
+  `hwlogs/live-boot53-20261212-234024.txt`.
+- USERDATA is the verified boot 27b image; its LaunchServices csstores are renamed
+  `.bak-boot27`, so this first boot rebuilds LaunchServices (~17-20 min) before the
+  home screen. PosterBoard's data store is renamed too (boot 27b poster fix).
