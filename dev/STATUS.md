@@ -524,3 +524,8 @@ compile. Untouched: USERDATA p23, SYSTEM p20, RECOVERY p11, EFS. Only BOOT p10 i
 Build: xnu.yml on branch `dev` with 0469-0473; no ios-userland run. Open after boot 51: TOP's top
 consumer, whether DHCP gets an address (`net: en0 IPv4 ...`), the first `A5XELTE FB:` swap rate,
 and whether Settings lists and joins networks (wifid's scan/join requests and 383/387 contents).
+Boot 51 built 2026-12-12: xnu.yml run 49023073956 on `dev` (0469-0474, 291 patches) green,
+kernel sha256 `ce35bba2…`, image `out/b51/boot-a2-xnu.img` sha256 `c5e3691e…` (27,688,976 bytes,
+cmdline in `out/b51/cmdline.txt`). Not flashed yet. Check after boot: `A3XELTE FB: timer coalescing off;
+CoreAnimation told 120 Hz`, the first `A5XELTE FB: swaps=… elapsed_ms=…` rate, `A5XELTE TOP 10s:` and
+`A5XELTE CAP:` lines, `net: en0 IPv4 …` / `net: DHCP …`, and wifid's scan/join lines for Settings.
