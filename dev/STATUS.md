@@ -564,10 +564,54 @@ line, the first `A5XELTE FB:` rate with Spotlight capped, the `scan request 383`
 `net: DHCP in` / `net_trace` RX line.
 Boot 52 built 2026-12-12: xnu.yml run 49027770893 on `dev` (0475, 292 patches) green, kernel
 sha256 `c36693ad…`, image `out/b52/boot-a2-xnu.img` sha256 `db239b9c…` (27,688,976 bytes; cmdline
-in `out/b52/cmdline.txt`). **Not flashed:** the phone dropped off USB while the image was built
-(TWRP had reported vbat 3.14 V / gauge 0% before the pull finished); reconnect/charge it and boot
-TWRP to flash. The plugin fix is in `dev` (ios-userland run 49027806253 green) but its payload is
-not in this kernel; the next payload rebuild (0468 -> 0476) carries it.
+in `out/b52/cmdline.txt`). It was flashed the same day (BOOT p10 write + readback `db239b9c…`) after
+the phone came back on USB; the build itself ran while the phone was off USB (TWRP had reported
+vbat 3.14 V / gauge 0% before the pull finished). The plugin fix is in `dev` (ios-userland run
+49027806253 green) but its payload is not in this kernel; the next payload rebuild (0468 -> 0476)
+carries it.
 Boot 52 flashed 2026-12-12 (BOOT p10 write + readback `db239b9c…`; phone back on USB, battery
 33% / 3.98 V charging). The USB console capture is waiting for the next boot
 (`hwlogs/live-boot52-*.txt`); only BOOT p10 was written.
+
+## Handoff 2026-12-12 (stop after flashing boot 52)
+
+**State:** boot 52 (0475) is written to BOOT p10 and read back (`db239b9c…`); the phone was left
+rebooting/off ADB after the flash, with `tools/a3xelte-usblog.sh boot52` waiting for its CDC-ECM
+interface. No boot 52 log exists yet. Only BOOT p10 was written; USERDATA p23, SYSTEM p20,
+RECOVERY p11 and EFS p3 were untouched. Repo HEAD `634b4c3` (then the handoff commit).
+
+**Boot 51 finding (on hardware, from the on-phone `.ips`):** both `backboardd` (CoreAnimation
+`mtl_dealloc` queue) and `SpringBoard` (main run loop) died with SIGABRT after an uncaught
+`NSInternalInconsistencyException: storage quarantined after failed GPU work`. The GPU had returned
+status 5 for a 4-draw pass while its fragment job was still finishing (`job-still-active`,
+`js_status=0x51`); the queue was poisoned for the boot and the plugin quarantined the surface.
+The trigger is the 10 ms job-slot idle wait (fragment jobs reach 62.7 ms).
+
+**Boot 52 contains (code written, not yet observed):** 0475 = 100 ms idle wait + accept a late
+job whose header is complete; `set 383` runs a full-channel scan and logs its 4-KiB plist once;
+DHCP trace cap 64; `a3spotcap=10` Spotlight cap; `net_trace=64`. The plugin's non-fatal
+quarantine change is in `dev` (ios-userland run 49027806253 green) but **not** in boot 52's
+payload.
+
+**Next, in order:**
+1. Reboot into boot 52 and capture (`sh tools/a3xelte-usblog.sh boot52`). Check: no
+   `uncertain job (status 5)` and no `CRASH SpringBoard/backboardd`; `A5XELTE FB: swaps=…`
+   rate with Spotlight capped; `scan request 383: … plist:` text; `net: DHCP in` or
+   `net_trace` RX lines. Owner report needed: does Settings list networks and does Wi-Fi get a
+   192.168.0.x address?
+2. If the SIGABRT returns, build payload 0476 from the ios-userland artifact of run
+   49027806253 (the plugin change in `A5MaliResourceDependencies.m`), apply it over 0468, run
+   xnu.yml and flash. The payload inputs are in `out/payload-inputs` (git-ignored).
+3. Wi-Fi if DHCP still has no reply: the `net_trace` RX list says whether the router answers at
+   all, whether frames are VLAN-tagged (0x8100), or only unicast arrives (then the GTK/broadcast
+   path is suspect; the GTK unwrap is in `w_eapol`/`w_aes_unwrap`). 383's plist text identifies
+   the scan keys; if Settings still does not list networks, implement get 387 and the results
+   path next.
+4. FPS: 0469 did not lift the settled 9.3-10 fps (timer coalescing was already off in boot 51).
+   The 24 fps window there was CPU presentation after the GPU queue died, not a GPU result.
+   Boot 52's Spotlight cap is the first lever; if still ~10 fps, measure the 65-90 ms present
+   waits and the CA display-link rate (`IOMFBDisplayRefresh`) rather than the GPU copy (2.7 ms).
+
+**Private artifacts (never in git):** `out/a4/userdata-boot51.img` (pulled read only, includes
+the `.ips` crash reports) and `out/b52/`; the live boot logs under `hwlogs/` stay untracked as in
+previous sessions.
