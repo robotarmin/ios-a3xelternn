@@ -1,0 +1,240 @@
+From: robertarmin
+Subject: [PATCH] a3xelte 0475: accept a late GPU job, 383 scan request, DHCP/RX evidence, Spotlight cap
+
+Boot 51 died ~10 s after the home screen: a 4-draw pass was called a fault
+(status 5) while its fragment job was still finishing. The kernel then poisoned
+the GPU queue for the rest of the boot, the plugin quarantined the written
+surface, and SpringBoard/backboardd aborted with an uncaught
+NSInternalInconsistencyException ("storage quarantined after failed GPU work")
+in CoreAnimation's main-runloop and mtl_dealloc paths (the on-phone .ips files).
+
+- The job-slot idle wait after a completion IRQ was 10 ms; a heavy fragment job
+  (profile 66138 reached 62 ms) is not idle yet and was called a fault. Wait
+  100 ms, and if the slot is still busy, accept the job when its header says
+  complete and there is no terminal fault bit. The queue is not poisoned for a
+  job that did finish.
+- iOS 16.7 asks for a scan with set 383: an 8-byte header and an XML plist in a
+  4-KiB request. Run a full-channel scan for it (the same scan set 10 with no
+  channel list runs) and log the whole plist once; the next boot can parse it.
+- DHCP evidence: the first 24 BOOTP frames were all outgoing DISCOVERs, which
+  filled the cap before a reply could be logged. Log 64; with net_trace=64 the
+  RX frames' addresses/ethertypes show whether a reply (or a VLAN tag) arrives.
+- a3spotcap=N caps Spotlight like the widget cap (boot 51: 141-153% of a core,
+  9.9 fps); boot 52 runs it at 10%.
+
+---
+diff --git a/bsd/dev/sweet_apple80211.c b/bsd/dev/sweet_apple80211.c
+index 3af9043..e389136 100644
+--- a/bsd/dev/sweet_apple80211.c
++++ b/bsd/dev/sweet_apple80211.c
+@@ -597,6 +597,58 @@ out:
+ 	return error;
+ }
+ 
++static int
++set_scan_request(const struct apple80211req *request, char *said, size_t said_size)
++{
++	uint32_t head[2] = { 0, 0 };
++	uint8_t xml[240];
++	size_t take;
++	struct hakios_sta_scan *what;
++	int error;
++
++	/* 0475: iOS 16.7 asks for a scan with set 383: an 8-byte header
++	 * (version, length) followed by an XML plist of scan parameters, in a
++	 * 4-KiB request. The plist's keys are not known yet (0473 logs its
++	 * first bytes); scan every channel, as set 10 with no channel list
++	 * does, and say the whole request once so the next boot can parse it. */
++	if (request->req_len < 8 || request->req_data == USER_ADDR_NULL) {
++		return EINVAL;
++	}
++	if ((error = copyin(request->req_data, head, sizeof(head))) != 0) {
++		return error;
++	}
++	take = request->req_len - 8;
++	if (take > sizeof(xml) - 1) {
++		take = sizeof(xml) - 1;
++	}
++	if (take != 0 && (error = copyin(request->req_data + 8, xml, take)) != 0) {
++		return error;
++	}
++	for (size_t i = 0; i < take; i++) {
++		if (xml[i] == '\0' || xml[i] == '\n' || xml[i] == '\r') {
++			take = i;
++			break;
++		}
++	}
++	xml[take] = '\0';
++	printf("apple80211: scan request 383: version %u, length %u, plist: %s\n", head[0], head[1],
++	    take != 0 ? (const char *)xml : "(empty)");
++	if (!hakios_sta_present()) {
++		return EBUSY;
++	}
++	what = kalloc_data(sizeof(*what), Z_WAITOK | Z_ZERO);
++	if (what == NULL) {
++		return ENOMEM;
++	}
++	lck_mtx_lock(&apple80211_lock);
++	result_next = 0;
++	lck_mtx_unlock(&apple80211_lock);
++	error = hakios_sta_ask_scan(what);
++	kfree_data(what, sizeof(*what));
++	snprintf(said, said_size, " (a scan request of %u bytes, version %u; every channel)", request->req_len, head[0]);
++	return error;
++}
++
+ static int
+ set_join(const struct apple80211req *request, char *said, size_t said_size)
+ {
+@@ -677,6 +729,8 @@ set(const struct apple80211req *request, char *said, size_t said_size)
+ 	}
+ 	case 10:
+ 		return set_scan(request, said, said_size);
++	case 383:                               /* (0475) iOS 16.7's plist scan request */
++		return set_scan_request(request, said, said_size);
+ 	case 5:                                 /* (0132) power save: the driver has none */
+ 	case 365:                               /* (0132) the display on or off: nothing to do */
+ 	case 382:                               /* (0132) abort a scan: ours end by themselves (a scan is over) */
+diff --git a/bsd/dev/sweet_net.c b/bsd/dev/sweet_net.c
+index 5402bd3..0ba1c68 100644
+--- a/bsd/dev/sweet_net.c
++++ b/bsd/dev/sweet_net.c
+@@ -82,15 +82,16 @@ net_if_unit(unsigned unit)
+ static uint32_t net_trace, net_names;
+ static uint32_t net_dhcp = 1, net_dhcp_said, net_dhcp_copied;
+ 
+-/* 0473: is DHCP getting anywhere? The first 24 BOOTP frames either way, with the ports,
+- * the bootp op (1 request, 2 reply) and the address the server offered. */
++/* 0473/0475: is DHCP getting anywhere? The first 64 BOOTP frames either way, with the
++ * ports, the bootp op (1 request, 2 reply) and the address the server offered. 24
++ * outgoing DISCOVERs used to fill the cap before a reply could be logged. */
+ static void
+ trace_dhcp(const char *way, const uint8_t *frame, size_t length)
+ {
+ 	const uint8_t *ip, *l4;
+ 	uint16_t sp, dp;
+ 
+-	if (net_dhcp == 0 || net_dhcp_said >= 24 || length < ETHER_HDR_LEN + 28 ||
++	if (net_dhcp == 0 || net_dhcp_said >= 64 || length < ETHER_HDR_LEN + 28 ||
+ 	    (uint16_t)(frame[12] << 8 | frame[13]) != ETHERTYPE_IP) {
+ 		return;
+ 	}
+@@ -190,7 +191,7 @@ net_output(ifnet_t ifp, mbuf_t packet)
+ 		size_t have = length < sizeof(start) ? length : sizeof(start);
+ 		/* only the first frames of a boot: a BOOTP frame is early, and the copy is not
+ 		 * wanted on every packet of a working network */
+-		if (net_dhcp && net_dhcp_said < 24 && net_dhcp_copied++ < 400 &&
++		if (net_dhcp && net_dhcp_said < 64 && net_dhcp_copied++ < 400 &&
+ 		    mbuf_copydata(packet, 0, have, start) == 0) {
+ 			trace_dhcp("out", start, have);
+ 		}
+diff --git a/bsd/dev/sweet_sample.c b/bsd/dev/sweet_sample.c
+index a20cba3..69f4cd6 100644
+--- a/bsd/dev/sweet_sample.c
++++ b/bsd/dev/sweet_sample.c
+@@ -40,31 +40,46 @@ extern void thread_terminate_self(void);
+  * relaunch renders its SwiftUI graph again: the herolte port measured five widgets at
+  * ~60% of a core each, the cores the window server needed. A per-task CPU share lets
+  * the extension run and draw at a fixed cost instead of starving the UI. Boot arg
+- * a3widgetcap=N (percent of one core, default 30, 0 off).
++ * a3widgetcap=N (percent of one core, default 30, 0 off); a3spotcap=N caps
++ * Spotlight the same way (default 0 off).
+  */
+ #define A3_RUSE_THROTTLE 0x01           /* TASK_POLICY_RESOURCE_ATTRIBUTE_THROTTLE */
+ extern int proc_set_task_ruse_cpu(task_t task, uint16_t policy, uint8_t percentage, uint64_t interval,
+     uint64_t deadline, int cpumon_entitled);
+ 
++static bool
++a3_name_has(const char *name, const char *what)
++{
++	for (const char *c = name; *c != '\0'; c++) {
++		if (strncmp(c, what, strlen(what)) == 0) {
++			return true;
++		}
++	}
++	return false;
++}
++
+ static void
+-a3_widget_cap(task_t task, const char *name)
++a3_task_cap(task_t task, const char *name)
+ {
+-	static int percent = -1;
++	static int widget = -1, spotlight = -1;
+ 	static unsigned told;
+ 
+-	if (percent < 0) {
+-		percent = 30;
+-		PE_parse_boot_argn("a3widgetcap", &percent, sizeof(percent));
+-	}
+-	bool widget = false;
+-	for (const char *c = name; *c != '\0' && !widget; c++) {
+-		widget = strncmp(c, "Widge", 5) == 0;
++	if (widget < 0) {
++		widget = 30;
++		PE_parse_boot_argn("a3widgetcap", &widget, sizeof(widget));
++		spotlight = 0;
++		PE_parse_boot_argn("a3spotcap", &spotlight, sizeof(spotlight));
+ 	}
+-	if (percent <= 0 || percent > 100 || !widget) {
++	/* 0475: boot 51's TOP showed Spotlight at 141-153% of a core while the
++	 * window server had 9.9 fps; a3spotcap=N caps it (0 off, 10 in boot 52).
++	 * The widget cap stays as before. */
++	int percent = a3_name_has(name, "Widge") ? widget :
++	    a3_name_has(name, "Spotlight") ? spotlight : 0;
++	if (percent <= 0 || percent > 100) {
+ 		return;
+ 	}
+ 	int err = proc_set_task_ruse_cpu(task, A3_RUSE_THROTTLE, (uint8_t)percent, 0, 0, 1);
+-	if (told++ < 24) {
++	if (told++ < 32) {
+ 		printf("A5XELTE CAP: %s limited to %d%% of a core: %d\n", name, percent, err);
+ 	}
+ }
+@@ -182,7 +197,7 @@ a3_top_proc(proc_t p, __unused void *arg)
+ 		proc_name(pid, a3_top[i].name, sizeof(a3_top[i].name));
+ 	}
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+-	a3_widget_cap(task, a3_top[i].name);
++	a3_task_cap(task, a3_top[i].name);
+ #endif
+ 	a3_top[i].delta = abs > a3_top[i].abs ? abs - a3_top[i].abs : 0;
+ 	a3_top[i].abs = abs;
+diff --git a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+index b9cb897..0d9b42d 100644
+--- a/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
++++ b/iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+@@ -696,7 +696,7 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+         return kAS1SubmitTimeout;
+     }
+     bool idle = false;
+-    for (unsigned i = 0; i < 1000; ++i) {
++    for (unsigned i = 0; i < 10000; ++i) {
+         if (!a5g3d_as1_read(gpu, slotBase + 0x24) &&
+             !a5g3d_as1_read(gpu, slotBase + 0x60)) {
+             idle = true;
+@@ -706,7 +706,23 @@ a5g3d_as1_run_job(A5G3DAS1Context *ctx, vm_offset_t gpu,
+     }
+     if (!idle) {
+         a5g3d_as1_fault_snapshot(gpu, slot, "job-still-active");
+-        return kAS1SubmitFault;
++        /* 0475: a heavy fragment job (a blur frame reached 62 ms) is still
++         * running after the old 10 ms wait and was called a fault, which
++         * poisoned the queue and made the plugin quarantine the surface.
++         * The idle wait is now 100 ms; if the slot is still busy, the job
++         * header is the terminal proof: accept a completed job instead of
++         * poisoning every later frame of the boot. */
++        if (ctx->jobs->performOperation(kIOMemoryIncoherentIOFlush,
++            0, kAS1JobBytes) != kIOReturnSuccess)
++            return kAS1SubmitIOError;
++        __sync_synchronize();
++        const uint32_t lateHeader = *reinterpret_cast<const uint32_t *>(
++            static_cast<const uint8_t *>(ctx->jobs->getBytesNoCopy()) + jobOffset);
++        if ((lateHeader & 0xffu) != 1u || mmuIRQ || (gpuIRQ & 0x81u) ||
++            (jobIRQ & (1u << (slot + 16)))) {
++            return kAS1SubmitFault;
++        }
++        IOLog("A5XELTE G3D: job finished after the idle wait; header %08x accepted\n", lateHeader);
+     }
+     if (mmuIRQ || (gpuIRQ & 0x81u) || (jobIRQ & (1u << (slot + 16))))
+         a5g3d_as1_fault_snapshot(gpu, slot, "job-terminal-fault");

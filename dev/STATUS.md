@@ -529,3 +529,36 @@ kernel sha256 `ce35bba2…`, image `out/b51/boot-a2-xnu.img` sha256 `c5e3691e…
 cmdline in `out/b51/cmdline.txt`). Not flashed yet. Check after boot: `A3XELTE FB: timer coalescing off;
 CoreAnimation told 120 Hz`, the first `A5XELTE FB: swaps=… elapsed_ms=…` rate, `A5XELTE TOP 10s:` and
 `A5XELTE CAP:` lines, `net: en0 IPv4 …` / `net: DHCP …`, and wifid's scan/join lines for Settings.
+
+## Boot 51 result (2026-12-12) and boot 52 (0475)
+Boot 51 was flashed and captured (`hwlogs/live-boot51-20261212-214452.txt`; the USB logger
+re-streamed the ring three times, so the file repeats one boot). It was **not usable**: the home
+screen appeared, then SpringBoard and backboardd aborted ~10 s later. The on-phone crash reports
+(pulled read only, private, not in git) say SIGABRT code 6: backboardd on
+`com.apple.coreanimation.mtl_dealloc`, SpringBoard on the main thread through
+`CFRunLoopRunSpecific` -> `objc_exception_rethrow`. The heap scan in the kernel log has the
+reason: `*** Terminating app due to uncaught exception 'NSInternalInconsistencyException',
+reason: 'storage quarantined after failed GPU work'` (the A5MaliMetal frames are the throw stack).
+Chain: at ~48 s a 4-draw pass returned `status 5` (`AS1 fault snapshot reason=job-still-active
+js_status=0x51`), the kernel poisoned the GPU queue for the rest of the boot, the plugin
+quarantined the pass's surface, and the next CPU/run-loop access to it threw.
+The 10 ms job-slot wait after the completion IRQ is the trigger: the profile summary shows
+fragment jobs up to 62.7 ms, so a long job is still active when the slot is sampled.
+
+The rest of boot 51: Wi-Fi joined `Telekom-5201e6` in 726 ms (-69 dBm), 4-bit 50 MHz, firmware/DMA
+fine; `set 383` (4104 bytes: 8-byte version/length + XML plist) and `get 387` (37 bytes) were
+refused; 0474's `set_scan` fix is not reached because iOS 16.7 uses 383. DHCP sent 24 DISCOVERs
+(and filled the 24-frame trace cap) and logged no reply; en0 self-assigned 169.254.160.125.
+Settled home screen 9.3-10 fps; the 24 fps window after the crash was CPU presentation after the
+GPU queue died, not GPU rendering. Spotlight was the top consumer (141-153% of a core).
+
+Boot 52 = **0475** (`xnu/a3xelte/0475-…`): the job-slot wait is 100 ms and a still-busy slot is
+accepted when the job header says complete with no terminal fault bit (no more queue poisoning for
+a job that finished); set 383 runs a full-channel scan and logs its whole plist once; the DHCP trace
+cap is 64 so a late reply (or a VLAN-tagged frame, visible with `net_trace`) is logged; Spotlight
+can be capped with `a3spotcap=N` (boot 52 cmdline `a3spotcap=10 net_trace=64`). The plugin's
+quarantine throw is also made non-fatal in the source (`A5MaliResourceDependencies.m`: a CPU access
+to quarantined storage and a terminal `failTicket` no longer raise), but the payload is unchanged
+until an ios-userland run, so boot 52 does not carry it. Open after boot 52: no `uncertain job`
+line, the first `A5XELTE FB:` rate with Spotlight capped, the `scan request 383` plist text, and any
+`net: DHCP in` / `net_trace` RX line.
