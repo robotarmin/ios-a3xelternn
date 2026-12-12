@@ -1,0 +1,109 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+Skipped from dev 0475: bsd/dev/sweet_sample.c, iokit/Kernel/arm/A5XELTEGPUAS1.cpp
+diff --git a/bsd/dev/sweet_apple80211.c b/bsd/dev/sweet_apple80211.c
+index 3af9043..e389136 100644
+--- a/bsd/dev/sweet_apple80211.c
++++ b/bsd/dev/sweet_apple80211.c
+@@ -597,6 +597,58 @@ out:
+ 	return error;
+ }
+ 
++static int
++set_scan_request(const struct apple80211req *request, char *said, size_t said_size)
++{
++	uint32_t head[2] = { 0, 0 };
++	uint8_t xml[240];
++	size_t take;
++	struct hakios_sta_scan *what;
++	int error;
++
++	/* 0475: iOS 16.7 asks for a scan with set 383: an 8-byte header
++	 * (version, length) followed by an XML plist of scan parameters, in a
++	 * 4-KiB request. The plist's keys are not known yet (0473 logs its
++	 * first bytes); scan every channel, as set 10 with no channel list
++	 * does, and say the whole request once so the next boot can parse it. */
++	if (request->req_len < 8 || request->req_data == USER_ADDR_NULL) {
++		return EINVAL;
++	}
++	if ((error = copyin(request->req_data, head, sizeof(head))) != 0) {
++		return error;
++	}
++	take = request->req_len - 8;
++	if (take > sizeof(xml) - 1) {
++		take = sizeof(xml) - 1;
++	}
++	if (take != 0 && (error = copyin(request->req_data + 8, xml, take)) != 0) {
++		return error;
++	}
++	for (size_t i = 0; i < take; i++) {
++		if (xml[i] == '\0' || xml[i] == '\n' || xml[i] == '\r') {
++			take = i;
++			break;
++		}
++	}
++	xml[take] = '\0';
++	printf("apple80211: scan request 383: version %u, length %u, plist: %s\n", head[0], head[1],
++	    take != 0 ? (const char *)xml : "(empty)");
++	if (!hakios_sta_present()) {
++		return EBUSY;
++	}
++	what = kalloc_data(sizeof(*what), Z_WAITOK | Z_ZERO);
++	if (what == NULL) {
++		return ENOMEM;
++	}
++	lck_mtx_lock(&apple80211_lock);
++	result_next = 0;
++	lck_mtx_unlock(&apple80211_lock);
++	error = hakios_sta_ask_scan(what);
++	kfree_data(what, sizeof(*what));
++	snprintf(said, said_size, " (a scan request of %u bytes, version %u; every channel)", request->req_len, head[0]);
++	return error;
++}
++
+ static int
+ set_join(const struct apple80211req *request, char *said, size_t said_size)
+ {
+@@ -677,6 +729,8 @@ set(const struct apple80211req *request, char *said, size_t said_size)
+ 	}
+ 	case 10:
+ 		return set_scan(request, said, said_size);
++	case 383:                               /* (0475) iOS 16.7's plist scan request */
++		return set_scan_request(request, said, said_size);
+ 	case 5:                                 /* (0132) power save: the driver has none */
+ 	case 365:                               /* (0132) the display on or off: nothing to do */
+ 	case 382:                               /* (0132) abort a scan: ours end by themselves (a scan is over) */
+diff --git a/bsd/dev/sweet_net.c b/bsd/dev/sweet_net.c
+index 5402bd3..0ba1c68 100644
+--- a/bsd/dev/sweet_net.c
++++ b/bsd/dev/sweet_net.c
+@@ -82,15 +82,16 @@ net_if_unit(unsigned unit)
+ static uint32_t net_trace, net_names;
+ static uint32_t net_dhcp = 1, net_dhcp_said, net_dhcp_copied;
+ 
+-/* 0473: is DHCP getting anywhere? The first 24 BOOTP frames either way, with the ports,
+- * the bootp op (1 request, 2 reply) and the address the server offered. */
++/* 0473/0475: is DHCP getting anywhere? The first 64 BOOTP frames either way, with the
++ * ports, the bootp op (1 request, 2 reply) and the address the server offered. 24
++ * outgoing DISCOVERs used to fill the cap before a reply could be logged. */
+ static void
+ trace_dhcp(const char *way, const uint8_t *frame, size_t length)
+ {
+ 	const uint8_t *ip, *l4;
+ 	uint16_t sp, dp;
+ 
+-	if (net_dhcp == 0 || net_dhcp_said >= 24 || length < ETHER_HDR_LEN + 28 ||
++	if (net_dhcp == 0 || net_dhcp_said >= 64 || length < ETHER_HDR_LEN + 28 ||
+ 	    (uint16_t)(frame[12] << 8 | frame[13]) != ETHERTYPE_IP) {
+ 		return;
+ 	}
+@@ -190,7 +191,7 @@ net_output(ifnet_t ifp, mbuf_t packet)
+ 		size_t have = length < sizeof(start) ? length : sizeof(start);
+ 		/* only the first frames of a boot: a BOOTP frame is early, and the copy is not
+ 		 * wanted on every packet of a working network */
+-		if (net_dhcp && net_dhcp_said < 24 && net_dhcp_copied++ < 400 &&
++		if (net_dhcp && net_dhcp_said < 64 && net_dhcp_copied++ < 400 &&
+ 		    mbuf_copydata(packet, 0, have, start) == 0) {
+ 			trace_dhcp("out", start, have);
+ 		}

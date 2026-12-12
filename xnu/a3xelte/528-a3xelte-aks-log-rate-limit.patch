@@ -1,0 +1,67 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+diff --git a/iokit/Kernel/arm/SweetKeyStore.cpp b/iokit/Kernel/arm/SweetKeyStore.cpp
+index d11fe26..f2b6d79 100644
+--- a/iokit/Kernel/arm/SweetKeyStore.cpp
++++ b/iokit/Kernel/arm/SweetKeyStore.cpp
+@@ -23,6 +23,8 @@
+ #include <IOKit/IOLib.h>
+ #include <IOKit/IOMemoryDescriptor.h>
+ #include <libkern/c++/OSString.h>
++#include <libkern/libkern.h>
++#include <pexpert/pexpert.h>
+ #include <sys/proc.h>
+ 
+ /* libaks selectors (AppleKeyStore.framework, iOS 16.7). */
+@@ -176,6 +178,17 @@ AppleKeyStoreUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
+     __unused void *reference)
+ {
+ 	IOReturn ret = kIOReturnSuccess;
++	/* 0472: Spotlight alone called selector 17 twenty thousand times a boot, each call a
++	 * line through IOLog (the console ring and the USB log). Per caller and selector: the
++	 * first two calls are said, then every 1024th, so a new selector still appears at once
++	 * (a5akslog=1 says every call). */
++	static struct { char name[16]; uint32_t selector; unsigned calls; } said[24];
++	static unsigned said_n;
++	static int verbose = -1;
++	if (verbose < 0) {
++		verbose = 0;
++		PE_parse_boot_argn("a5akslog", &verbose, sizeof(verbose));
++	}
+ 	uint32_t in_scalars = args->scalarInputCount;
+ 	uint32_t in_struct = args->structureInputDescriptor != NULL ?
+ 	    (uint32_t)args->structureInputDescriptor->getLength() : args->structureInputSize;
+@@ -234,8 +247,30 @@ AppleKeyStoreUserClient::externalMethod(uint32_t selector, IOExternalMethodArgum
+ 
+ 	char name[32];
+ 	proc_selfname(name, sizeof(name));
+-	IOLog("SWEET AKS: %s sel %u arg0 %llu in %u/%u out %u/%u -> 0x%x\n", name, selector,
+-	    arg0, in_scalars, in_struct, out_scalars, out_struct, ret);
++	unsigned slot = 0;
++	while (slot < said_n && !(said[slot].selector == selector && strncmp(said[slot].name, name, sizeof(said[slot].name)) == 0)) {
++		slot++;
++	}
++	bool added = false;
++	if (slot == said_n && said_n < sizeof(said) / sizeof(said[0])) {
++		strlcpy(said[said_n].name, name, sizeof(said[said_n].name));
++		said[said_n].selector = selector;
++		said_n++;
++		added = true;
++	}
++	bool say = verbose != 0 || added;               /* a kind not seen before: always */
++	if (slot < said_n) {
++		said[slot].calls++;
++		say = say || said[slot].calls <= 2 || !(said[slot].calls & 1023);
++	} else {
++		static unsigned overflowed;
++		say = say || !(++overflowed & 4095);    /* table full: a rare roll-up */
++	}
++	if (say) {
++		IOLog("SWEET AKS: %s sel %u arg0 %llu in %u/%u out %u/%u -> 0x%x%s%u\n", name, selector,
++		    arg0, in_scalars, in_struct, out_scalars, out_struct, ret, slot < said_n ? " calls " : "", slot < said_n ?
++		    said[slot].calls : 0);
++	}
+ 	return ret;
+ }
+ #endif /* SWEET */

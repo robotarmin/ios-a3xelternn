@@ -1,0 +1,25 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+Skipped from dev 0438: iokit/Kernel/arm/A5XELTEGPU.cpp
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 15d0fdc..e4c618f 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -922,7 +922,15 @@ w_dma_xfer(bool write, unsigned fn, uint32_t arg, uint8_t *buf, uint32_t n, uint
+ 	w_wr(w_mmc, M_BLKSIZ, blksz);
+ 	w_wr(w_mmc, M_BYTCNT, n);
+ 	w_wr(w_mmc, M_CTRL, w_rd(w_mmc, M_CTRL) | MC_DMA_ENABLE | MC_USE_IDMAC);
+-	w_wr(w_mmc, M_BMOD, w_rd(w_mmc, M_BMOD) | MB_DE | MB_FB);
++	if (w_linux) {
++		/* 0438: Linux dw_mci_idmac_init leaves PBL = 1 (4 transfers, BMOD 0x100) and starts
++		 * with BMOD 0x182 (traced for the 40-byte tail). S-Boot leaves PBL = 3 (BMOD 0x300):
++		 * 16-transfer bursts. 2 KiB blocks finished with it; the 40-byte write never did
++		 * (boot 42: descriptor still owned, rint 0x1c). */
++		w_wr(w_mmc, M_BMOD, (w_rd(w_mmc, M_BMOD) & ~(7u << 8)) | (1u << 8) | MB_DE | MB_FB);
++	} else {
++		w_wr(w_mmc, M_BMOD, w_rd(w_mmc, M_BMOD) | MB_DE | MB_FB);
++	}
+ 	__builtin_arm_dsb(0xf);
+ 	if (w_linux) {
+ 		w_wr(w_mmc, 0x084u, 1u);                              /* 0432: PLDMND, as Linux */

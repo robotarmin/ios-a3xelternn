@@ -1,0 +1,63 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+Skipped from dev 0436: iokit/Kernel/arm/A5XELTEGPU.cpp, iokit/Kernel/arm/A5XELTEGPUAS1.cpp, iokit/Kernel/arm/A5XELTENativeQueue.inc
+diff --git a/bsd/dev/a3xelte_thermal.c b/bsd/dev/a3xelte_thermal.c
+index f495e20..9591980 100644
+--- a/bsd/dev/a3xelte_thermal.c
++++ b/bsd/dev/a3xelte_thermal.c
+@@ -64,6 +64,13 @@ static vm_offset_t a3h_tmu, a3h_cmu;
+ static uint32_t a3h_hot = 70, a3h_log_s = 60;
+ static int a3h_trim = 50, a3h_chan;
+ static unsigned a3h_level;      /* thermal: 0 none, 1 cap 500 MHz, 2 cap 300 MHz */
++/* 0436: the GPU DVFS (A5XELTEGPU.cpp) caps its clock by the same SoC thermal level */
++unsigned a3xelte_thermal_level(void);
++unsigned
++a3xelte_thermal_level(void)
++{
++	return a3h_level;
++}
+ 
+ /* Samsung table_cpu (p, m, s), highest first */
+ static const struct { uint16_t mhz, p, m, s; } a3f_tab[] = {
+diff --git a/bsd/dev/a3xelte_touch.c b/bsd/dev/a3xelte_touch.c
+index ac4e7c8..a8efe4c 100644
+--- a/bsd/dev/a3xelte_touch.c
++++ b/bsd/dev/a3xelte_touch.c
+@@ -537,12 +537,27 @@ a3c_mux(vm_offset_t cmu, unsigned sel)
+ 	return false;
+ }
+ 
++/* 0436: GPU DVFS (A5XELTEGPU.cpp a5g3d_dvfs_tick): BUCK4 "vdd_g3d" (B4CTRL2 0x21), verified. */
++bool a3xelte_gpu_buck4_set(uint8_t sel, bool raising);
++static bool a3p_buck_set(uint8_t reg, uint8_t sel, bool raising);
++bool
++a3xelte_gpu_buck4_set(uint8_t sel, bool raising)
++{
++	return a3p_buck_set(0x21u, sel, raising);
++}
++
+ /* 0435: CPU DVFS for the governor (a3xelte_thermal.c): set BUCK2 (B2CTRL2 0x1d) to sel and
+  * verify. Raising waits for the 12 mV/us ramp (DTS:710); lowering needs no wait, the frequency
+  * already went down. Returns false if the bus or the write fails (rail unchanged or unknown). */
+ bool a3xelte_cpu_buck2_set(uint8_t sel, bool raising);
+ bool
+ a3xelte_cpu_buck2_set(uint8_t sel, bool raising)
++{
++	return a3p_buck_set(0x1du, sel, raising);
++}
++
++static bool
++a3p_buck_set(uint8_t reg, uint8_t sel, bool raising)
+ {
+ 	uint8_t chk = 0xff;
+ 	bool ok = false;
+@@ -556,7 +571,7 @@ a3xelte_cpu_buck2_set(uint8_t sel, bool raising)
+ 		a3t_wr(gpm0, 0, (con & ~0xffu) | 0x22u);
+ 		delay(100);
+ 		a3p_bus_init();
+-		ok = a3p_write(0x1du, sel) && a3p_read(0x1du, &chk) && chk == sel;
++		ok = a3p_write(reg, sel) && a3p_read(reg, &chk) && chk == sel;
+ 		if (ok && raising) {
+ 			delay(100);     /* <= 437.5 mV at 12 mV/us is < 40 us */
+ 		}

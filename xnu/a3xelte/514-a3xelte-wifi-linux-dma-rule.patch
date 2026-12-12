@@ -1,0 +1,87 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+Skipped from dev 0434: bsd/dev/a3xelte_touch.c, bsd/kern/A5XELTEMetalBundlePayload.inc, bsd/kern/bsd_init.c, iokit/Kernel/arm/A5XELTEGPU.cpp, iokit/Kernel/arm/A5XELTENativeQueue.inc
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 7a00790..15d0fdc 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -913,7 +913,9 @@ w_dma_xfer(bool write, unsigned fn, uint32_t arg, uint8_t *buf, uint32_t n, uint
+ 	w_wr(w_mmc, M_DBADDRU, (uint32_t)(w_dma_pa >> 32));
+ 	/* burst (MSIZE) must divide the block: 16 units (128 bytes) or 8 units for 64-byte blocks */
+ 	if (w_linux) {
+-		w_wr(w_mmc, M_FIFOTH, 0x10030004u);                   /* 0432: Linux's IDMAC FIFOTH */
++		/* 0432/0434: dw_mci_pre_dma_transfer for SDIO: blksz >= 4 FIFO units: MSIZE 1, RX 3,
++		 * TX 4; smaller blocks: MSIZE 0, RX 1, TX fifo_depth / 2 */
++		w_wr(w_mmc, M_FIFOTH, blksz >= 32u ? 0x10030004u : 0x00010010u);
+ 	} else {
+ 		w_wr(w_mmc, M_FIFOTH, (blksz & 127u) ? ((2u << 28) | (7u << 16) | 56u) : 0x300f0030u);
+ 	}
+@@ -1048,6 +1050,8 @@ w_fill(const uint8_t *buf, uint32_t n, uint32_t *put)
+ 		uint32_t lo, hi;
+ 		memcpy(&lo, t, 4);
+ 		memcpy(&hi, t + 4, 4);
++		/* Samsung's kernel is built with CONFIG_MMC_DW_FORCE_32BIT_SFR_RW=y: its mci_writeq
++		 * is these two 32-bit stores (dw_mmc.h:205), which a3wifi_fifo32=1 selects. */
+ 		if (w_fifo32) {
+ 			w_wr(w_mmc, M_DATA, lo);
+ 			w_wr(w_mmc, M_DATA + 4, hi);
+@@ -1078,9 +1082,11 @@ w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t
+ 	uint32_t arg = (1u << 31) | ((fn & 7u) << 28) | (1u << 26) | ((addr & 0x1ffffu) << 9) |
+ 	    (bsz ? ((1u << 27) | ((n / bsz) & 0x1ffu)) : (n & 0x1ffu));
+ 	if (w_dma_fits(n, bsz ? bsz : n) ||
+-	    (w_linux && w_dma_on && n >= 8u && n <= W_DMA_MAX && !(n & 3u) && !((bsz ? bsz : n) & 3u))) {
+-		/* 0433: Linux (dw_mci_pre_dma_transfer) takes DMA for every write of >= 4 bytes with
+-		 * an aligned block size; boot 40's 36-byte PIO firmware tail failed. */
++	    (w_linux && w_dma_on && n >= 8u && n <= W_DMA_MAX && !((bsz ? bsz : n) & 7u))) {
++		/* 0434: Linux's dw_mci_pre_dma_transfer rule: DMA only when the block size is a
++		 * multiple of the 64-bit FIFO width (align_mask 7, blksz >= 1 << data_shift); the
++		 * rest is PIO. 0433's multiple-of-4 rule sent a 36-byte DMA that never completed
++		 * (boot 41: rint 0x1c, descriptor still owned by the IDMAC). */
+ 		return w_dma_xfer(true, fn, arg, (uint8_t *)(uintptr_t)buf, n, bsz ? bsz : n);
+ 	}
+ 	/* 0429: boot 34b: CMD53 writes deliver the FIFO's previous contents (the last read's data),
+@@ -3447,14 +3453,23 @@ w_stage2(void)
+ 		bool good = true;
+ 		uint64_t t0 = mach_absolute_time();
+ 		uint32_t dma0 = w_dma_n;
+-		if (w_ram(true, 0, (uint8_t *)(uintptr_t)fw, fwpad)) {
++		/* 0434: bcmdhd (sdioh_request_buffer) copies an unaligned length into a buffer rounded
++		 * up to 4 bytes: Linux sends this 365925-byte image's last 37 bytes as one 40-byte
++		 * DMA write at 0x59540 (traced). Send the same transfers: the whole image zero-padded
++		 * to a multiple of 4 in one w_ram call, so the final piece is 40 bytes. */
++		if (fwlen & 3u) {
++			uint32_t fwup = (fwlen + 3u) & ~3u;
++			uint8_t *pad = kalloc_data(fwup, Z_WAITOK | Z_ZERO);
++			if (pad != NULL) {
++				memcpy(pad, fw, fwlen);
++				good = w_ram(true, 0, pad, fwup) == 0;
++				kfree_data(pad, fwup);
++			} else {
++				good = false;
++			}
++		} else if (w_ram(true, 0, (uint8_t *)(uintptr_t)fw, fwpad)) {
+ 			good = false;
+ 		}
+-		if (good && (fwlen & 3u)) {
+-			uint8_t tail[4] = { 0 };
+-			memcpy(tail, fw + fwpad, fwlen & 3u);
+-			good = w_ram(true, fwpad, tail, 4) == 0;
+-		}
+ 		uint64_t ns;
+ 		absolutetime_to_nanoseconds(mach_absolute_time() - t0, &ns);
+ 		if (good) {
+@@ -3462,8 +3477,11 @@ w_stage2(void)
+ 			    ns / 1000000ull, ns ? (uint32_t)((uint64_t)fwpad * 1000000ull / ns) : 0u, w_dma_n - dma0);
+ 			t0 = mach_absolute_time();
+ 		}
+-		for (uint32_t off = 0; good && off < fwpad; off += sizeof(w_cmp)) {
+-			uint32_t n = fwpad - off < sizeof(w_cmp) ? fwpad - off : (uint32_t)sizeof(w_cmp);
++		/* 0434: verify whole 64-bit FIFO units only (PIO reads of a 36-byte tail are not a
++		 * Linux transfer); the padded tail was written as part of the image. */
++		const uint32_t fwchk = fwpad & ~7u;
++		for (uint32_t off = 0; good && off < fwchk; off += sizeof(w_cmp)) {
++			uint32_t n = fwchk - off < sizeof(w_cmp) ? fwchk - off : (uint32_t)sizeof(w_cmp);
+ 			if (w_ram(false, off, w_cmp, n) || memcmp(w_cmp, fw + off, n) != 0) {
+ 				printf("A3XELTE WIFI: firmware verify failed at %#x: read %02x%02x%02x%02x %02x%02x%02x%02x "
+ 				    "want %02x%02x%02x%02x %02x%02x%02x%02x\n", off, w_cmp[0], w_cmp[1], w_cmp[2], w_cmp[3],

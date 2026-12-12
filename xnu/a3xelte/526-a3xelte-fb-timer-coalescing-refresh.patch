@@ -1,0 +1,60 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index 220ecfc..1e02e26 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -43,6 +43,7 @@
+ #include "A5XELTEGPUFramePresent.h"
+ #endif
+ 
++extern "C" boolean_t mach_timer_coalescing_enabled;   /* osfmk/kern/timer_call.c */
+ extern "C" int sweet_console_muted;     /* osfmk/console/serial_console.c */
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ extern "C" uint32_t a5xelte_fast_opt(const char *name);   /* pexpert/arm/pe_fiq.c */
+@@ -415,6 +416,44 @@ AppleCLCD::start(IOService *provider)
+ 		IOLog("SWEET FB: no vsync timer\n");
+ 		return false;
+ 	}
++	/* 0469: CoreAnimation draws when a timer of its own fires. With the kernel's timer
++	 * coalescing on, a timer of a non-realtime thread may fire up to 100 ms late: boot 50's
++	 * settled home screen presented exactly 9.9 frames a second (100.8 ms apart) while the
++	 * GPU was busy 1% of the time. Off by default (a3fb_tcoal=1 keeps it), and IOMFBDisplayRefresh,
++	 * which this driver never published, is told 120 Hz (a3fb_cahz=N, 0 leaves it out): CoreAnimation
++	 * then starts each frame on an 8.3 ms tick, which leaves more of the 16.7 ms refresh for its
++	 * render thread and the GPU. Ported from the herolte port's 0323 (Scion/S9+). */
++	{
++		int keep = 0;
++		PE_parse_boot_argn("a3fb_tcoal", &keep, sizeof(keep));
++		if (!keep && mach_timer_coalescing_enabled) {
++			mach_timer_coalescing_enabled = FALSE;
++		}
++		uint32_t told = 120;
++		PE_parse_boot_argn("a3fb_cahz", &told, sizeof(told));
++		OSDictionary *refresh = (told >= 30 && told <= 240) ? OSDictionary::withCapacity(4) : NULL;
++		if (refresh != NULL) {
++			uint64_t interval = (1ULL << 32) / told, ticks = 0;
++			nanoseconds_to_absolutetime(NSEC_PER_SEC / told, &ticks);
++			static const char *const keys[] = { "displayMinRefreshInterval", "displayMaxRefreshInterval", "displayRefreshStep" };
++			for (unsigned k = 0; k < 3; k++) {
++				OSNumber *n = OSNumber::withNumber(interval, 64);
++				if (n != NULL) {
++					refresh->setObject(keys[k], n);
++					n->release();
++				}
++			}
++			OSNumber *t = OSNumber::withNumber(ticks, 64);
++			if (t != NULL) {
++				refresh->setObject("displayRefreshStepMachTime", t);
++				t->release();
++			}
++			setProperty("IOMFBDisplayRefresh", refresh);
++			refresh->release();
++		}
++		IOLog("A3XELTE FB: timer coalescing %s; CoreAnimation told %u Hz\n",
++		    mach_timer_coalescing_enabled ? "on" : "off", refresh != NULL ? told : 0);
++	}
+ 	uint32_t hz = 10;
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 	/* A5's 1080x1920 panel copies 8.29 MB per full frame. Keep the

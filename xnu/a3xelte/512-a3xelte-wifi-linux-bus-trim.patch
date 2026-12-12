@@ -1,0 +1,140 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+Skipped from dev 0432: bsd/kern/A5XELTEMetalBundlePayload.inc, bsd/kern/bsd_init.c
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 008de7f..f4087e6 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -131,6 +131,17 @@ extern ppnum_t pmap_find_phys(pmap_t pmap, addr64_t va);
+ #define I_DERR (I_DCRC | I_DRTO | I_HTO | I_FRUN | I_SBE | I_EBE)
+ 
+ static vm_offset_t w_top, w_fsys, w_pinr, w_pintop, w_alive, w_mmc;
++/*
++ * 0432, a3wifi_linux (default 1): the bus exactly as Samsung's Linux driver runs it, captured
++ * with a register trace of the LineageOS 3.10 kernel on this phone (hwlogs/linux-wtrace):
++ * card clock source PLL (TOP_MUX_FSYS1 bit 0 = 1) / TOP_DIV_FSYS1 3, CLKSEL 0x03020001 kept,
++ * CLKDIV 0x20 to identify and until high speed, then 0 (50 MHz). DMA as dw_mci_idmac:
++ * FIFOTH 0x10030004, BMOD 0x182, poll demand (PLDMND 0x084 = 1) before the command. PIO writes
++ * reset the DMA interface first (CTRL bit 2, as dw_mci_idmac_stop_dma) and feed the FIFO only
++ * after the command started (TXDR), never before. Linux's CMD53 writes land; ours were lost
++ * on the 26 MHz oscillator with CLKSEL ratio 1 (boots 33-39).
++ */
++static bool w_linux = true;
+ static int w_fifo32;   /* 0425: a3wifi_fifo32=1 restores the paired 32-bit FIFO accesses */
+ static int w_sleep_ev;
+ 
+@@ -431,11 +442,20 @@ w_run(void)
+ 	w_log_clocks("as found");
+ 	printf("A3XELTE WIFI: mmc1 VERID=%#x HCON=%#x\n", w_rd(w_mmc, M_VERID), w_rd(w_mmc, M_HCON));
+ 
+-	/* Card clock: oscillator, dividers 1, gates on. */
++	/* Card clock: oscillator, dividers 1, gates on. 0432: Linux's PLL source and divider. */
++	{
++		uint32_t v = 1;
++		if (PE_parse_boot_argn("a3wifi_linux", &v, sizeof(v))) {
++			w_linux = v != 0;
++		}
++	}
+ 	uint32_t muxen0 = w_rd(w_top, 0x320);
+-	w_wr(w_top, 0x224, w_rd(w_top, 0x224) & ~0x11u);
++	w_wr(w_top, 0x224, (w_rd(w_top, 0x224) & ~0x11u) | (w_linux ? 0x1u : 0u));
+ 	w_wr(w_top, 0x324, (w_rd(w_top, 0x324) & ~0x11u) | (muxen0 & 0x11u));
+-	w_wr(w_top, 0x624, w_rd(w_top, 0x624) & ~0xfffu);
++	w_wr(w_top, 0x624, (w_rd(w_top, 0x624) & ~0xfffu) | (w_linux ? 0x3u : 0u));
++	if (w_linux) {
++		printf("A3XELTE WIFI: 0432 Linux clocking: PLL source, TOP div 4, CLKSEL 0x03020001, 50 MHz CIU\n");
++	}
+ 	{
+ 		uint64_t d = w_deadline(10);
+ 		while ((w_rd(w_top, 0x724) & 0x11u) && mach_absolute_time() < d) {
+@@ -487,7 +507,7 @@ w_run(void)
+ 	w_wr(w_mmc, M_FIFOTH, 0x300f0030u);
+ 	w_wr(w_mmc, M_CTYPE, 0);
+ 	w_wr(w_mmc, M_UHS, 0);
+-	if (w_set_clk(9)) {
++	if (w_set_clk(w_linux ? 0x20u : 9u)) {
+ 		w_log_host("clock failed");
+ 		goto off;
+ 	}
+@@ -528,10 +548,10 @@ w_run(void)
+ 	if (e) {
+ 		goto off;
+ 	}
+-	if (w_set_clk(0)) {
++	if (w_set_clk(w_linux ? 0x20u : 0u)) {
+ 		goto off;
+ 	}
+-	printf("A3XELTE WIFI: card selected; bus 6.5 MHz, 1 bit\n");
++	printf("A3XELTE WIFI: card selected; bus %s, 1 bit\n", w_linux ? "CLKDIV 0x20 (Linux)" : "6.5 MHz");
+ 
+ 	{
+ 		uint8_t rev = 0, sdv = 0, cap = 0, hs = 0, bic = 0;
+@@ -880,12 +900,19 @@ w_dma_xfer(bool write, unsigned fn, uint32_t arg, uint8_t *buf, uint32_t n, uint
+ 	w_wr(w_mmc, M_DBADDRL, (uint32_t)w_dma_pa);
+ 	w_wr(w_mmc, M_DBADDRU, (uint32_t)(w_dma_pa >> 32));
+ 	/* burst (MSIZE) must divide the block: 16 units (128 bytes) or 8 units for 64-byte blocks */
+-	w_wr(w_mmc, M_FIFOTH, (blksz & 127u) ? ((2u << 28) | (7u << 16) | 56u) : 0x300f0030u);
++	if (w_linux) {
++		w_wr(w_mmc, M_FIFOTH, 0x10030004u);                   /* 0432: Linux's IDMAC FIFOTH */
++	} else {
++		w_wr(w_mmc, M_FIFOTH, (blksz & 127u) ? ((2u << 28) | (7u << 16) | 56u) : 0x300f0030u);
++	}
+ 	w_wr(w_mmc, M_BLKSIZ, blksz);
+ 	w_wr(w_mmc, M_BYTCNT, n);
+ 	w_wr(w_mmc, M_CTRL, w_rd(w_mmc, M_CTRL) | MC_DMA_ENABLE | MC_USE_IDMAC);
+ 	w_wr(w_mmc, M_BMOD, w_rd(w_mmc, M_BMOD) | MB_DE | MB_FB);
+ 	__builtin_arm_dsb(0xf);
++	if (w_linux) {
++		w_wr(w_mmc, 0x084u, 1u);                              /* 0432: PLDMND, as Linux */
++	}
+ 
+ 	e = w_cmd(53, arg, C_RESP | C_RCRC | C_DATA | (write ? (1u << 10) : 0u), &r);
+ 	if (!e && ((r >> 8) & 0xcbu)) {
+@@ -1050,11 +1077,20 @@ w_cmd53_wrb(unsigned fn, uint32_t addr, const uint8_t *buf, uint32_t n, uint32_t
+ 		w_wr(w_mmc, M_CTRL, ctrl0 & ~((1u << 25) | (1u << 5)));   /* use_internal_dmac, dma_enable */
+ 		w_wr(w_mmc, M_BMOD, bmod0 & ~(1u << 7));
+ 	}
++	if (w_linux) {
++		/* 0432: Linux dw_mci_idmac_stop_dma before PIO: DMA interface reset (CTRL bit 2) */
++		w_wr(w_mmc, M_CTRL, w_rd(w_mmc, M_CTRL) | 4u);
++		uint64_t dr = w_deadline(10);
++		while ((w_rd(w_mmc, M_CTRL) & 4u) && mach_absolute_time() < dr) {
++		}
++	}
+ 	w_reset_fifo();
+ 	w_wr(w_mmc, M_BLKSIZ, bsz ? bsz : n);
+ 	w_wr(w_mmc, M_BYTCNT, n);
+ 	uint32_t st_before = w_rd(w_mmc, M_STATUS);
+-	w_fill(buf, n, &put);
++	if (!w_linux) {
++		w_fill(buf, n, &put);                             /* 0432: Linux fills after the command */
++	}
+ 	static int w_fifo_dbg = 6;
+ 	if (w_fifo_dbg > 0) {
+ 		w_fifo_dbg--;
+@@ -3046,7 +3082,23 @@ w_bus_fast(void)
+ 		return;
+ 	}
+ 	w_win = 0xffffffffu;
+-	if (a5xelte_fast_opt("a3wificlk")) {
++	if (w_linux) {
++		/* 0432: as Linux: CCCR EHS, then CLKDIV 0 = 50 MHz high speed, CLKSEL untouched.
++		 * Fall back to 25 MHz default speed if the EROM compare fails. */
++		uint8_t cccr = 0;
++		bool hs = w_cmd52(false, 0, 0x13, 0, &cccr) == 0 && (cccr & 1u) &&
++		    w_cmd52(true, 0, 0x13, (uint8_t)(cccr | 2u), NULL) == 0;
++		if (hs && w_set_clk(0) == 0 && w_read_ok() && w_read_ok()) {
++			printf("A3XELTE WIFI: 0432 bus 50 MHz high speed, CLKSEL %#x\n", w_rd(w_mmc, M_CLKSEL));
++		} else {
++			if (hs) {
++				(void)w_cmd52(true, 0, 0x13, (uint8_t)(cccr & ~2u), NULL);
++			}
++			(void)w_set_clk(1);
++			printf("A3XELTE WIFI: 0432 50 MHz failed (hs %d); 25 MHz default speed, reads %s\n", hs,
++			    w_read_ok() ? "ok" : "FAIL");
++		}
++	} else if (a5xelte_fast_opt("a3wificlk")) {
+ 		uint8_t cccr = 0;
+ 		bool hs = false;
+ 		if (w_cmd52(false, 0, 0x13, 0, &cccr) == 0 && (cccr & 1u) &&

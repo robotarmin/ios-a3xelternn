@@ -1,0 +1,46 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+diff --git a/bsd/dev/sweet_apple80211.c b/bsd/dev/sweet_apple80211.c
+index fcaba68..3af9043 100644
+--- a/bsd/dev/sweet_apple80211.c
++++ b/bsd/dev/sweet_apple80211.c
+@@ -541,17 +541,22 @@ set_scan(const struct apple80211req *request, char *said, size_t said_size)
+ 	struct apple80211_scan_request *asked;
+ 	struct hakios_sta_scan *what;
+ 	unsigned unknown = 0;
++	size_t askedLen;
+ 	int error;
+ 
+-	if (request->req_len != sizeof(*asked)) {
++	/* 0474: the layout is 16.5's; 16.7 may hand in a larger structure. The fields this
++	 * side reads are all before `channels`, so accept anything at least that long and
++	 * take the part that is known (the rest stays zero). */
++	if (request->req_len < offsetof(struct apple80211_scan_request, channels) + sizeof(struct apple80211_channel)) {
+ 		return EINVAL;
+ 	}
++	askedLen = request->req_len < sizeof(*asked) ? request->req_len : sizeof(*asked);
+ 	if (!hakios_sta_present()) {
+ 		return EBUSY;                   /* (the radio is still being brought up: the framework tries again) */
+ 	}
+-	asked = kalloc_data(sizeof(*asked), Z_WAITOK);
++	asked = kalloc_data(sizeof(*asked), Z_WAITOK | Z_ZERO);
+ 	what = kalloc_data(sizeof(*what), Z_WAITOK | Z_ZERO);
+-	if (asked == NULL || what == NULL || (error = copyin(request->req_data, asked, sizeof(*asked))) != 0) {
++	if (asked == NULL || what == NULL || (error = copyin(request->req_data, asked, askedLen)) != 0) {
+ 		error = asked == NULL || what == NULL ? ENOMEM : error;
+ 		goto out;
+ 	}
+@@ -571,9 +576,9 @@ set_scan(const struct apple80211req *request, char *said, size_t said_size)
+ 			unknown++;
+ 		}
+ 	}
+-	snprintf(said, said_size, " (a scan: type %u, %u channels of which %u are not the radio's, %u ms on each, a name of %u bytes, "
+-	    "%u more names, flags %#llx)", asked->scan_type, asked->channel_count, unknown, asked->dwell_ms, asked->ssid_length,
+-	    asked->name_count, asked->flags);
++	snprintf(said, said_size, " (a scan of %u bytes: type %u, %u channels of which %u are not the radio's, %u ms on each, "
++	    "a name of %u bytes, %u more names, flags %#llx)", request->req_len, asked->scan_type, asked->channel_count,
++	    unknown, asked->dwell_ms, asked->ssid_length, asked->name_count, asked->flags);
+ 	if (asked->channel_count != 0 && asked->channel_count <= 64 && what->frequency_count == 0) {
+ 		error = EINVAL;                 /* (nothing of what is asked for is a channel of this radio's) */
+ 	} else {

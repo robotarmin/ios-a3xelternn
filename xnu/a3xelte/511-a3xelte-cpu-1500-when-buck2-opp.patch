@@ -1,0 +1,71 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+Skipped from dev 0430: bsd/kern/A5XELTEMetalBundlePayload.inc, bsd/kern/bsd_init.c
+diff --git a/bsd/dev/a3xelte_thermal.c b/bsd/dev/a3xelte_thermal.c
+index 8bbc81b..a0c55c6 100644
+--- a/bsd/dev/a3xelte_thermal.c
++++ b/bsd/dev/a3xelte_thermal.c
+@@ -74,6 +74,7 @@ static const struct { uint16_t mhz, p, m, s; } a3f_tab[] = {
+ };
+ #define A3F_N (sizeof(a3f_tab) / sizeof(a3f_tab[0]))
+ static unsigned a3f_cur, a3f_top, a3f_bottom;     /* table indices (0 = fastest) */
++static uint32_t a3f_maxmhz, a3f_fast = 1;          /* 0429: a3cpu_max, a3cpu_fast */
+ static uint32_t a3f_switches, a3f_fail;
+ static uint64_t a3f_res[A3F_N];                   /* 100 ms samples spent at each step */
+ static uint32_t a3f_probe = 1;   /* 0428: a3vprobe=0 skips the PMIC / ASV dumps */
+@@ -176,6 +177,35 @@ a3f_set(unsigned i)
+ }
+ 
+ /* Busiest CPU's load in percent over the last period (-1 before the first sample). */
++/* 0429: above the boot frequency only when the CPU rail is already at the 1500 MHz OPP voltage.
++ * Boot 36 read S2MPU03 B2CTRL2 (0x1d) = 0x8e = 1287.5 mV (400 mV + 6.25 mV/step, s2mpu03.c),
++ * which is the exynos7580 DTS OPP for 1500 MHz, so every table step is covered. Read-only: the
++ * rail is never written. Thermal caps still apply; a3cpu_max still limits; a3cpu_fast=0 = off. */
++static void
++a3f_unlock_top(void)
++{
++	uint8_t v = 0;
++	if (!a3xelte_pmic_read(0x1du, &v)) {
++		printf("A3XELTE CPUFREQ: BUCK2 unreadable; staying at %u MHz max\n", a3f_tab[a3f_top].mhz);
++		return;
++	}
++	uint32_t uv = 400000u + (uint32_t)v * 6250u;
++	if (uv < 1287500u || uv > 1300000u) {
++		printf("A3XELTE CPUFREQ: BUCK2 %u uV is not the 1500 MHz OPP; staying at %u MHz max\n", uv,
++		    a3f_tab[a3f_top].mhz);
++		return;
++	}
++	unsigned i = 0;
++	while (a3f_maxmhz && i + 1 < A3F_N && a3f_tab[i].mhz > a3f_maxmhz) {
++		i++;
++	}
++	if (i < a3f_top) {
++		a3f_top = i;
++	}
++	printf("A3XELTE CPUFREQ: BUCK2 %u uV covers 1500 MHz; range now %u-%u MHz\n", uv,
++	    a3f_tab[a3f_bottom].mhz, a3f_tab[a3f_top].mhz);
++}
++
+ /* 0428: read-only probe for CPU voltage control (needed above the boot frequency). S2MPU03's
+  * register map is not public: dump 0x00-0x7f and flag values that decode, as on its siblings
+  * (S2MPU02/S2MPS1x bucks: 600 mV + 6.25 mV steps), to 950-1050 mV, the 800 MHz voltage. */
+@@ -330,6 +360,9 @@ a3h_thread(__unused void *arg, __unused wait_result_t wr)
+ 			}
+ 		}
+ 		a3f_res[a3f_cur]++;
++		if (n == 300 && a3f_fast && a3f_on) {
++			a3f_unlock_top();
++		}
+ 		if (n == 300 && a3f_probe) {
+ 			a3f_pmic_dump();
+ 		}
+@@ -373,6 +406,8 @@ a3xelte_thermal_start(void)
+ 	(void)PE_parse_boot_argn("a3cpu_max", &maxmhz, sizeof(maxmhz));
+ 	(void)PE_parse_boot_argn("a3cpu_min", &minmhz, sizeof(minmhz));
+ 	(void)PE_parse_boot_argn("a3vprobe", &a3f_probe, sizeof(a3f_probe));
++	(void)PE_parse_boot_argn("a3cpu_fast", &a3f_fast, sizeof(a3f_fast));
++	a3f_maxmhz = maxmhz;
+ 	if (!enable) {
+ 		printf("A3XELTE THERMAL: disabled by a3thermal=0\n");
+ 		return;

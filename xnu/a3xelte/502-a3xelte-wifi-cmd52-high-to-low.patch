@@ -1,0 +1,23 @@
+Non-Metal part of the dev branch, cut for the boot 27 pre-Metal main.
+Generated from the dev patch of the same number; see dev/ a3xelte-series.txt.
+
+Skipped from dev 0417: bsd/kern/a5xelte_sandbox_extensions.inc
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+index 471cc21..528228d 100644
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -1116,8 +1116,12 @@ static int
+ w_w32_cmd52(uint32_t addr, uint32_t v)
+ {
+ 	int e = w_setwin(addr);
+-	for (unsigned i = 0; !e && i < 4; i++) {
+-		e = w_cmd52(true, 1, (addr & 0x7fffu) + i, (uint8_t)(v >> (8 * i)), NULL);
++	/* 0417: boot 30: wrapper RESET_CTL cleared with CMD52, but IOCTL read 0 after writing CLK:
++	 * the AXI wrappers expand each byte write to a 32-bit write (other lanes 0), so the last
++	 * byte wins. Write high to low; byte 0 carries all wrapper control bits. The SDIO core
++	 * keeps byte lanes (intmask test), where the order does not matter. */
++	for (int i = 3; !e && i >= 0; i--) {
++		e = w_cmd52(true, 1, (addr & 0x7fffu) + (uint32_t)i, (uint8_t)(v >> (8 * i)), NULL);
+ 	}
+ 	return e;
+ }
