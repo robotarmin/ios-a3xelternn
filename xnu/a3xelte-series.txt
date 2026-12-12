@@ -294,3 +294,4 @@ xnu/a3xelte/0470-a3xelte-top-sampler-widget-cap.patch
 xnu/a3xelte/0471-a3xelte-gpu-fence-log-quiet.patch
 xnu/a3xelte/0472-a3xelte-aks-log-rate-limit.patch
 xnu/a3xelte/0473-a3xelte-wifi-dhcp-evidence.patch
+xnu/a3xelte/0474-a3xelte-apple80211-scan-length.patch
