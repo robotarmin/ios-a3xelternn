@@ -277,3 +277,30 @@ readback `263151f9…` (About fix; first write `b84e1824…` hid About); boots, 
 | TWRP keeps settings on CACHE, no `/data` (RECOVERY rebuilt, owner-approved) | works on hardware | Booted from RECOVERY (`bootmode=2`): `Settings storage is '/cache'`, `InfoManager loading from '/cache/TWRP/.twrps'`. RECOVERY readback sha256 `a54b3d4c…40d5`. `tools/a3xelte-twrp-settings-on-cache.py` reproduces it byte-for-byte. |
 | XNU RAM window 0x68000000 + 640 MiB (now default; A2/A3 used 0x80000000 + 256 MiB) | works on hardware | `hwlogs/a4-root-20261208-233540/system_log.txt`: `vm_page_bootstrap: 151842 free pages` (was 55167), boot through launchd and backboardd. Needs patch `0305`: without it the A5 early framebuffer mapping replaced the VA=PA table of the kernel (`hwlogs/a4-root-20261208-224033`: `XNUELTE1`, then `WDT2_RST`). Kernel run 48171648037 (123 patches). |
 | Kernel watchdog service thread (patch `0302`, `a3wdt_max=`) | works on hardware | `hwlogs/a4-root-20261208-225250/system_log.txt`: `A3XELTE WDT: a3wdt_max=600 s reached, letting the watchdog reset the phone`; TWRP back 683 s after `adb reboot` (S-Boot `WDT2_RST`, then our redirect). |
+
+## Handoff 2026-12-12 (main reset to boot 27/27b + the dev Wi-Fi and non-Metal performance port)
+
+Owner decision: `main` is the pre-Metal tree again (reset to `79a9d9a`, boot 27/27b: the CPU
+draws, the GPU only copies the full frame; apps and wallpapers work) and now carries the
+current Wi-Fi stack plus every non-Metal speedup from `dev`. `dev` is left unchanged and stays
+the Metal line.
+
+- 32 patches `500`-`531` appended to `xnu/a3xelte-series.txt` after `0338`. All 188 entries
+  apply to vanilla xnu-8796.141.3 with blacktop's patches (checked locally with the CI
+  applier; the staged HFS/libpthread/BearSSL sources were fetched as build.sh does).
+- Wi-Fi (from dev `0414`-`0475`): CMD52 register writes, RAM write method probe, CMD53 drive
+  phase, Linux bus/DMA/IDMAC programming, block-mode padding, 4-way link, SDIO IRQ ack and GIC
+  mask, DHCP evidence, Apple80211 scan length and scan request.
+- Non-Metal performance (from dev `0418`-`0472`): charger/fuel gauge, CPU thermal throttle +
+  frequency governor + per-step BUCK2 DVFS + 1500 MHz when the rail covers it, PMIC bus mapped
+  once, CoreAnimation timer coalescing off + 120 Hz, widget CPU cap/top sampler, AKS log rate
+  limit. eMMC DMA and the device interrupts are already in the boot 27 baseline (`0324`-`0333`).
+- Mixed dev patches were split per file; each `5xx` patch header lists what was skipped (Metal
+  payloads, `A5XELTEGPUAS1`/`NativeQueue`, launchd/compiler jobs). Metal `0339`-`0413` and the
+  later Metal-only work are not in `main`.
+- Kernel build on `main`: xnu.yml run 49032353961 (macos-15-intel, DEVELOPMENT, A5XELTE,
+  commit `57d1252`).
+- Next: when the kernel is green, build the boot image with the boot 27 cmdline and flash BOOT
+  p10. The phone USERDATA must go back to the pre-Metal state first: `out/a4/userdata-boot27.img`
+  (15.2 GiB, sha256 `a89c610e02108196…`). Confirm it carries the boot 27b poster fix before
+  writing; the USERDATA now on the phone is the Metal-era one (boot 51/52, compiled shader cache).
