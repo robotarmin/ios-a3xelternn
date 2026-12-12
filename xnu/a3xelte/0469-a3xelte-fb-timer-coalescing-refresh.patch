@@ -11,19 +11,18 @@ a3fb_cahz=N (30..240) sets the advertised rate, 0 leaves the property out.
 
 ---
 diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
-index 220ecfc..80c9487 100644
+index 220ecfc..1e02e26 100644
 --- a/iokit/Kernel/arm/SweetFramebuffer.cpp
 +++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
-@@ -41,6 +41,8 @@
- #if defined(ARM64_BOARD_CONFIG_A5XELTE)
- #include "A5XELTEGPUResources.h"
+@@ -43,6 +43,7 @@
  #include "A5XELTEGPUFramePresent.h"
-+#include <kern/clock.h>
-+#include <kern/timer_call.h>
  #endif
  
++extern "C" boolean_t mach_timer_coalescing_enabled;   /* osfmk/kern/timer_call.c */
  extern "C" int sweet_console_muted;     /* osfmk/console/serial_console.c */
-@@ -415,6 +417,44 @@ AppleCLCD::start(IOService *provider)
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ extern "C" uint32_t a5xelte_fast_opt(const char *name);   /* pexpert/arm/pe_fiq.c */
+@@ -415,6 +416,44 @@ AppleCLCD::start(IOService *provider)
  		IOLog("SWEET FB: no vsync timer\n");
  		return false;
  	}
