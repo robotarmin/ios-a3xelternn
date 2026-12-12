@@ -562,3 +562,9 @@ to quarantined storage and a terminal `failTicket` no longer raise), but the pay
 until an ios-userland run, so boot 52 does not carry it. Open after boot 52: no `uncertain job`
 line, the first `A5XELTE FB:` rate with Spotlight capped, the `scan request 383` plist text, and any
 `net: DHCP in` / `net_trace` RX line.
+Boot 52 built 2026-12-12: xnu.yml run 49027770893 on `dev` (0475, 292 patches) green, kernel
+sha256 `c36693ad…`, image `out/b52/boot-a2-xnu.img` sha256 `db239b9c…` (27,688,976 bytes; cmdline
+in `out/b52/cmdline.txt`). **Not flashed:** the phone dropped off USB while the image was built
+(TWRP had reported vbat 3.14 V / gauge 0% before the pull finished); reconnect/charge it and boot
+TWRP to flash. The plugin fix is in `dev` (ios-userland run 49027806253 green) but its payload is
+not in this kernel; the next payload rebuild (0468 -> 0476) carries it.
