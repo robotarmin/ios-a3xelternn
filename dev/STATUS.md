@@ -298,8 +298,13 @@ the Metal line.
 - Mixed dev patches were split per file; each `5xx` patch header lists what was skipped (Metal
   payloads, `A5XELTEGPUAS1`/`NativeQueue`, launchd/compiler jobs). Metal `0339`-`0413` and the
   later Metal-only work are not in `main`.
-- Kernel build on `main`: xnu.yml run 49032353961 (macos-15-intel, DEVELOPMENT, A5XELTE,
-  commit `57d1252`).
+- Kernel build on `main`: the first run (49032353961, commit `57d1252`) was canceled in Deps:
+  the boot 27 workflow still ran Homebrew, which has no Intel bottles. `main` now carries dev's
+  no-brew CI (`tools/ci-tools.sh`, series check, extras only on failure); new run 49033802335
+  (macos-15-intel, DEVELOPMENT, A5XELTE, commit `5faa4b9`).
+- USERDATA p23 was written from TWRP with `out/a4/userdata-boot27.img` (owner-approved):
+  486 differing blocks / 1944 MiB, all read back and verified; the phone now matches the
+  pre-Metal image.
 - Next: when the kernel is green, build the boot image with the boot 27 cmdline and flash BOOT
   p10. The phone USERDATA must go back to the pre-Metal state first: `out/a4/userdata-boot27.img`
   (15.2 GiB, sha256 `a89c610e02108196…`). Confirm it carries the boot 27b poster fix before
