@@ -568,3 +568,6 @@ in `out/b52/cmdline.txt`). **Not flashed:** the phone dropped off USB while the 
 (TWRP had reported vbat 3.14 V / gauge 0% before the pull finished); reconnect/charge it and boot
 TWRP to flash. The plugin fix is in `dev` (ios-userland run 49027806253 green) but its payload is
 not in this kernel; the next payload rebuild (0468 -> 0476) carries it.
+Boot 52 flashed 2026-12-12 (BOOT p10 write + readback `db239b9c…`; phone back on USB, battery
+33% / 3.98 V charging). The USB console capture is waiting for the next boot
+(`hwlogs/live-boot52-*.txt`); only BOOT p10 was written.
