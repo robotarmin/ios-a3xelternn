@@ -44,12 +44,17 @@ is the remaining cost.
 - `chronod` is disabled, but widgets can still be **added** (SpringBoard hosts WidgetKit
   extensions); what stops is timeline refresh. Re-enable `com.apple.chronod` if widgets should
   update. `suggestd` is still on (QuickType, ~12 % while typing) — an easy extra disable.
-- **Reduce Motion + Reduce Transparency are on** (2026-12-13 23:53): the phone's Settings app
-  crashes when opening Accessibility, so the keys were written over SSH into
-  `/private/var/mobile/Library/Preferences/com.apple.Accessibility.plist`
-  (`ReduceMotionEnabled`, `ReduceTransparencyEnabled`; mobile:mobile 0600) and the phone was
-  rebooted. Backup: `out/a4/com.apple.Accessibility.plist.bak` (private). Further accessibility
-  toggles can be added to the same plist the same way.
+- **Reduce Motion + Reduce Transparency are on** (2026-12-14 00:10). The Settings app
+  crashes when opening Accessibility, so they were set over SSH. Reduce Motion is
+  `ReduceMotionEnabled` in `/private/var/mobile/Library/Preferences/com.apple.Accessibility.plist`;
+  Reduce Transparency is the **`EnhancedBackgroundContrastEnabled`** key (with a “d”) —
+  `ReduceTransparencyEnabled` is not read by AXSettings. The values were applied through
+  libAccessibility's own setters (`_AXSSetReduceMotionEnabled`,
+  `_AXSSetEnhanceBackgroundContrastEnabled`, diagnostic `axset` from run 49176660332) and
+  persisted by cfprefsd. `axprobe` reported `uid=501 reduceMotion=1 reduceTransparency=1`
+  afterwards. Backup: `out/a4/com.apple.Accessibility.plist.bak` (private).
+- The Accessibility pref is on USERDATA like the service pass, so flashing an image loses it;
+  rerun `axset` (or set `EnhancedBackgroundContrastEnabled=true`) after a flash.
 - The service pass lives on the phone's USERDATA, **not** in the two PC images. After flashing
   either image, rerun `tools/a3xelte-ios-services.sh disable` + reboot (SSH itself survives).
 - Only the listed tools are shipped (`/bin/head`, `tail`, `ssh` are absent). Wi-Fi `en0` is the
