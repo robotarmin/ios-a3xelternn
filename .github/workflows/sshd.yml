@@ -1,0 +1,50 @@
+name: sshd
+
+# Builds the iOS-side SSH userland (dropbear + dash + minimal tools) for the
+# A3XELTE iOS 16.7.16 root image.  The artifact is a staging tree; see
+# dev/a3xelte-sshd.md and tools/a3xelte-ios-sshd-inject.sh.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: GitHub runner label (macos-15 = Apple silicon, often queued; macos-15-intel = Intel)
+        default: macos-15-intel
+
+env:
+  OUT: ${{ runner.temp }}/a3xelte-sshd
+
+jobs:
+  build:
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode and show the iPhoneOS SDK
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XC"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-path
+
+      - name: Build dropbear, dash and the utilities
+        run: bash userland/a3xelte-sshd/build.sh "$OUT"
+
+      - name: Verify artifact
+        run: |
+          test -x "$OUT/bin/dash"
+          test -x "$OUT/bin/launchctl"
+          test -x "$OUT/usr/local/bin/dropbear"
+          test -x "$OUT/usr/local/bin/dropbearkey"
+          test -s "$OUT/private/etc/dropbear/dropbear_ed25519_host_key"
+          test -s "$OUT/private/etc/dropbear/dropbear_rsa_host_key"
+          ls -lR "$OUT"
+
+      - name: Upload userland
+        uses: actions/upload-artifact@v4
+        with:
+          name: a3xelte-sshd
+          path: ${{ env.OUT }}
+          if-no-files-found: error
+          retention-days: 14

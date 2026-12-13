@@ -1,0 +1,105 @@
+# SSH on the iOS root (A3XELTE)
+
+The stock iOS 16.7.16 root image has no SSH server **and no shell at all**:
+`out/a4/ios-root.img` has only `/bin/df`, `/bin/ps`, 23 binaries in
+`/usr/bin`, 31 in `/usr/sbin`, and no `sh`, `bash`, `dash`, `busybox`,
+`sshd` or `dropbear` anywhere (checked with an HFS+ catalog reader).  The
+`_sshd` uid in `/etc/passwd` is a leftover; there is no
+`com.openssh.sshd.plist`.
+
+So SSH is bring-your-own-userland.  Two halves:
+
+| Half | Where | What |
+|---|---|---|
+| Build | `.github/workflows/sshd.yml` -> `userland/a3xelte-sshd/build.sh` | dropbear, dropbearkey, dash, 11 minimal tools, launchctl, host keys; signed 4 KiB |
+| Install | `tools/a3xelte-ios-sshd-inject.sh` | writes the staging tree, root key, passwd shell, launchd job into the HFS+ image |
+
+## Build (macOS runner, iPhoneOS SDK)
+
+`build.sh OUTDIR` uses exactly:
+
+```
+SDK=$(xcrun --sdk iphoneos --show-sdk-path)
+CC="xcrun --sdk iphoneos clang"
+CFLAGS="-arch arm64 -target arm64-apple-ios16.0 -isysroot $SDK -Os"
+LDFLAGS="-arch arm64 -target arm64-apple-ios16.0 -isysroot $SDK -Wl,-segalign,0x1000"
+```
+
+- **dropbear 2024.86** (`--disable-zlib --disable-pam --disable-utmp
+  --disable-utmpx --disable-wtmp --disable-wtmpx --disable-lastlog
+  --disable-loginfunc --disable-pututline --disable-pututxline`, plus
+  `--disable-openpty`): `localoptions.h` keeps pubkey auth, drops password
+  auth, sets `DEFAULT_PATH`.  `--disable-openpty` makes dropbear use the
+  `/dev/ptmx` fallback (libSystem `grantpt`/`unlockpt`/`ptsname`), so the
+  binary does **not** pull in `libutil`; the libSystem-only check stays true.
+  Only `dropbear` and `dropbearkey` are built (`PROGRAMS=`).
+- **dash 0.5.12** (Debian orig tarball; the author's host was unreachable):
+  `--host=aarch64-apple-darwin`.
+- **minutils**: `userland/a3xelte-sshd/minutils.c`, one small C file compiled
+  per tool (`-DTOOL_LS` ...) for `ls cp mv rm cat mkdir chmod ln kill
+  killall uname`.  `killall` uses `sysctl(KERN_PROC_ALL)` because XNU has no
+  procfs.  This avoids the Procursus `.deb` builds, which depend on
+  `libiosexec`/`libpam` and would fail the libSystem-only check.
+- **launchctl**: the one prebuilt binary, from the rootful Procursus
+  `binpacks/1700/binpack-iphoneos-arm64.tar` (sha256 pinned).  Its
+  `launchctl` is arm64 platform 2 and links **only** libSystem.  The
+  `launchctl` `.deb` is the rootless build and pulls `libiosexec`.
+- **host keys**: a native dropbearkey built from the same tarball generates
+  `dropbear_ed25519_host_key` and `dropbear_rsa_host_key` once, in CI, so the
+  phone never waits on entropy at first boot.
+
+`verify_macho.py` fails the build unless each binary is an arm64
+`MH_EXECUTE`, declares iOS/`minos` (16.0 for our sources, 14.0 for the
+prebuilt launchctl), links only `/usr/lib/libSystem.B.dylib`, has 4 KiB
+segment/section layout (`-Wl,-segalign,0x1000`), and carries a code
+signature with `pageSize = 2**12` (`codesign --pagesize 4096`).
+
+## Install
+
+```
+# artifact `a3xelte-sshd` from the sshd workflow, extracted
+sudo tools/a3xelte-ios-sshd-inject.sh out/a4/userdata-boot27.img \
+     /path/to/a3xelte-sshd ~/.ssh/id_ed25519.pub
+```
+
+`tools/a3xelte-a4-root.sh` calls the same installer when
+`A3_SSHD_STAGE` (artifact dir) and `A3_SSHD_PUBKEY` are set, so a fresh
+`mkiosroot.sh` root can carry SSH from the start.
+
+What it writes:
+
+```
+/bin/dash                    0755 0:0      (dash)
+/bin/sh -> dash              symlink
+/bin/{ls,cp,mv,rm,cat,mkdir,chmod,ln,kill,killall,uname,launchctl}  0755 0:0
+/usr/local/bin/{dropbear,dropbearkey}                               0755 0:0
+/private/etc/dropbear/dropbear_{ed25519,rsa}_host_key              0600 0:0
+/private/var/root/.ssh/authorized_keys                             0600 0:0
+/private/etc/master.passwd + passwd: root ...:/var/root:/bin/sh
+/private/etc/shells: /bin/sh, /bin/dash
+/System/Library/LaunchDaemons/com.a3xelte.sshd.plist               0644 0:0
+/System/Library/xpc/launchd.plist: + com.a3xelte.sshd job (the cached
+                                    launchd job table launchd boots from)
+```
+
+The job runs `/usr/local/bin/dropbear -F -E -s -g -r <ed25519> -r <rsa> -p 22`
+as root, logging to `/private/var/log/dropbear.log`.
+
+## Access
+
+- **Wi-Fi (en0)**: after the link is up, `ssh root@<phone-ip>` (DHCP works on
+  open networks; on WPA2 the 537 pairwise-key fix is the path).  Static IPv4
+  also works.
+- **USB CDC-ECM**: not a TCP transport yet.  The live-log link is raw frames
+  from 192.168.7.2 with no ifnet; SSH over USB would need an ifnet first.
+
+Only key auth is enabled (`-s`, `DROPBEAR_SVR_PASSWORD_AUTH 0`), so the host
+does not expose the legacy root password hash in `/etc/passwd`.
+
+## State
+
+- Code written, CI not yet run (2026-12-13).  `out/a4/ios-root.img` is not
+  modified by the build; the inject script has not been run yet.
+- Untested on hardware: PTY allocation on this XNU (`/dev/ptmx`), launchd
+  loading a daemon added to the xpc cache, and the dropbear/dash network
+  path over `en0`.

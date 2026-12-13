@@ -60,6 +60,12 @@ plistlib.dump(p, open(dst, 'wb'), fmt=plistlib.FMT_BINARY)
 EOF
 mv "$mnt/launchd.plist.new" "$plist"
 chown "$uid:$gid" "$plist"; chmod "$mode" "$plist"
+# Optional: install the SSH userland built by .github/workflows/sshd.yml
+# (A3_SSHD_STAGE = extracted artifact, A3_SSHD_PUBKEY = developer public key).
+if [[ -n ${A3_SSHD_STAGE:-} ]]; then
+	[[ -n ${A3_SSHD_PUBKEY:-} ]] || { echo "A3_SSHD_STAGE set but A3_SSHD_PUBKEY missing" >&2; exit 1; }
+	"$root/tools/a3xelte-ios-sshd-inject.sh" --mnt "$mnt" "$A3_SSHD_STAGE" "$A3_SSHD_PUBKEY"
+fi
 df -h "$mnt"
 umount "$mnt"
 fsck.hfsplus -f -y "$img" | grep -v 'Illegal name' || true   # repairs Linux-side name forms
