@@ -12,7 +12,7 @@ on:
         default: macos-15-intel
 
 env:
-  OUT: ${{ runner.temp }}/a3xelte-sshd
+  OUT: ${{ github.workspace }}/out-sshd
 
 jobs:
   build:
