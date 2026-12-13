@@ -418,3 +418,32 @@ Boot 56 image (same kernel as boot 55, 533) adds `a3wifi_fifo32=1` to the cmdlin
 verify: `F1 block mode on`, `DMA read self-test ok`, `0419 RAM write CMD53 4-byte: ... ok`,
 `firmware readback ok`, 4-way, `CONNECTED`. If it works, the next kernel patch makes fifo32 the
 default on this board (and 531/532/533 get re-checked against it).
+
+### Boot 56: Wi-Fi joins on main (the missing cmdline word was the whole bug)
+Kernel 533 unchanged (sha256 `d994ad92…`), image `out/b56/boot-a2-xnu.img` sha256
+`e7772843…` = boot 55's cmdline + `a3wifi_fifo32=1`, BOOT p10 written/read back, live capture
+`hwlogs/live-boot56-20261213-190506.txt`:
+
+    A3XELTE WIFI: F1 block mode on (2 KiB per CMD53), CLKDIV 0
+    A3XELTE WIFI: DMA read self-test ok (2 transfers)
+    A3XELTE WIFI: 0419 RAM write CMD53 4-byte: (0/0) read 11223344 55667788 ok
+    A3XELTE WIFI: firmware written in 39 ms (9260 KB/s, 179 DMA transfers); verifying
+    A3XELTE WIFI: firmware readback ok in 43 ms
+    A3XELTE WIFI: 4-way 1/4, sending 2/4 | 4-way 3/4 ok (GTK found, id 1), sending 4/4
+    A3XELTE WIFI: CONNECTED to "Telekom-5201e6" in 708 ms, -82 dBm; en0 link up
+
+So the port's Wi-Fi bug was the **missing `a3wifi_fifo32=1`**, not a driver difference: with it,
+block mode, DMA, the firmware download, the 4-way and the association all work exactly as on the
+Metal line. 534 makes the paired 32-bit FIFO access the code default (the argument still overrides),
+so this cannot be lost again by a cmdline. Boot 57 (534, cmdline without the argument) is the
+verification of that default.
+
+**DHCP is still missing, on main and on the Metal line alike.** Boot 56 keeps the link up and
+sends DISCOVERs from 0.0.0.0:68 to 255.255.255.255:67 (`net: DHCP out 64 bytes ...`, 342-byte
+frames) with no reply; the only RX is the router's broadcast `192.168.0.1:9431 -> 192.168.0.255`.
+Boot 51 shows the same, plus two frames from another LAN host. So no unicast data frame has been
+seen on either line: the 4-way unicast works (EAPOL), but data-plane unicast may be dropped (the
+pairwise key install path `w_set_key(..., pairwise=true)` is the first suspect), or the router
+ignores the broadcast DISCOVER. Next: log RX frames with no filter (source/dest MAC + ethertype)
+and install/verify the pairwise key (index and algorithm from the 3/4 Key Data), then a DHCP
+retry. Battery at boot 56: ~7 % at start, charging over USB.
