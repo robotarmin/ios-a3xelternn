@@ -29,17 +29,25 @@ LDFLAGS="-arch arm64 -target arm64-apple-ios16.0 -isysroot $SDK -Wl,-segalign,0x
   --disable-utmpx --disable-wtmp --disable-wtmpx --disable-lastlog
   --disable-loginfunc --disable-pututline --disable-pututxline`, plus
   `--disable-openpty`): `localoptions.h` keeps pubkey auth, drops password
-  auth, sets `DEFAULT_PATH`.  `--disable-openpty` makes dropbear use the
-  `/dev/ptmx` fallback (libSystem `grantpt`/`unlockpt`/`ptsname`), so the
-  binary does **not** pull in `libutil`; the libSystem-only check stays true.
-  Only `dropbear` and `dropbearkey` are built (`PROGRAMS=`).
+  auth, sets `DEFAULT_PATH`, and defines `USE_DEV_PTMX 1` — configure skips
+  its `/dev/ptmx` file check when cross-compiling, and the legacy
+  `/dev/ptyp0..8` nodes on this devfs fail with EAGAIN (`ptytest`).  The
+  `/dev/ptmx` path uses libSystem `grantpt`/`unlockpt`/`ptsname` and opens
+  `/dev/ttys000`, so the binary does not pull in `libutil`; the
+  libSystem-only check stays true.  Only `dropbear` and `dropbearkey` are
+  built (`PROGRAMS=`).  A one-line backport of thingino PR #1821
+  (`channel->bidir_fd = 1` for the pty master) keeps a client EOF from
+  closing the pty master before the child opens the slave; without it
+  `ssh -tt host cmd` from a non-tty client hangs.
 - **dash 0.5.12** (Debian orig tarball; the author's host was unreachable):
-  `--host=aarch64-apple-darwin`.
+  `--host=aarch64-apple-darwin`, with `ac_cv_func_strchrnul=no` because the
+  phone's 20H392 libSystem has no `strchrnul` (dash's own fallback is used).
 - **minutils**: `userland/a3xelte-sshd/minutils.c`, one small C file compiled
   per tool (`-DTOOL_LS` ...) for `ls cp mv rm cat mkdir chmod ln kill
   killall uname`.  `killall` uses `sysctl(KERN_PROC_ALL)` because XNU has no
   procfs.  This avoids the Procursus `.deb` builds, which depend on
   `libiosexec`/`libpam` and would fail the libSystem-only check.
+  `ptytest.c` is a diagnostic built into the artifact but never installed.
 - **launchctl**: the one prebuilt binary, from the rootful Procursus
   `binpacks/1700/binpack-iphoneos-arm64.tar` (sha256 pinned).  Its
   `launchctl` is arm64 platform 2 and links **only** libSystem.  The
@@ -110,10 +118,13 @@ in the image, so re-injecting a rebuilt userland does not invalidate
 
 ## State
 
-- **Works on hardware (2026-12-13).**  `ssh -i ~/.ssh/id_ed25519
-  root@192.168.0.37` on the boot 58 kernel returned `SSH_OK`,
-  `Darwin iPhone 22.6.0 ... iPad8,6`, a full `ls -l /` and `/bin/ps`.
-  CI run 49169875601 built the artifact; `verify_macho.py` passed on all 14
+- **Works on hardware (2026-12-13): exec and interactive login.**  The
+  first report was based on `ssh root@192.168.0.37 'cmd'` (exec) only, which
+  was premature; interactive login then failed with `PTY allocation request
+  failed`.  After the pty fixes the login shell works:
+  `# SHELL_OK`, `Darwin iPhone 22.6.0 ... iPad8,6`, prompt returned, and
+  `ssh -tt root@... 'echo PTY_OK; /bin/uname -a'` works from a non-tty
+  client too.  Final CI run 49172007722; `verify_macho.py` passed on the
   binaries and `tools/a3xelte-ios-symbol-audit.py` reported 254 undefined
   symbols, 0 missing from the phone's 20H392 dyld cache.
 - SSH comes up ~3-4 min after boot (the early-boot `getaddrinfo` block); the

@@ -500,19 +500,29 @@ hotspot.
 
 ## SSH root on the iOS (2026-12-13, boot 58 kernel)
 
-**Works on hardware.** `ssh -i ~/.ssh/id_ed25519 root@192.168.0.37` with the phone booted on the
-boot 58 kernel/root, Wi-Fi on "Telekom-5201e6" (DHCP 192.168.0.37):
+**Works on hardware: exec and interactive login.** The first claim (2026-12-13, before the PTY
+fixes) was based on the exec channel only — that was premature; interactive `ssh` failed with
+`PTY allocation request failed`. The final evidence below is a login shell with a prompt:
 
-    SSH_OK
-    Darwin iPhone 22.6.0 Darwin Kernel Version 22.6.0: ... runner:xnu-8796.141.3 iPad8,6
-    drwxrwxr-x 143 root admin 4896 Apr 29 21:04 Applications
-    ... (full `ls -l /`, `/bin/ps` ran)
+    # ssh -i ~/.ssh/id_ed25519 root@192.168.0.37          (real tty)
+    echo SHELL_OK
+    /bin/uname -a
+    exit
+    # SHELL_OK
+    # Darwin iPhone 22.6.0 Darwin Kernel Version 22.6.0: ... runner:xnu-8796.141.3 iPad8,6
+    # Connection to 192.168.0.37 closed.
 
-Build: `.github/workflows/sshd.yml` -> `userland/a3xelte-sshd/build.sh`, run 49169875601 (macos-15-intel):
-dropbear 2024.86 (`dropbear`, `dropbearkey`; pubkey auth only, no password auth), dash 0.5.12,
-11 minutils (`ls cp mv rm cat mkdir chmod ln kill killall uname`), launchctl (Procursus rootful
-binpack). All arm64 iOS, 4 KiB segalign, `codesign --pagesize 4096`; `verify_macho.py` enforces
-libSystem-only, iOS platform 2, minos, 4 KiB section/segment layout and the signature page size.
+    (also: ssh -tt root@... 'echo PTY_OK; /bin/uname -a' with a non-tty client)
+
+`ls -l /`, `/bin/ps`, `uname` run over the same session. Wi-Fi on "Telekom-5201e6", DHCP
+192.168.0.37.
+
+Build: `.github/workflows/sshd.yml` -> `userland/a3xelte-sshd/build.sh`, final run 49172007722
+(macos-15-intel): dropbear 2024.86 (`dropbear`, `dropbearkey`; pubkey auth only, no password
+auth), dash 0.5.12, 11 minutils (`ls cp mv rm cat mkdir chmod ln kill killall uname`), launchctl
+(Procursus rootful binpack), plus a diagnostic `ptytest` (artifact only). All arm64 iOS, 4 KiB
+segalign, `codesign --pagesize 4096`; `verify_macho.py` enforces libSystem-only, iOS platform 2,
+minos, 4 KiB section/segment layout and the signature page size.
 
 Install: `tools/a3xelte-ios-sshd-inject.sh IMAGE STAGE PUBKEY` (or `--mnt` from
 `tools/a3xelte-a4-root.sh` with `A3_SSHD_STAGE`/`A3_SSHD_PUBKEY`). Writes `/bin/dash` +
@@ -521,7 +531,7 @@ Install: `tools/a3xelte-ios-sshd-inject.sh IMAGE STAGE PUBKEY` (or `--mnt` from
 `/System/Library/LaunchDaemons/` plus the cached `/System/Library/xpc/launchd.plist`
 (iOS launchd boots from the cache; the plist alone is not scheduled).
 
-Three failures found and fixed on the phone:
+Failures found and fixed on the phone:
 1. The first plist passed `-s -g`; dropbear 2024.86 only compiles those options in when password
    auth is enabled (ours is off), so it exited with `Invalid option -s`
    (`/private/var/log/dropbear.log`, boot ring `exec dropbear` x25).
@@ -534,10 +544,18 @@ Three failures found and fixed on the phone:
    `out/ipsw/dyld/dyld_shared_cache_arm64*`: 0 hits). Dash now builds its own fallback
    (`ac_cv_func_strchrnul=no`); `tools/a3xelte-ios-symbol-audit.py` checks every undefined symbol
    against the phone's dyld cache (254 symbols, 0 missing).
+4. Interactive PTY: dropbear was using the legacy `/dev/ptyXX` path because configure skips the
+   `/dev/ptmx` file check when cross-compiling; on this devfs `/dev/ptyp0..8` open EAGAIN.
+   `/dev/ptmx` works (`ptytest`: open 3, grantpt/unlockpt 0, `ptsname /dev/ttys000`, slave 4), so
+   `localoptions.h` sets `USE_DEV_PTMX 1`. With that, `pty-req` was accepted but `ssh -tt host cmd`
+   from a non-tty client still hung: OpenSSH sends CHANNEL_EOF immediately and dropbear's
+   `bidir_fd = 0` really closed the pty master. Backported thingino PR #1821
+   (`channel->bidir_fd = 1` in the pty parent); interactive login and `ssh -tt` both work now.
 
 Host keys are kept when re-injecting an existing image, so rebuilding the userland no longer
 invalidates `known_hosts`. Access is key-only (`DROPBEAR_SVR_PASSWORD_AUTH 0`); the phone side
 authorizes `~/.ssh/id_ed25519.pub` from the PC. `/bin/head` etc. are not shipped (only the
 listed tools). Transport is Wi-Fi en0; the USB CDC-ECM link is still raw frames with no ifnet.
-IMAGEs/artifacts are private: `out/a4/userdata-sshd-after2.img` (pre-boot state, sha256
-`bdeebf36…`) and the phone's USERDATA match after the push.
+The final userland was installed live over SSH (dropbear + dash replaced, daemon restarted via
+launchd) and `out/a4/ios-root.img` was re-injected with the final artifact (sha256
+`e7293cde…`); `out/a4/userdata-sshd-after2.img` predates the PTY fixes.
