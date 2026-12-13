@@ -373,3 +373,26 @@ was (AMOLED black, panel powered), the same behaviour as dev.
 that must show `F1 block mode on`, `DMA read self-test ok`, `firmware readback ok`, a 4-way and
 `CONNECTED`; then whether DHCP gets an address (`net: en0 IPv4` / `net: DHCP` / `net_trace`).
 
+
+### Boot 54 result (2026-12-13, main + 532, cmdline without a5fb_keep_on)
+Kernel run 49141227426 green in 7m07s, kernel sha256 `ce3ca0d3…`; image
+`out/b54/boot-a2-xnu.img` sha256 `4397669166de911081e4fb6d7c1b45842a9d0e335cc01fbfeb1e5f0566c65ec8`,
+BOOT p10 written and read back. Live capture `hwlogs/live-boot54-20261213-184419.txt` (battery
+was at 7 %, charging over USB).
+
+**Screen turn-off: works on hardware.** `A5XELTE KEYS: key=0 down` then `SWEET FB: display off`,
+press again: `SWEET FB: display on`. No `display-off request ignored` line. So `a5fb_keep_on=1`
+was the whole difference between main and dev.
+
+**Wi-Fi: still dead, but the failure moved.** 532 accepted the late-DTO read
+(`CMD53 rd f1 0x8000 rint=0x24: 512 bytes all received, DTO late; transfer accepted`), then:
+- the three F1 block-mode retries failed with **no error line** — `w_cmd53_rdb` returned success
+  but the EROM compare failed, i.e. block reads return different data, not nothing;
+- `DMA read self-test failed 3 times (24 ok, 0 failed)`, PIO;
+- the PIO firmware write kept only the first word again (`read 11223344 11223344 LOST`), one
+  byte-mode read timed out with `got 0/64`, and `firmware verify failed at 0`.
+Byte-mode reads keep working (the "bus fine" check), so the 50 MHz link is marginal for block
+transfers and PIO writes on this boot. 533 (`533-a3xelte-wifi-block-mode-25mhz-fallback`) adds a
+25 MHz default-speed retry for block mode, stays at 25 MHz when it works (DMA then carries the
+firmware), and logs the first bytes of a failed EROM check so a corrupt read is visible. Kernel
+run 49142752005 is building; boot 55 is the test (same cmdline as boot 54).
