@@ -479,3 +479,21 @@ in that list means the data path works and the router is not answering; nothing 
 Kernel run 49146381207 (534+535+536) is building; boot 57 keeps the boot 56 cmdline minus
 `a3wifi_fifo32=1` (verifies 534's default) and should be tried on both the WPA2 network and the open
 hotspot.
+
+### Boot 58: pairwise-key address fix (537), diagnostics off, widget cap
+- 537 (`wl_wsec_key_t` ea at 156, not 158; group key primary) and boot 58's cmdline
+  (`out/b58-cmdline.txt`): no `a3usb`, `a3fbdump`, `net_trace`, `sweetsample`, `a3touchlog`;
+  `a3top=0`, `a3widgetcap=5`; `a5log` kept so the ring can be read from TWRP. Kernel run
+  49148668262 green (194 patches, kernel sha256 `7b03864e…`), image
+  `out/b58/boot-a2-xnu.img` sha256 `0530ffc61048aeca344b0ca59ab61e964571041247df3c1d3366b08327432a81`,
+  BOOT p10 written/read back, phone rebooted 2026-12-13 ~19:5x. No live capture (a3usb off).
+- Open network evidence from boot 57 (before 537): joined "Samsung Galaxy_3524" in 79 ms with
+  BSSID+channel, `net: DHCP in 352 bytes ... op 2 yiaddr 10.177.77.18`, `en0 IPv4 10.177.77.18`,
+  Safari loaded a page. So the data path, broadcast and unicast RX work without encryption; the
+  WPA2 failure was the pairwise key alone.
+- Boot 57 measurements with the debug cmdline: settled home screen 11.7 swaps/s, 6.0 fps shown,
+  copy 2.7-3.0 ms, present wait 15.4 ms; TOP all 440-506 % of 400 % with WebKit 208 %/kernel 128 %
+  during Safari and WeatherWidget 45-61 % in its relaunch loop.
+- Open: does 537 give WPA2 a lease; boot 58's fps/TOP without diagnostics; whether the widget cap
+  actually holds (a3widgetcap=5). Read the ring from TWRP (`dd if=/dev/block/mmcblk0p20` +
+  tools/a5xelte-log.py) after the run.
