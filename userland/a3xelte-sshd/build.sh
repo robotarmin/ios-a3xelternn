@@ -53,6 +53,10 @@ cat > localoptions.h <<'EOF'
 #define DROPBEAR_SVR_PUBKEY_AUTH 1
 #define DROPBEAR_SVR_PASSWORD_AUTH 0
 #define DEFAULT_PATH "/bin:/usr/bin:/usr/sbin:/usr/local/bin"
+/* Configure skips the /dev/ptmx file check when cross compiling, which left
+ * dropbear on the legacy /dev/ptyXX path (EAGAIN on this devfs).  The iOS
+ * /dev/ptmx opens; use grantpt/unlockpt/ptsname from libSystem. */
+#define USE_DEV_PTMX 1
 EOF
 CC="$CLANG" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" CPP="$CLANG -E $CFLAGS" \
 ac_cv_type_uid_t=yes ac_cv_type_mode_t=yes ac_cv_type_pid_t=yes \
@@ -109,6 +113,9 @@ for tool in ls cp mv rm cat mkdir chmod ln kill killall uname; do
 	"$CLANG" $CFLAGS -Wall -Wextra -Wno-unused-function \
 		-DTOOL_"$upper" "$here/minutils.c" -o "$out/bin/$tool" $LDFLAGS
 done
+
+# Diagnostic only: built into the artifact, never installed in the image.
+"$CLANG" $CFLAGS -Wall -Wextra "$here/ptytest.c" -o "$out/bin/ptytest" $LDFLAGS
 
 # ------------------------------------------------------------ launchctl ------
 # Procursus rootful binpack: launchctl is arm64 iOS platform 2, links only
