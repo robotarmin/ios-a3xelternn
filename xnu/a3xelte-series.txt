@@ -199,3 +199,4 @@ xnu/a3xelte/533-a3xelte-wifi-block-mode-25mhz-fallback.patch
 xnu/a3xelte/534-a3xelte-wifi-fifo32-default.patch
 xnu/a3xelte/535-a3xelte-wifi-rx-frame-and-key-log.patch
 xnu/a3xelte/536-a3xelte-wifi-join-bssid-chanspec-open-ie.patch
+xnu/a3xelte/537-a3xelte-wifi-pairwise-key-address.patch

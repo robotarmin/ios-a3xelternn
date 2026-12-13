@@ -1,0 +1,42 @@
+Wi-Fi: put the pairwise key's access-point address where the firmware reads it.
+
+The WPA2 network associates, the 4-way completes, both keys are accepted, but not one decrypted
+unicast frame is ever delivered: the router's broadcasts decrypt with the group key, DHCP replies
+(the open network's 352-byte OFFER proves they arrive) and ARP vanish. The key struct in the
+vendor's wlioctl.h (wl_wsec_key_t) has `ea` at 156; the driver wrote the BSSID at 158, two bytes
+into the PAD, so the firmware's key cache never matched the AP and unicast stayed encrypted. The
+group key has no `ea`, which is why broadcasts worked. Also take the donor's primary-key flag
+(BRCMF_PRIMARY_KEY for the group key, none for the pairwise key) instead of the inverted one.
+
+Boot 57's evidence: WPA2 join 166 ms with the BSSID, keys installed (algo 4, flags 0x2, ea
+64:fd:96:52:01:eb), only broadcasts afterwards, DHCP DISCOVERs unanswered; the open network on
+the same build got 10.177.77.18 and loaded a page.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -2215,7 +2215,11 @@
+ 	return w_tx_raw(f, 14u + n);
+ }
+ 
+-/* struct brcmf_wsec_key_le: index, len, data[32], ..., algo at 112, flags at 116, ea at 158 */
++/* struct wl_wsec_key (vendor wlioctl.h): index 0, len 4, data 8, algo 112, flags 116,
++ * iv_initialized 132, rxiv 140/144, ea 156. 537: the address was written at 158, i.e. two bytes
++ * into the padding, so the pairwise key never matched the access point and every unicast frame
++ * stayed encrypted (broadcasts use the group key, which has no ea, and worked). The donor marks
++ * the group key primary and the pairwise key not. */
+ static void
+ w_set_key(uint32_t index, const uint8_t *key, uint32_t len, bool tkip, const uint8_t *ea, bool pairwise)
+ {
+@@ -2234,9 +2238,9 @@
+ 		memcpy(k + 8 + 16, t, 8);
+ 	}
+ 	w_le32(k + 112, tkip ? 2u : 4u);            /* CRYPTO_ALGO_TKIP / CRYPTO_ALGO_AES_CCM */
+-	w_le32(k + 116, pairwise ? 2u : 0u);        /* BRCMF_PRIMARY_KEY */
++	w_le32(k + 116, ea ? 0u : 2u);              /* BRCMF_PRIMARY_KEY for the group's key */
+ 	if (ea) {
+-		memcpy(k + 158, ea, 6);
++		memcpy(k + 156, ea, 6);
+ 	}
+ 	int e = w_ioctl(WLC_SET_KEY, true, k, sizeof(k), 0);
+ 	printf("A3XELTE WIFI: %s key %u installed: %d (algo %u, flags %#x, ea %02x:%02x:%02x:%02x:%02x:%02x)\n",
