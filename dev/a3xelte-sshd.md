@@ -82,8 +82,11 @@ What it writes:
                                     launchd job table launchd boots from)
 ```
 
-The job runs `/usr/local/bin/dropbear -F -E -s -g -r <ed25519> -r <rsa> -p 22`
-as root, logging to `/private/var/log/dropbear.log`.
+The job runs `/usr/local/bin/dropbear -F -E -r <ed25519> -r <rsa> -p 22`
+as root, logging to `/private/var/log/dropbear.log`.  (`-s`/`-g` are not
+passed: dropbear 2024.86 only compiles those options in when password auth
+is enabled, and it is compiled out; the first attempt passed them and
+dropbear exited with "Invalid option -s" — see the boot ring/log.)
 
 ## Access
 

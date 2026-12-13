@@ -92,8 +92,6 @@ install_into() {  # install_into MOUNTPOINT
 		<string>/usr/local/bin/dropbear</string>
 		<string>-F</string>
 		<string>-E</string>
-		<string>-s</string>
-		<string>-g</string>
 		<string>-r</string>
 		<string>/private/etc/dropbear/dropbear_ed25519_host_key</string>
 		<string>-r</string>
@@ -125,7 +123,7 @@ import plistlib, sys
 path = sys.argv[1]
 with open(path, 'rb') as f:
     p = plistlib.load(f)
-args = ['/usr/local/bin/dropbear', '-F', '-E', '-s', '-g',
+args = ['/usr/local/bin/dropbear', '-F', '-E',
         '-r', '/private/etc/dropbear/dropbear_ed25519_host_key',
         '-r', '/private/etc/dropbear/dropbear_rsa_host_key',
         '-p', '22']
