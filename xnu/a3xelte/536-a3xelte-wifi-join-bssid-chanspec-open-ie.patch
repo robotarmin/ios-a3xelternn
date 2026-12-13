@@ -1,0 +1,84 @@
+Wi-Fi: join the access point the station knows (BSSID and channel), and clear the RSN IE of the
+previous network before an open join.
+
+Boot 56's failed open-hotspot join names the cause: `event SET_SSID (0) status 3`, i.e.
+WLC_E_STATUS_NO_NETWORKS - the firmware's own all-channel join scan did not find an access point
+that the host scan had just reported (iOS showed its crowded-channel warning). The legacy
+WLC_SET_SSID call sent only the SSID, so the firmware had to rescan and could reject a weak or
+crowded channel. Send the ssid_le + assoc params form instead: the BSSID from iOS's request (or
+from the scan result) and, when the scan knew it, the 2.4 GHz channel as a 20 MHz chanspec. The
+same boot also joined an open hotspot right after a WPA2 network; the firmware still held the old
+network's RSN IE (the open path never wrote "wpaie"), so clear the IE for open joins and set "mfp"
+0 as the donor does.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -2755,21 +2755,60 @@
+ 	(void)w_set_int(WLC_SET_AUTH, 0);
+ 	(void)w_set_int(WLC_SET_WSEC, open ? 0u : (w_group == 2u ? 6u : 4u));
+ 	(void)w_set_int(WLC_SET_WPA_AUTH, open ? 0u : 0x80u);
++	(void)w_iovar_set_int("mfp", 0);      /* 536: no management frame protection, as the donor */
+ 	if (!open) {
+ 		(void)w_iovar_set("wpaie", w_rsn, sizeof(w_rsn));
++	} else {
++		/* 536: boot 56 joined an open hotspot right after a WPA2 network and the firmware
++		 * still held the RSN IE of the old network; an open join must clear it. */
++		int ie = w_iovar_set("wpaie", NULL, 0);
++		if (ie) {
++			printf("A3XELTE WIFI: clearing wpaie failed %d\n", ie);
++		}
++	}
++	/* 536: brcmfmac joins the access point it knows instead of asking the firmware for an
++	 * all-channel scan: boot 56 rejected an open hotspot with WLC_E_STATUS_NO_NETWORKS
++	 * (event SET_SSID status 3) although the host scan had found it. ssid_le + assoc params
++	 * (bssid, bssid_cnt = 0, chanspec_num, chanspec). */
++	uint8_t join[50];
++	memset(join, 0, sizeof(join));
++	w_le32(join, what->ssid_length);
++	memcpy(join + 4, what->ssid, what->ssid_length);
++	uint32_t jlen = 36;
++	const uint8_t *target_bssid = NULL;
++	if (!any) {
++		target_bssid = what->bssid;
++	} else if (found != NULL) {
++		target_bssid = found->bssid;
++	}
++	uint32_t chan = 0;
++	if (found != NULL && found->frequency >= 2412u && found->frequency <= 2472u) {
++		chan = (found->frequency - 2407u) / 5u;
++	}
++	if (target_bssid != NULL) {
++		memcpy(join + 36, target_bssid, 6);
++		w_le16(join + 42, 0);                       /* bssid_cnt: the single bssid */
++		if (chan != 0u) {
++			w_le32(join + 44, 1);               /* chanspec_num */
++			w_le16(join + 48, (uint16_t)(chan | 0x1000u));   /* 2 GHz, 20 MHz */
++			jlen = 50;
++		} else {
++			w_le32(join + 44, 0);               /* all channels */
++			jlen = 48;
++		}
+ 	}
+-	uint8_t s[36];
+-	memset(s, 0, sizeof(s));
+-	w_le32(s, what->ssid_length);
+-	memcpy(s + 4, what->ssid, what->ssid_length);
+ 	w_linked = w_keys_done = w_have_ptk = false;
+ 	w_joined = 0;
+ 	w_mic_bad = 0;
+ 	w_open = open;
+ 	w_phase = HAKIOS_STA_JOINING;
+-	int se = w_ioctl(WLC_SET_SSID, true, s, sizeof(s), 0);
+-	printf("A3XELTE WIFI: joining \"%s\" (%s, %s, group cipher %u): set_ssid %d\n", (const char *)w_ssid,
+-	    open ? "open" : "WPA2-PSK", found ? "heard by the last scan" : "not heard by the last scan", group, se);
++	int se = w_ioctl(WLC_SET_SSID, true, join, jlen, 0);
++	printf("A3XELTE WIFI: joining \"%s\" (%s, %s, group cipher %u, bssid %02x:%02x:%02x:%02x:%02x:%02x, "
++	    "channel %u): set_ssid %d\n", (const char *)w_ssid, open ? "open" : "WPA2-PSK",
++	    found ? "heard by the last scan" : "not heard by the last scan", group,
++	    target_bssid ? target_bssid[0] : 0, target_bssid ? target_bssid[1] : 0,
++	    target_bssid ? target_bssid[2] : 0, target_bssid ? target_bssid[3] : 0,
++	    target_bssid ? target_bssid[4] : 0, target_bssid ? target_bssid[5] : 0, chan, se);
+ 	lck_mtx_unlock(&w_lock);
+ 	for (unsigned t = 0; se == 0 && t < 2000 && !(w_linked && (open || w_keys_done)) && w_mic_bad < 2u &&
+ 	    w_joined >= 0; t++) {
