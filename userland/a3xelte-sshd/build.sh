@@ -95,6 +95,7 @@ rm -rf "$work/dash-$DASH_VER"
 tar -xzf "$work/dash.tar.gz" -C "$work"
 cd "$work/dash-$DASH_VER"
 CC="$CLANG" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" \
+	ac_cv_func_strchrnul=no ac_cv_func_mempcpy=no \
 	./configure --host=aarch64-apple-darwin
 make -j"$(sysctl -n hw.ncpu)"
 install -m 0755 src/dash "$out/bin/dash"
@@ -140,6 +141,12 @@ for f in "$out"/bin/* "$out"/usr/local/bin/*; do
 done
 
 # ---------------------------------------------------------------- manifest ---
+# Optional: check every undefined symbol against the phone's own dyld cache
+# (the CI SDK is newer than the 20H392 userland; see the script's docstring).
+if [ -n "${A3XELTE_DYLD_CACHE:-}" ]; then
+	python3 "$here/../../tools/a3xelte-ios-symbol-audit.py" \
+		"$A3XELTE_DYLD_CACHE" "$out"/bin/* "$out"/usr/local/bin/*
+fi
 (
 	cd "$out"
 	find . -type f -print0 | sort -z | xargs -0 shasum -a 256
