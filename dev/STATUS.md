@@ -497,3 +497,47 @@ hotspot.
 - Open: does 537 give WPA2 a lease; boot 58's fps/TOP without diagnostics; whether the widget cap
   actually holds (a3widgetcap=5). Read the ring from TWRP (`dd if=/dev/block/mmcblk0p20` +
   tools/a5xelte-log.py) after the run.
+
+## SSH root on the iOS (2026-12-13, boot 58 kernel)
+
+**Works on hardware.** `ssh -i ~/.ssh/id_ed25519 root@192.168.0.37` with the phone booted on the
+boot 58 kernel/root, Wi-Fi on "Telekom-5201e6" (DHCP 192.168.0.37):
+
+    SSH_OK
+    Darwin iPhone 22.6.0 Darwin Kernel Version 22.6.0: ... runner:xnu-8796.141.3 iPad8,6
+    drwxrwxr-x 143 root admin 4896 Apr 29 21:04 Applications
+    ... (full `ls -l /`, `/bin/ps` ran)
+
+Build: `.github/workflows/sshd.yml` -> `userland/a3xelte-sshd/build.sh`, run 49169875601 (macos-15-intel):
+dropbear 2024.86 (`dropbear`, `dropbearkey`; pubkey auth only, no password auth), dash 0.5.12,
+11 minutils (`ls cp mv rm cat mkdir chmod ln kill killall uname`), launchctl (Procursus rootful
+binpack). All arm64 iOS, 4 KiB segalign, `codesign --pagesize 4096`; `verify_macho.py` enforces
+libSystem-only, iOS platform 2, minos, 4 KiB section/segment layout and the signature page size.
+
+Install: `tools/a3xelte-ios-sshd-inject.sh IMAGE STAGE PUBKEY` (or `--mnt` from
+`tools/a3xelte-a4-root.sh` with `A3_SSHD_STAGE`/`A3_SSHD_PUBKEY`). Writes `/bin/dash` +
+`/bin/sh -> dash`, the tools, `/usr/local/bin/dropbear{key}`, host keys, root `authorized_keys`,
+`root ...:/var/root:/bin/sh` in both passwd files, `/etc/shells`, and the launchd job in
+`/System/Library/LaunchDaemons/` plus the cached `/System/Library/xpc/launchd.plist`
+(iOS launchd boots from the cache; the plist alone is not scheduled).
+
+Three failures found and fixed on the phone:
+1. The first plist passed `-s -g`; dropbear 2024.86 only compiles those options in when password
+   auth is enabled (ours is off), so it exited with `Invalid option -s`
+   (`/private/var/log/dropbear.log`, boot ring `exec dropbear` x25).
+2. dropbear's `-p 22` uses `getaddrinfo(NULL, "22", AI_PASSIVE)`, which blocked in the early-boot
+   userland until the network was up: the pid file appeared at 22:43 for a 22:40 boot and the
+   IPv4 port stayed closed until then. The job now runs through `/bin/dash -c` with
+   `-p 0.0.0.0:22` and `>> /private/var/log/dropbear.log 2>&1`; SSH comes up ~3-4 min after boot.
+3. `/bin/sh` (dash) crashed SIGSEGV with `pc 0` on the first command: `dash` imports `strchrnul`,
+   which the iPhoneOS 26 SDK exports but the phone's 20H392 libSystem does not (grep of
+   `out/ipsw/dyld/dyld_shared_cache_arm64*`: 0 hits). Dash now builds its own fallback
+   (`ac_cv_func_strchrnul=no`); `tools/a3xelte-ios-symbol-audit.py` checks every undefined symbol
+   against the phone's dyld cache (254 symbols, 0 missing).
+
+Host keys are kept when re-injecting an existing image, so rebuilding the userland no longer
+invalidates `known_hosts`. Access is key-only (`DROPBEAR_SVR_PASSWORD_AUTH 0`); the phone side
+authorizes `~/.ssh/id_ed25519.pub` from the PC. `/bin/head` etc. are not shipped (only the
+listed tools). Transport is Wi-Fi en0; the USB CDC-ECM link is still raw frames with no ifnet.
+IMAGEs/artifacts are private: `out/a4/userdata-sshd-after2.img` (pre-boot state, sha256
+`bdeebf36…`) and the phone's USERDATA match after the push.

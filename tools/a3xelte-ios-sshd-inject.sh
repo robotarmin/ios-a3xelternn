@@ -45,10 +45,16 @@ install_into() {  # install_into MOUNTPOINT
 		"$m/private/var/log" "$m/private/var/run"
 	install -m 0755 "$stage/usr/local/bin/dropbear" "$m/usr/local/bin/dropbear"
 	install -m 0755 "$stage/usr/local/bin/dropbearkey" "$m/usr/local/bin/dropbearkey"
-	install -m 0600 "$stage/private/etc/dropbear/dropbear_ed25519_host_key" \
-		"$m/private/etc/dropbear/dropbear_ed25519_host_key"
-	install -m 0600 "$stage/private/etc/dropbear/dropbear_rsa_host_key" \
-		"$m/private/etc/dropbear/dropbear_rsa_host_key"
+	# Host keys are the phone's identity: keep the ones already in the image
+	# so re-injecting a rebuilt userland does not invalidate known_hosts.
+	for k in ed25519 rsa; do
+		if [ -s "$m/private/etc/dropbear/dropbear_${k}_host_key" ]; then
+			echo "keeping existing $k host key"
+		else
+			install -m 0600 "$stage/private/etc/dropbear/dropbear_${k}_host_key" \
+				"$m/private/etc/dropbear/dropbear_${k}_host_key"
+		fi
+	done
 
 	# Shell and the tools the stock image lacks.
 	install -m 0755 "$stage/bin/dash" "$m/bin/dash"

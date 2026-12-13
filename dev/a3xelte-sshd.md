@@ -101,13 +101,24 @@ is enabled, and it is compiled out.
 - **USB CDC-ECM**: not a TCP transport yet.  The live-log link is raw frames
   from 192.168.7.2 with no ifnet; SSH over USB would need an ifnet first.
 
-Only key auth is enabled (`-s`, `DROPBEAR_SVR_PASSWORD_AUTH 0`), so the host
-does not expose the legacy root password hash in `/etc/passwd`.
+Only key auth is enabled (`DROPBEAR_SVR_PASSWORD_AUTH 0`), so the host does
+not expose the legacy root password hash in `/etc/passwd`.
+
+Host keys are the phone's identity: the inject script keeps the keys already
+in the image, so re-injecting a rebuilt userland does not invalidate
+`known_hosts`.
 
 ## State
 
-- Code written, CI not yet run (2026-12-13).  `out/a4/ios-root.img` is not
-  modified by the build; the inject script has not been run yet.
-- Untested on hardware: PTY allocation on this XNU (`/dev/ptmx`), launchd
-  loading a daemon added to the xpc cache, and the dropbear/dash network
-  path over `en0`.
+- **Works on hardware (2026-12-13).**  `ssh -i ~/.ssh/id_ed25519
+  root@192.168.0.37` on the boot 58 kernel returned `SSH_OK`,
+  `Darwin iPhone 22.6.0 ... iPad8,6`, a full `ls -l /` and `/bin/ps`.
+  CI run 49169875601 built the artifact; `verify_macho.py` passed on all 14
+  binaries and `tools/a3xelte-ios-symbol-audit.py` reported 254 undefined
+  symbols, 0 missing from the phone's 20H392 dyld cache.
+- SSH comes up ~3-4 min after boot (the early-boot `getaddrinfo` block); the
+  launchd job is in both the plist and the `xpc/launchd.plist` cache.
+- Only the listed tools are shipped: `/bin/head`, `/usr/bin/ssh` etc. are
+  not on the image.
+- USB CDC-ECM is still not a TCP transport (raw frames, no ifnet); Wi-Fi
+  `en0` is the SSH path.
