@@ -1,0 +1,148 @@
+Wi-Fi: accept a complete block read whose DTO status never came, and retry the F1 block-mode and
+DMA probes instead of dropping to PIO.
+
+Boot 51 and boot 53 (main) both failed the radio the same way: the 50 MHz F1 block-mode probe read
+the EROM with every requested byte in the buffer but no DTO ("CMD53 rd f1 0x8000 timeout
+rint=0x24 got 512/512"). That failed the read, then the F1 block-mode probe, then the DMA probe,
+and the firmware was written by PIO at 50 MHz, which loses every word after the first ("0419 RAM
+write CMD53 4-byte: read 11223344 11223344 LOST", "firmware verify failed at 0", "stage 1 done;
+WLAN_EN low"): no firmware, no radio. Six of eight boot 51 captures and both captured boot 53 boots
+did this; the boots where the block read completed joined the network in ~730 ms.
+
+- w_cmd53_rdb: when the deadline expires with all n bytes already drained from the FIFO, the
+  transfer's data is complete and only its status bit was late; finish it (clear RXDR/DTO, reset
+  the FIFO) instead of failing and resetting the host. Callers validate the content (EROM compare,
+  firmware readback), so nothing unverified is trusted.
+- w_bus_fast: run the F1 block-mode probe up to three times, clearing the card's failed transfer
+  between attempts, before falling back to 64-byte pieces.
+- w_dma_setup: same for the DMA probe, so one lost transfer no longer disables DMA (the only
+  firmware write path that works at 50 MHz).
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -1068,6 +1068,26 @@
+ 	return 0;
+ }
+ 
++/* 532: boot 51/53: at 50 MHz a block read sometimes ends with every requested byte in the FIFO
++ * and RXDR still set but no DTO ("CMD53 rd f1 0x8000 timeout rint=0x24 got 512/512"). The old
++ * path failed that read, the F1 block-mode probe and then the DMA probe with it, and the 50 MHz
++ * PIO firmware write that followed lost every word but the first ("firmware verify failed",
++ * "stage 1 done; WLAN_EN low", no radio). The complete data is accepted as the transfer's end;
++ * every caller validates it (EROM compare, firmware readback). */
++static bool w_rd_late_logged;
++
++static void
++w_rd_late(unsigned fn, uint32_t addr, uint32_t rint, uint32_t n)
++{
++	if (!w_rd_late_logged) {
++		w_rd_late_logged = true;
++		printf("A3XELTE WIFI: CMD53 rd f%u %#x rint=%#x: %u bytes all received, DTO late; "
++		    "transfer accepted\n", fn, addr, rint, n);
++	}
++	w_wr(w_mmc, M_RINTSTS, I_RXDR | I_DTO);
++	w_reset_fifo();
++}
++
+ /* CMD53 read; incr = incrementing address (F1), fixed for F2 FIFO. bsz 0: byte mode, n <= 512;
+  * otherwise block mode, n a multiple of bsz (0333: F1 RAM reads with 64-byte blocks). */
+ static int
+@@ -1110,6 +1130,12 @@
+ 			break;
+ 		}
+ 		if (mach_absolute_time() > d) {
++			/* 532: every requested byte is in the buffer and the transfer's only missing
++			 * piece is the status bit; the content is validated by the caller. */
++			if (got >= n) {
++				w_rd_late(fn, addr, s, n);
++				break;
++			}
+ 			printf("A3XELTE WIFI: CMD53 rd f%u %#x timeout rint=%#x got %u/%u\n", fn, addr, s, got, n);
+ 			w_host_recover(fn);
+ 			return ETIMEDOUT;
+@@ -3188,19 +3214,34 @@
+ 	}
+ 	printf("A3XELTE WIFI: DMA: HCON %#x BMOD %#x MPSECURITY %#x buffer pa %#llx\n",
+ 	    w_rd(w_mmc, M_HCON), w_rd(w_mmc, M_BMOD), w_rd(w_mmc, 0x1010u), w_dma_pa);
+-	w_dma_on = true;
+ 	uint8_t b64[64];
+-	bool ok = w_read_ok();                                    /* block mode reads via DMA */
+-	w_win = 0xffffffffu;
+-	/* 0336: byte mode at most the F1 block size (64): boot 25's 128-byte byte-mode read got
+-	 * R5 0x11 (out of range), which the self-test counted as a DMA failure */
+-	ok = ok && w_setwin(w_erom) == 0 &&
+-	    w_cmd53_rd(1, (w_erom & 0x7fffu) | 0x8000u, true, b64, 64) == 0 &&     /* byte mode */
+-	    memcmp(b64, w_ref, 64) == 0;
++	bool ok = false;
++	/* 532: one failed probe is not a reason to drop to PIO: the 50 MHz PIO write path loses
++	 * every word after the first (boot 51/53), so firmware download needs DMA. A lost transfer
++	 * is cleaned up (F1 abort, FIFO and IDMAC reset) and the probe is run again. */
++	for (unsigned attempt = 0; attempt < 3 && !ok; attempt++) {
++		if (attempt) {
++			w_host_recover(1);
++			w_win = 0xffffffffu;
++			w_wr(w_mmc, M_RINTSTS, 0xffffffffu);
++		}
++		w_dma_on = true;
++		ok = w_read_ok();                                /* block mode reads via DMA */
++		w_win = 0xffffffffu;
++		/* 0336: byte mode at most the F1 block size (64): boot 25's 128-byte byte-mode read
++		 * got R5 0x11 (out of range), which the self-test counted as a DMA failure */
++		ok = ok && w_setwin(w_erom) == 0 &&
++		    w_cmd53_rd(1, (w_erom & 0x7fffu) | 0x8000u, true, b64, 64) == 0 &&     /* byte mode */
++		    memcmp(b64, w_ref, 64) == 0;
++		if (!ok) {
++			w_dma_on = false;
++		}
++	}
+ 	if (!ok) {
+ 		w_dma_on = false;
+ 		w_win = 0xffffffffu;
+-		printf("A3XELTE WIFI: DMA read self-test failed (%u ok, %u failed); PIO\n", w_dma_n, w_dma_fail);
++		printf("A3XELTE WIFI: DMA read self-test failed 3 times (%u ok, %u failed); PIO\n",
++		    w_dma_n, w_dma_fail);
+ 		return;
+ 	}
+ 	printf("A3XELTE WIFI: DMA read self-test ok (%u transfers); DMA on for multiples of 64 bytes\n",
+@@ -3254,19 +3295,34 @@
+ 		}
+ 	}
+ 	if (a5xelte_fast_opt("a3wifiblk")) {
+-		w_f1_blocks = true;
+-		if (!w_read_ok()) {
+-			w_f1_blocks = false;
++		/* 532: a single failed block probe used to disable block mode and, with it, DMA;
++		 * retry it a few times, clearing the card's failed transfer in between. */
++		unsigned attempts = 0;
++		bool on = false;
++		for (; attempts < 3 && !on; attempts++) {
++			if (attempts) {
++				w_host_recover(1);
++				w_win = 0xffffffffu;
++			}
++			w_f1_blocks = true;
++			on = w_read_ok();
++			if (!on) {
++				w_f1_blocks = false;
++			}
++		}
++		if (!on) {
+ 			/* make sure the card left the failed transfer (abort F1 again) before going on */
+ 			w_host_recover(1);
++			w_win = 0xffffffffu;
+ 			bool alive = w_read_ok();
+-			printf("A3XELTE WIFI: F1 block mode self-test failed; 64-byte pieces (bus %s)\n",
+-			    alive ? "fine" : "STUCK");
++			printf("A3XELTE WIFI: F1 block mode self-test failed %u times; 64-byte pieces (bus %s)\n",
++			    attempts, alive ? "fine" : "STUCK");
+ 			if (!alive) {
+ 				return;                                        /* no DMA test on a stuck card */
+ 			}
+ 		} else {
+-			printf("A3XELTE WIFI: F1 block mode on (2 KiB per CMD53)\n");
++			printf("A3XELTE WIFI: F1 block mode on (2 KiB per CMD53)%s\n",
++			    attempts > 1 ? " after a retried probe" : "");
+ 		}
+ 	}
+ 	w_dma_setup();

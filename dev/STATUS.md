@@ -322,3 +322,54 @@ the Metal line.
 - USERDATA is the verified boot 27b image; its LaunchServices csstores are renamed
   `.bak-boot27`, so this first boot rebuilds LaunchServices (~17-20 min) before the
   home screen. PosterBoard's data store is renamed too (boot 27b poster fix).
+
+## Handoff 2026-12-13 (Wi-Fi 532, screen turns off again)
+
+**Logs pulled from the phone** (TWRP, read only): `/proc/last_kmsg` (an S-Boot record of the
+recovery boot; no XNU record) and the SYSTEM p20 ring. Ring flush #55, 801,688 of 4 MiB, one
+boot, no wrap: a boot on the boot 27b USERDATA that reached the home screen (last line
+`A5XELTE FB: swaps=60 swap_hz=11.7 shown=31 fps=6.0`). Decoded copy, private and untracked:
+`hwlogs/ring55-20261213/system_log.txt` (sha256 `9f1ebb69…`), raw ring and `last_kmsg.bin`
+beside it.
+
+**Wi-Fi on main is dead in that boot, and the log says why.** The radio never gets firmware:
+
+    A3XELTE WIFI: CMD53 rd f1 0x8000 timeout rint=0x24 got 512/512     <- all 512 bytes read
+    A3XELTE WIFI: RAM read at 0x18108000 failed (60)
+    A3XELTE WIFI: F1 block mode self-test failed; 64-byte pieces (bus fine)
+    A3XELTE WIFI: DMA read self-test failed (8 ok, 0 failed); PIO
+    A3XELTE WIFI: 0419 RAM write CMD53 4-byte: (0/0) read 11223344 11223344 LOST
+    A3XELTE WIFI: 0422 drive phase 0..7 + 1-bit bus: ... LOST
+    A3XELTE WIFI: firmware written in 288 ms (1270 KB/s, 0 DMA transfers); verifying
+    A3XELTE WIFI: firmware verify failed at 0: read 00000000 00000000 want 00000000 f91e0000
+    A3XELTE WIFI: stage 1 done; WLAN_EN low
+
+So the 50 MHz F1 block-mode read completes (`got 512/512`) but its DTO status bit never comes.
+The old code failed that read, which failed the block-mode probe and then the DMA probe, and the
+firmware went out over the 50 MHz PIO path, which lands only the first 4-byte word of a CMD53
+write. This is not specific to the pre-Metal tree: the same sequence is in 2 of the 8 boot 51
+captures (`hwlogs/live-boot51-…`: lines 27559/29131), while the other 6 joined in 726-754 ms.
+`a3xelte_wifi.c` is byte-identical on both branches (checked by re-applying each series' patches
+for that file in order and diffing), so the bug is in dev too.
+
+**Fix 532** (`xnu/a3xelte/532-a3xelte-wifi-block-read-dma-probe-retry.patch`, last in the series):
+- `w_cmd53_rdb`: a deadline expiry with all `n` bytes already drained is the end of the transfer;
+  clear RXDR/DTO, reset the FIFO, accept it (logged once). Callers validate the data (EROM compare,
+  firmware readback), so an incomplete transfer is still caught.
+- `w_bus_fast`: the F1 block-mode probe is retried up to 3 times with an F1 abort/host recovery
+  between attempts before falling back to 64-byte pieces.
+- `w_dma_setup`: the same 3 attempts for the DMA probe, so one lost transfer no longer disables
+  DMA, the only firmware write path that works at 50 MHz.
+
+**Screen turn-off is back.** The RequestPowerChange(0) path (fade to black, vsync idle) is in
+main and identical to dev; only the boot 27 cmdline kept `a5fb_keep_on=1`, and the ring has the
+proof that it is the only blocker: `A5XELTE FB: display-off request ignored (a5fb_keep_on)`
+twice, then a power-key press (`key=0`) and `SWEET FB: display on`. Boot 54's cmdline
+(`out/b54-cmdline.txt`) is boot 27's without `a5fb_keep_on=1` (and with `net_trace=64` for
+Wi-Fi RX evidence); README's install cmdline drops the flag too. Panel power itself stays as it
+was (AMOLED black, panel powered), the same behaviour as dev.
+
+**Not yet done:** build (xnu.yml on `main` with 532), boot image, flash, and a captured boot
+that must show `F1 block mode on`, `DMA read self-test ok`, `firmware readback ok`, a 4-way and
+`CONNECTED`; then whether DHCP gets an address (`net: en0 IPv4` / `net: DHCP` / `net_trace`).
+

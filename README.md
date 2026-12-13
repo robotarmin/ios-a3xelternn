@@ -25,7 +25,7 @@ iOS 16.7.16 running on a Samsung Galaxy A3 2016 (SM-A310F). Experimental.
    [xnu workflow run](../../actions/workflows/xnu.yml) and unzip it.
 3. **Build the boot image:**
    ```sh
-   A4=1 A2_CMDLINE="debug=0xc serial=3 cpus=4 keepsyms=1 -noprogress rd=emmcroot0 emmcroot=USERDATA emmcwrite=1 cs_enforcement_disable=1 launchd_unsecure_cache=1 wdt=-1 a5log=1 a5fb_keep_on=1 a5fb_noconsole=1" \
+   A4=1 A2_CMDLINE="debug=0xc serial=3 cpus=4 keepsyms=1 -noprogress rd=emmcroot0 emmcroot=USERDATA emmcwrite=1 cs_enforcement_disable=1 launchd_unsecure_cache=1 wdt=-1 a5log=1 a5fb_noconsole=1" \
      tools/a3xelte-build-a2.sh kernel.development.a5xelte out/
    ```
 4. **Build the iOS root image** (unzip the IPSW; the three `.dmg` files are the OS, SystemOS and AppOS images):

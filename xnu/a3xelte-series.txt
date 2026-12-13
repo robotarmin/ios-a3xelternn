@@ -194,3 +194,4 @@ xnu/a3xelte/528-a3xelte-aks-log-rate-limit.patch
 xnu/a3xelte/529-a3xelte-wifi-dhcp-evidence.patch
 xnu/a3xelte/530-a3xelte-apple80211-scan-length.patch
 xnu/a3xelte/531-a3xelte-wifi-scan-request.patch
+xnu/a3xelte/532-a3xelte-wifi-block-read-dma-probe-retry.patch
