@@ -54,14 +54,19 @@ cat > localoptions.h <<'EOF'
 #define DROPBEAR_SVR_PASSWORD_AUTH 0
 #define DEFAULT_PATH "/bin:/usr/bin:/usr/sbin:/usr/local/bin"
 EOF
-CC="$CLANG" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" ./configure \
+CC="$CLANG" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" CPP="$CLANG -E $CFLAGS" \
+ac_cv_type_uid_t=yes ac_cv_type_mode_t=yes ac_cv_type_pid_t=yes \
+ac_cv_type_size_t=yes ac_cv_type_uint8_t=yes ac_cv_type_u_int8_t=yes \
+ac_cv_type_uint16_t=yes ac_cv_type_u_int16_t=yes ac_cv_type_uint32_t=yes \
+ac_cv_type_u_int32_t=yes ac_cv_type_struct_sockaddr_storage=yes \
+ac_cv_type_socklen_t=yes ./configure \
 	--host=aarch64-apple-darwin \
 	--disable-zlib --disable-pam \
 	--disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx \
 	--disable-lastlog --disable-loginfunc --disable-pututline \
 	--disable-pututxline --disable-openpty || {
-		echo "--- configure failed; config.log tail ---" >&2
-		tail -120 config.log >&2
+		echo "--- configure failed; config.log around uid_t/socklen ---" >&2
+		grep -n -B3 -A25 -E 'uid_t|socklen_t' config.log | head -160 >&2
 		exit 1
 	}
 make -j"$(sysctl -n hw.ncpu)" PROGRAMS="dropbear dropbearkey"
