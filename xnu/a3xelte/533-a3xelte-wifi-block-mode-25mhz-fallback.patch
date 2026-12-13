@@ -1,0 +1,86 @@
+Wi-Fi: when block mode fails at 50 MHz, retry it at 25 MHz default speed, and log what a corrupt
+EROM read returned.
+
+Boot 54 (main + 532) is the evidence: the first 50 MHz block read delivered all 512 bytes with a
+late DTO (accepted by 532), and every block read after it returned success with *different* data
+(the EROM compare failed, so nothing was logged), while byte-mode reads still worked ("bus fine").
+Block mode and DMA stayed off and the firmware still went out over the 50 MHz PIO path, which kept
+only the first 4-byte word of each write. A 50 MHz link that is marginal in this direction also
+explains that PIO symptom, so the fallback is a lower card clock, not another retry at the same one.
+
+- w_read_ok: on a failed EROM check, say what came back (read and expected first 8 bytes, RINTSTS,
+  CLKDIV), six lines at most, so a corrupt transfer can be told apart from a failed one.
+- w_bus_fast: if the F1 block probe fails at 50 MHz, switch to default speed (CLKDIV 1 = 25 MHz),
+  retry block mode there and stay at 25 MHz when it works; the firmware download then still uses
+  DMA, and the PIO fallback is also inside the timing. If block mode fails there too, the driver
+  stays at 25 MHz for the PIO path instead of 50 MHz.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -3142,7 +3142,21 @@
+ 		}
+ 	}
+ 	memset(w_tst, 0, sizeof(w_tst));
+-	bool ok = w_ram(false, w_erom, w_tst, sizeof(w_tst)) == 0 && memcmp(w_tst, w_ref, sizeof(w_ref)) == 0;
++	int re = w_ram(false, w_erom, w_tst, sizeof(w_tst));
++	bool ok = re == 0 && memcmp(w_tst, w_ref, sizeof(w_ref)) == 0;
++	if (!ok) {
++		/* 533: boot 54: block reads reported success but returned different bytes. Say what
++		 * came back, so a corrupt transfer is told apart from a failed one. */
++		static unsigned said;
++		if (said < 6) {
++			said++;
++			printf("A3XELTE WIFI: EROM check failed (%d): read %02x%02x%02x%02x %02x%02x%02x%02x, want "
++			    "%02x%02x%02x%02x %02x%02x%02x%02x, rint %#x clkdiv %#x\n", re,
++			    w_tst[0], w_tst[1], w_tst[2], w_tst[3], w_tst[4], w_tst[5], w_tst[6], w_tst[7],
++			    w_ref[0], w_ref[1], w_ref[2], w_ref[3], w_ref[4], w_ref[5], w_ref[6], w_ref[7],
++			    w_rd(w_mmc, M_RINTSTS), w_rd(w_mmc, M_CLKDIV));
++		}
++	}
+ 	w_win = 0xffffffffu;
+ 	return w_setwin(0x18000000u) == 0 && ok;
+ }
+@@ -3310,6 +3324,31 @@
+ 				w_f1_blocks = false;
+ 			}
+ 		}
++		if (!on && w_linux) {
++			/* 533: boot 54: at 50 MHz the first block read returned all 512 bytes with a
++			 * late DTO, and every block read after it returned different data (the EROM
++			 * compare failed, no error), while byte-mode reads still worked. A marginal
++			 * 50 MHz link also explains the PIO writes that keep only their first word.
++			 * Retry block mode at default speed (25 MHz, CLKDIV 1) and stay there when it
++			 * works, so the firmware download has DMA. */
++			if (w_set_clk(1) == 0) {
++				bool at25 = false;
++				for (unsigned t = 0; t < 2 && !at25; t++) {
++					if (t) {
++						w_host_recover(1);
++						w_win = 0xffffffffu;
++					}
++					w_f1_blocks = true;
++					at25 = w_read_ok();
++					if (!at25) {
++						w_f1_blocks = false;
++					}
++				}
++				printf("A3XELTE WIFI: 533 25 MHz default speed: block mode %s\n",
++				    at25 ? "on" : "off, 64-byte PIO pieces");
++				on = at25;
++			}
++		}
+ 		if (!on) {
+ 			/* make sure the card left the failed transfer (abort F1 again) before going on */
+ 			w_host_recover(1);
+@@ -3321,8 +3360,8 @@
+ 				return;                                        /* no DMA test on a stuck card */
+ 			}
+ 		} else {
+-			printf("A3XELTE WIFI: F1 block mode on (2 KiB per CMD53)%s\n",
+-			    attempts > 1 ? " after a retried probe" : "");
++			printf("A3XELTE WIFI: F1 block mode on (2 KiB per CMD53)%s, CLKDIV %#x\n",
++			    attempts > 1 ? " after a retried probe" : "", w_rd(w_mmc, M_CLKDIV));
+ 		}
+ 	}
+ 	w_dma_setup();
