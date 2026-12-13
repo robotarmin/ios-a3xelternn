@@ -59,7 +59,11 @@ CC="$CLANG" CFLAGS="$CFLAGS" LDFLAGS="$LDFLAGS" ./configure \
 	--disable-zlib --disable-pam \
 	--disable-utmp --disable-utmpx --disable-wtmp --disable-wtmpx \
 	--disable-lastlog --disable-loginfunc --disable-pututline \
-	--disable-pututxline --disable-openpty
+	--disable-pututxline --disable-openpty || {
+		echo "--- configure failed; config.log tail ---" >&2
+		tail -120 config.log >&2
+		exit 1
+	}
 make -j"$(sysctl -n hw.ncpu)" PROGRAMS="dropbear dropbearkey"
 install -m 0755 dropbear "$out/usr/local/bin/dropbear"
 install -m 0755 dropbearkey "$out/usr/local/bin/dropbearkey"
