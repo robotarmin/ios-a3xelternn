@@ -44,15 +44,19 @@ is the remaining cost.
 - `chronod` is disabled, but widgets can still be **added** (SpringBoard hosts WidgetKit
   extensions); what stops is timeline refresh. Re-enable `com.apple.chronod` if widgets should
   update. `suggestd` is still on (QuickType, ~12 % while typing) — an easy extra disable.
-- **Reduce Motion + Reduce Transparency are on** (2026-12-14 00:10). The Settings app
-  crashes when opening Accessibility, so they were set over SSH. Reduce Motion is
-  `ReduceMotionEnabled` in `/private/var/mobile/Library/Preferences/com.apple.Accessibility.plist`;
-  Reduce Transparency is the **`EnhancedBackgroundContrastEnabled`** key (with a “d”) —
-  `ReduceTransparencyEnabled` is not read by AXSettings. The values were applied through
-  libAccessibility's own setters (`_AXSSetReduceMotionEnabled`,
-  `_AXSSetEnhanceBackgroundContrastEnabled`, diagnostic `axset` from run 49176660332) and
-  persisted by cfprefsd. `axprobe` reported `uid=501 reduceMotion=1 reduceTransparency=1`
-  afterwards. Backup: `out/a4/com.apple.Accessibility.plist.bak` (private).
+- **Reduce Motion is on; Reduce Transparency is set at the API level, visual result not rechecked.**
+  The Settings app crashes when opening Accessibility, so both were managed over SSH.
+  `ReduceMotionEnabled` in `/private/var/mobile/Library/Preferences/com.apple.Accessibility.plist`
+  works. The first attempt used `ReduceTransparencyEnabled`, which iOS does not read: the owner
+  still saw Control Center blur and `axprobe` reported `reduceMotion=1 reduceTransparency=0`.
+  The real key is **`EnhancedBackgroundContrastEnabled`** (with a “d”); calling libAccessibility's
+  setters as user 501 (`_AXSSetReduceMotionEnabled`, `_AXSSetEnhanceBackgroundContrastEnabled`,
+  diagnostic `axset` from run 49176660332) made `axprobe` report
+  `uid=501 reduceMotion=1 reduceTransparency=1` and cfprefsd persisted
+  `EnhancedBackgroundContrastEnabled=1`. **Owner has not confirmed the Control Center blur is
+  gone since that setter.** If it is still blurred, next is `killall SpringBoard`/reboot, then
+  treat the Control Center blur as a separate port issue. Backup:
+  `out/a4/com.apple.Accessibility.plist.bak` (private).
 - The Accessibility pref is on USERDATA like the service pass, so flashing an image loses it;
   rerun `axset` (or set `EnhancedBackgroundContrastEnabled=true`) after a flash.
 - The service pass lives on the phone's USERDATA, **not** in the two PC images. After flashing
