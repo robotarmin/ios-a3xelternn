@@ -396,3 +396,25 @@ transfers and PIO writes on this boot. 533 (`533-a3xelte-wifi-block-mode-25mhz-f
 25 MHz default-speed retry for block mode, stays at 25 MHz when it works (DMA then carries the
 firmware), and logs the first bytes of a failed EROM check so a corrupt read is visible. Kernel
 run 49142752005 is building; boot 55 is the test (same cmdline as boot 54).
+
+### Root cause found: the working Metal boots always ran `a3wifi_fifo32=1`
+Boot 55 (`hwlogs/live-boot55-20261213-185754.txt`, 533) still fails, but its new diagnostic shows
+the block read is not blank: `EROM check failed (0): read 0100f84b 0100f84b, want 0100f84b
+0100f84b, rint 0x2c` — the first word matches at both 50 and 25 MHz and the transfer completes
+(DTO set), so the data is duplicated/corrupted further in, not missing. That is the same failure
+mode as the PIO writes that keep only their first 4-byte word, and it is an access-width problem,
+not a clock problem.
+
+`hwlogs/live-boot49/50/51` all ran with the boot argument **`a3wifi_fifo32=1`**; boots 54 and 55
+(main) did not. That argument selects the paired 32-bit FIFO reads/writes (what Linux's dw_mmc
+does); without it the driver uses one 64-bit pop/store, which on this host duplicates the first
+half of every FIFO unit — exactly the "read 11223344 11223344" / duplicated block symptom. So the
+Metal line's Wi-Fi never depended on the 64-bit path: every boot that joined the network
+(boot 49, 50, 51) had the argument, and the port to `main` carried the code but not this boot
+argument. The port bug is the missing argument (and the 64-bit default), not the driver.
+
+Boot 56 image (same kernel as boot 55, 533) adds `a3wifi_fifo32=1` to the cmdline
+(`out/b56-cmdline.txt`, image sha256 `e7772843…`). Waiting for the phone in TWRP to flash and
+verify: `F1 block mode on`, `DMA read self-test ok`, `0419 RAM write CMD53 4-byte: ... ok`,
+`firmware readback ok`, 4-way, `CONNECTED`. If it works, the next kernel patch makes fifo32 the
+default on this board (and 531/532/533 get re-checked against it).
