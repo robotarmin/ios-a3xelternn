@@ -563,3 +563,21 @@ phone's existing host keys through `A3_SSHD_HOSTKEYS`) were re-injected with the
 so flashing either one gives the same working SSH and the same host identity.
 `out/a4/userdata-sshd-after2.img` predates the PTY fixes and was renamed `*-stale.img`; do not
 push it.
+
+## Service speed pass (2026-12-13, after the SSH work)
+
+90 launchd jobs that serve hardware/features this port does not have (baseband,
+camera/GPS, Apple ID/App Store, a second Apple device) or that were crash-looping
+(Siri TTS, `assetsd`, Notes widget) are disabled with `launchctl disable system/<label>`;
+the list and the undo are `tools/a3xelte-ios-disabled-services.txt` and
+`tools/a3xelte-ios-services.sh enable`.  `dev/a3xelte-services.md` has the groups and what
+stops working.  The state is in `/private/var/db/com.apple.xpc.launchd/disabled.plist` on
+USERDATA; the boot cache is not edited.
+
+Verified after a reboot (boot 58 kernel, Wi-Fi DHCP 192.168.0.37): SSH came back, none of the
+90 labels has a PID in `launchctl list` (419 lines, was 512), `print-disabled system` shows 92.
+`ps` after boot: `backboardd` ~35 %, SpringBoard ~7 %, `wifid` ~4 %; the SSH handshake child
+30-40 %.  So the UI/compositor remains the cost; the pass removes background crash loops and
+heat rather than raising the frame rate.  Kept: launchd/SpringBoard/backboardd/runningboardd/
+logd/notifyd/configd/wifid/mDNSResponder/lockdownd/keybagd/securityd/installd/containermanagerd/
+lsd/cfprefsd/mediaserverd, accessibility/HID/touch, Bluetooth and FairPlay.
