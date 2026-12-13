@@ -1,0 +1,43 @@
+Wi-Fi: log every data frame the firmware delivers after the 4-way, and what a key install did.
+
+Boot 56 joins and keeps the link up but gets no DHCP reply: its DISCOVERs go out
+(0.0.0.0:68 -> 255.255.255.255:67, 342-byte frames) and the only RX is the router's broadcast
+192.168.0.1:9431. Boot 51 on the Metal line shows the same. The 4-way unicast works, but those
+EAPOL frames travel unencrypted, so nothing yet proves that *decrypted* unicast data arrives.
+This prints the first 24 channel-2 frames (destination, source, ethertype, length) and the
+pairwise/group key's index, algorithm, flags and address, to tell a dropped unicast key from a
+router that never answered.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -2239,7 +2239,9 @@
+ 		memcpy(k + 158, ea, 6);
+ 	}
+ 	int e = w_ioctl(WLC_SET_KEY, true, k, sizeof(k), 0);
+-	printf("A3XELTE WIFI: %s key %u installed: %d\n", pairwise ? "pairwise" : "group", index, e);
++	printf("A3XELTE WIFI: %s key %u installed: %d (algo %u, flags %#x, ea %02x:%02x:%02x:%02x:%02x:%02x)\n",
++	    pairwise ? "pairwise" : "group", index, e, tkip ? 2u : 4u, pairwise ? 2u : 0u,
++	    ea ? ea[0] : 0, ea ? ea[1] : 0, ea ? ea[2] : 0, ea ? ea[3] : 0, ea ? ea[4] : 0, ea ? ea[5] : 0);
+ 	memset(k, 0, sizeof(k));
+ }
+ 
+@@ -2509,6 +2511,18 @@
+ 	}
+ 	const uint8_t *eth = p + skip;
+ 	uint32_t en = n - skip, type = w_rbe16(eth + 12);
++	if (chan == 2u) {
++		/* 535: what the firmware delivers after the 4-way. Boot 56 sent DHCP DISCOVERs and saw
++		 * only the router's broadcast, so the first data frames decide whether unicast (the
++		 * pairwise key) or the DISCOVER itself is missing. */
++		static unsigned said;
++		if (said < 24) {
++			said++;
++			printf("A3XELTE WIFI: 535 rx %u bytes %02x:%02x:%02x:%02x:%02x:%02x <- %02x:%02x:%02x:%02x:%02x:%02x type %#06x\n",
++			    en, eth[0], eth[1], eth[2], eth[3], eth[4], eth[5],
++			    eth[6], eth[7], eth[8], eth[9], eth[10], eth[11], type);
++		}
++	}
+ 	if (chan == 1u || type == 0x886cu) {
+ 		if (en >= 14u + 10u + 48u) {
+ 			w_event(eth + 24, en - 24u);
