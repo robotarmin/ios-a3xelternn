@@ -8,6 +8,48 @@ Current milestone: **M0 (Setup) complete** (2026-12-08). The project is now a fo
 (branch `main`, see `dev/a3xelte-port-plan.md`). A1 done on hardware, including hang → watchdog → TWRP. A2: XNU entry marker seen on hardware.
 Upstream A5 claims are **not** evidence for this phone; only `hwlogs/` from our SM-A310F counts here.
 
+## Handoff 2026-12-13 late (SSH root + service speed pass)
+
+**Phone state:** booted on the boot 58 kernel/root, Wi-Fi "Telekom-5201e6", DHCP
+**192.168.0.37**. `ssh -i ~/.ssh/id_ed25519 root@192.168.0.37` works for exec **and** an
+interactive login shell (`# SHELL_OK`, `Darwin iPhone 22.6.0 ... iPad8,6`); allow ~3-4 min
+after a reboot for dropbear to bind. This also answers the boot 58 open question: **537 gives
+the WPA2 network a lease** and the data path works.
+
+**SSH userland:** dropbear 2024.86 (`ptmx` + the thingino PR #1821 `bidir_fd` fix), dash 0.5.12
+(`ac_cv_func_strchrnul=no`; 20H392 libSystem has no `strchrnul`), 11 minutils, launchctl.
+CI run **49172007722**; sources `userland/a3xelte-sshd/`, workflow `.github/workflows/sshd.yml`,
+installer `tools/a3xelte-ios-sshd-inject.sh`. Host keys are the phone's own and the injector
+keeps existing keys (`A3_SSHD_HOSTKEYS` seeds a fresh image); `known_hosts` has
+`SHA256:xgbfoJeoI9oivmcGSRzwe2iOmqNw8uKGvrsT7rbAHeY`. Images: `out/a4/ios-root.img`
+sha256 `e7293cde…`, `out/a4/userdata-boot27.img` sha256 `1bc42f9f…` (final userland + live host
+keys); `out/a4/userdata-sshd-after2-stale.img` predates the pty fixes, do not push it.
+Details: `dev/a3xelte-sshd.md`.
+
+**Service pass:** 90 launchd jobs disabled (`launchctl disable system/<label>`, persisted in
+`/private/var/db/com.apple.xpc.launchd/disabled.plist`); after a reboot `launchctl list` went
+512 -> 419 and none of the 90 has a PID. Toggle/list: `tools/a3xelte-ios-services.sh
+disable|enable` + `tools/a3xelte-ios-disabled-services.txt`; effects and the "never touch"
+set: `dev/a3xelte-services.md`. Kept: launchd/SpringBoard/backboardd/runningboardd/logd/
+notifyd/configd/wifid/mDNSResponder/lockdownd/keybagd/securityd/installd/containermanagerd/lsd/
+cfprefsd/mediaserverd, accessibility/HID/touch, Bluetooth and FairPlay (donor history: removing
+those jobs can stall boot).
+
+**Performance reality:** the pass removes background crash loops/heat (Siri TTS, `assetsd`,
+Notes widget), not the frame-rate bottleneck. After boot `backboardd` ~35 %, SpringBoard ~7 %,
+`wifid` ~4 %; with Safari active, WebKit `WebContent` ~98 %, `backboardd` 76-83 %. UI/compositor
+is the remaining cost.
+
+**Caveats / open:**
+- `chronod` is disabled, but widgets can still be **added** (SpringBoard hosts WidgetKit
+  extensions); what stops is timeline refresh. Re-enable `com.apple.chronod` if widgets should
+  update. `suggestd` is still on (QuickType, ~12 % while typing) — an easy extra disable.
+- The service pass lives on the phone's USERDATA, **not** in the two PC images. After flashing
+  either image, rerun `tools/a3xelte-ios-services.sh disable` + reboot (SSH itself survives).
+- Only the listed tools are shipped (`/bin/head`, `tail`, `ssh` are absent). Wi-Fi `en0` is the
+  SSH transport; USB CDC-ECM is still raw frames with no ifnet.
+
+
 **Handoff (2026-12-09, after boot 13).** **Touch works on hardware.** Boot 13
 (`hwlogs/a4-touch-gpc3-20261209-105111/system_log.txt`, run 48269536501 = 0316, BOOT `dc1c0d23…`,
 root `53ab4359…` already seeded: lock screen in minutes): on gpc3-0/1 the bit-bang scan finds exactly
