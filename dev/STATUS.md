@@ -447,3 +447,35 @@ pairwise key install path `w_set_key(..., pairwise=true)` is the first suspect),
 ignores the broadcast DISCOVER. Next: log RX frames with no filter (source/dest MAC + ethertype)
 and install/verify the pairwise key (index and algorithm from the 3/4 Key Data), then a DHCP
 retry. Battery at boot 56: ~7 % at start, charging over USB.
+
+### Open-hotspot join and the static-IP test (boot 56, while it runs)
+Owner tried to join an open hotspot ("Samsung Galaxy_3524") and iOS said "unable to join the
+network; this network is operating on channels in use by several other networks". The capture has
+the reason:
+
+    apple80211: wifid sets 20 (ASSOCIATE) ... : answered
+    A3XELTE WIFI: joining "Samsung Galaxy_3524" (open, heard by the last scan, ...): set_ssid 0
+    A3XELTE WIFI: event SET_SSID (0) status 3 reason 0 flags 0
+    A3XELTE WIFI: not connected after 56 ms: link 0, keys 0, join -1, ...
+
+status 3 is WLC_E_STATUS_NO_NETWORKS: the firmware's own all-channel join scan did not find an AP
+the host scan had just reported. We sent only the SSID (`WLC_SET_SSID` with `wlc_ssid`), so the
+firmware rescanned; the AP is on a crowded channel and iOS had warned about it. 536 sends the
+`ssid_le + wl_assoc_params` form with the BSSID iOS asked for (or the scan result's) and the 2.4 GHz
+channel as a 20 MHz chanspec (`chan | 0x1000`), which makes the firmware join that AP directly. The
+same boot also cleared nothing before an open join: the RSN IE of the previous WPA2 network stayed
+in the firmware ("wpaie" was only ever written for WPA2). 536 clears it for open joins and sets
+`mfp` 0, as the donor does. Then it re-joined Telekom in 636 ms.
+
+Owner also set a static IPv4 address (192.168.0.67): the log shows `net: en0 IPv4 192.168.0.67`
+and then no traffic at all. Careful with that observation: patch 0473's trace prints IPv4/IPv6
+frames, not ARP (ethertype 0x0806), so the absence of an ARP line does not prove the stack sent
+nothing. The pairwise key install is right (`w_set_key(0, w_ptk + 32, ...)`, the TK, not the KCK)
+and the group key decrypts broadcasts, so a key problem would hit unicast only. 535's raw channel-2
+frame log (ethertype included) in the 536 build decides it after the next boot: an ARP or DHCP reply
+in that list means the data path works and the router is not answering; nothing means unicast RX
+(the pairwise key) is the problem.
+
+Kernel run 49146381207 (534+535+536) is building; boot 57 keeps the boot 56 cmdline minus
+`a3wifi_fifo32=1` (verifies 534's default) and should be tried on both the WPA2 network and the open
+hotspot.
