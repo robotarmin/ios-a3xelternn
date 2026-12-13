@@ -82,11 +82,16 @@ What it writes:
                                     launchd job table launchd boots from)
 ```
 
-The job runs `/usr/local/bin/dropbear -F -E -r <ed25519> -r <rsa> -p 22`
-as root, logging to `/private/var/log/dropbear.log`.  (`-s`/`-g` are not
+The job runs, through `/bin/dash -c`, `exec /usr/local/bin/dropbear -F -E
+-r <ed25519> -r <rsa> -p 0.0.0.0:22 >> /private/var/log/dropbear.log 2>&1`
+as root.  `0.0.0.0` makes the bind explicitly IPv4: over plain `-p 22`
+dropbear uses `getaddrinfo(NULL, "22", AI_PASSIVE)`, and on this early-boot
+userland the resolver blocked until the network was up (~3 min; the pid file
+was written at 22:43 for a 22:40 boot) and the process never answered on
+IPv4.  The shell redirect also keeps dropbear's stderr in the log even if
+launchd's `StandardErrorPath` does not take effect.  `-s`/`-g` are not
 passed: dropbear 2024.86 only compiles those options in when password auth
-is enabled, and it is compiled out; the first attempt passed them and
-dropbear exited with "Invalid option -s" — see the boot ring/log.)
+is enabled, and it is compiled out.
 
 ## Access
 

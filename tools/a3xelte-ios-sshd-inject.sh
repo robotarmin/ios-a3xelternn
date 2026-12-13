@@ -89,15 +89,9 @@ install_into() {  # install_into MOUNTPOINT
 	<string>com.a3xelte.sshd</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/usr/local/bin/dropbear</string>
-		<string>-F</string>
-		<string>-E</string>
-		<string>-r</string>
-		<string>/private/etc/dropbear/dropbear_ed25519_host_key</string>
-		<string>-r</string>
-		<string>/private/etc/dropbear/dropbear_rsa_host_key</string>
-		<string>-p</string>
-		<string>22</string>
+		<string>/bin/dash</string>
+		<string>-c</string>
+		<string>exec /usr/local/bin/dropbear -F -E -r /private/etc/dropbear/dropbear_ed25519_host_key -r /private/etc/dropbear/dropbear_rsa_host_key -p 0.0.0.0:22 &gt;&gt; /private/var/log/dropbear.log 2&gt;&amp;1</string>
 	</array>
 	<key>UserName</key>
 	<string>root</string>
@@ -123,10 +117,11 @@ import plistlib, sys
 path = sys.argv[1]
 with open(path, 'rb') as f:
     p = plistlib.load(f)
-args = ['/usr/local/bin/dropbear', '-F', '-E',
-        '-r', '/private/etc/dropbear/dropbear_ed25519_host_key',
-        '-r', '/private/etc/dropbear/dropbear_rsa_host_key',
-        '-p', '22']
+args = ['/bin/dash', '-c',
+        'exec /usr/local/bin/dropbear -F -E '
+        '-r /private/etc/dropbear/dropbear_ed25519_host_key '
+        '-r /private/etc/dropbear/dropbear_rsa_host_key '
+        '-p 0.0.0.0:22 >> /private/var/log/dropbear.log 2>&1']
 p.setdefault('LaunchDaemons', {})['/System/Library/LaunchDaemons/com.a3xelte.sshd.plist'] = {
     'Label': 'com.a3xelte.sshd',
     'ProgramArguments': args,
