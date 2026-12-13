@@ -18,6 +18,10 @@
 # tools/a3xelte-a4-root.sh edits it, and the alternate volume header is copied
 # back before fsck so XNU sees consistent counts.  Idempotent.
 #
+# A3_SSHD_HOSTKEYS=DIR seeds a fresh image with the phone's existing host key
+# pair (dropbear_ed25519_host_key, dropbear_rsa_host_key); keys already in the
+# image are always kept, so known_hosts survives userland rebuilds.
+#
 # Run as root.  IMAGE is the *phone's* USERDATA image, not the clean
 # out/a4/ios-root.img, unless you intend to lose the on-phone state
 # (LaunchServices database, installed apps, poster store).
@@ -47,9 +51,14 @@ install_into() {  # install_into MOUNTPOINT
 	install -m 0755 "$stage/usr/local/bin/dropbearkey" "$m/usr/local/bin/dropbearkey"
 	# Host keys are the phone's identity: keep the ones already in the image
 	# so re-injecting a rebuilt userland does not invalidate known_hosts.
+	# A3_SSHD_HOSTKEYS can seed a fresh image with the phone's existing pair.
+	hostkeys=${A3_SSHD_HOSTKEYS:-}
 	for k in ed25519 rsa; do
 		if [ -s "$m/private/etc/dropbear/dropbear_${k}_host_key" ]; then
 			echo "keeping existing $k host key"
+		elif [ -n "$hostkeys" ] && [ -s "$hostkeys/dropbear_${k}_host_key" ]; then
+			install -m 0600 "$hostkeys/dropbear_${k}_host_key" \
+				"$m/private/etc/dropbear/dropbear_${k}_host_key"
 		else
 			install -m 0600 "$stage/private/etc/dropbear/dropbear_${k}_host_key" \
 				"$m/private/etc/dropbear/dropbear_${k}_host_key"

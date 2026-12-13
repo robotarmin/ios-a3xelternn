@@ -557,5 +557,9 @@ invalidates `known_hosts`. Access is key-only (`DROPBEAR_SVR_PASSWORD_AUTH 0`); 
 authorizes `~/.ssh/id_ed25519.pub` from the PC. `/bin/head` etc. are not shipped (only the
 listed tools). Transport is Wi-Fi en0; the USB CDC-ECM link is still raw frames with no ifnet.
 The final userland was installed live over SSH (dropbear + dash replaced, daemon restarted via
-launchd) and `out/a4/ios-root.img` was re-injected with the final artifact (sha256
-`e7293cde…`); `out/a4/userdata-sshd-after2.img` predates the PTY fixes.
+launchd), so the phone's USERDATA already carries it across reboots. `out/a4/ios-root.img`
+(sha256 `e7293cde…`) and `out/a4/userdata-boot27.img` (sha256 `1bc42f9f…`, seeded with the
+phone's existing host keys through `A3_SSHD_HOSTKEYS`) were re-injected with the final artifact,
+so flashing either one gives the same working SSH and the same host identity.
+`out/a4/userdata-sshd-after2.img` predates the PTY fixes and was renamed `*-stale.img`; do not
+push it.

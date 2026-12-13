@@ -72,7 +72,9 @@ sudo tools/a3xelte-ios-sshd-inject.sh out/a4/userdata-boot27.img \
 
 `tools/a3xelte-a4-root.sh` calls the same installer when
 `A3_SSHD_STAGE` (artifact dir) and `A3_SSHD_PUBKEY` are set, so a fresh
-`mkiosroot.sh` root can carry SSH from the start.
+`mkiosroot.sh` root can carry SSH from the start.  `A3_SSHD_HOSTKEYS=DIR`
+seeds a fresh image with an existing host key pair (the injector otherwise
+uses the artifact's keys; keys already in the image are always kept).
 
 What it writes:
 
