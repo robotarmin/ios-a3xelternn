@@ -119,6 +119,7 @@ done
 
 # Diagnostic only: built into the artifact, never installed in the image.
 "$CLANG" $CFLAGS -Wall -Wextra "$here/ptytest.c" -o "$out/bin/ptytest" $LDFLAGS
+"$CLANG" $CFLAGS -Wall -Wextra "$here/axprobe.c" -o "$out/bin/axprobe" $LDFLAGS
 
 # ------------------------------------------------------------ launchctl ------
 # Procursus rootful binpack: launchctl is arm64 iOS platform 2, links only
