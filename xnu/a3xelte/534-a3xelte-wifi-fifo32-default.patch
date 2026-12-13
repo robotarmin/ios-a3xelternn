@@ -1,0 +1,27 @@
+Wi-Fi: make the paired 32-bit FIFO access the default (a3wifi_fifo32=0 keeps the 64-bit path).
+
+Every boot that joined the network - Metal boots 49, 50, 51 and main boot 56 - ran with
+`a3wifi_fifo32=1`; boots 54 and 55 did not, and their writes lost every word but the first
+(`read 11223344 11223344 LOST`) and their block reads repeated the first half of each FIFO unit
+(`EROM check failed ... 0100f84b 0100f84b`), so block mode, DMA and the firmware download all
+failed. That option was only a cmdline word: the main port carried the code but not the
+configuration, which is why the Metal line's Wi-Fi did not come across. Default it on, as Linux's
+dw_mmc does its two 32-bit stores/loads; the boot argument still overrides both ways.
+
+diff --git a/bsd/dev/a3xelte_wifi.c b/bsd/dev/a3xelte_wifi.c
+--- a/bsd/dev/a3xelte_wifi.c
++++ b/bsd/dev/a3xelte_wifi.c
+@@ -147,7 +147,12 @@
+ static bool w_lx_idmac = true;
+ /* 0446: firmware and NVRAM written as whole 64-byte blocks (a3wifi_pad64=0: 0434 4-byte pad) */
+ static bool w_pad64 = true;
+-static int w_fifo32;   /* 0425: a3wifi_fifo32=1 restores the paired 32-bit FIFO accesses */
++/* 534: the FIFO is accessed as paired 32-bit words by default, as Linux's dw_mmc does. The
++ * single 64-bit pop/store (a3wifi_fifo32=0) duplicates the first half of every FIFO unit on this
++ * host - boot 54/55 read 11223344 11223344 and an EROM block that repeated its first bytes, while
++ * every boot that joined the network (49, 50, 51, 56) ran the 32-bit access. This was a boot
++ * argument only, so the Metal line's Wi-Fi depended on a cmdline word that the main port lost. */
++static int w_fifo32 = 1;
+ static int w_sleep_ev;
+ 
+ /* 0440: register trace in the Linux wtrace format ("DWT n R|W off val") for the
