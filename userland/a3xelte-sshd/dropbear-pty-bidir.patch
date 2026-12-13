@@ -1,0 +1,22 @@
+From: Paul Philippov <paul@themactep.com>
+Subject: [PATCH] chansession: mark the pty master fd as bidirectional
+
+The pty master is one fd used for both directions, but ptycommand() marked
+the channel bidir_fd = 0.  When the client sends CHANNEL_EOF immediately
+(OpenSSH does that when its stdin is already at EOF, e.g. `ssh -tt host cmd`
+from a script), close_chan_fd() really close()s the master, which hangs up
+and unlinks the slave while the session child may not have opened it yet.
+Marking the channel bidirectional makes close use shutdown(), a no-op on a
+pty.  Backported from thingino-firmware PR #1821 (dropbear 2026.94); the
+same line exists in 2024.86.
+
+--- a/src/svr-chansession.c
++++ b/src/svr-chansession.c
+@@ -909,7 +909,7 @@
+ 		/* don't need to set stderr here */
+ 		ses.maxfd = MAX(ses.maxfd, chansess->master);
+-		channel->bidir_fd = 0;
++		channel->bidir_fd = 1;
+ 
+ 		setnonblocking(chansess->master);
+ 

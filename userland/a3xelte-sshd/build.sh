@@ -48,6 +48,9 @@ fetch "https://matt.ucc.asn.au/dropbear/releases/dropbear-$DROPBEAR_VER.tar.bz2"
 rm -rf "$work/dropbear-$DROPBEAR_VER"
 tar -xjf "$work/dropbear.tar.bz2" -C "$work"
 cd "$work/dropbear-$DROPBEAR_VER"
+# A client EOF must not close the pty master before the child opens the slave
+# (thingino PR #1821); without this `ssh -tt host cmd` from a non-tty hangs.
+patch -p1 < "$here/dropbear-pty-bidir.patch"
 cat > localoptions.h <<'EOF'
 /* A3XELTE iOS: key-only root logins; the image ships dash as /bin/sh. */
 #define DROPBEAR_SVR_PUBKEY_AUTH 1
