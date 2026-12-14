@@ -681,3 +681,40 @@ diagnostics); after boot `logd` was the only logging daemon (2.2 %), `logd_helpe
 **Live phone:** SSH is back at 192.168.0.37; `en0-fallback.sh` was removed (no job ever existed);
 the 90 service disables and the management tools remain. The PC images do not carry the 90
 service disables (reapply with `tools/a3xelte-ios-services.sh disable` after a flash).
+
+**Brightness, idle screen-off and Auto-Lock (boot 61, flashed 2026-12-14 23:2x):** CI run
+`49403907828` (xnu, macos-15-intel, DEVELOPMENT/A5XELTE, incremental) built kernel
+`f3d5bc86d7377095cba388a3aff0ad031baeef7de1f1f6ee37de2267093b1a56`. Image
+`out/b61/boot-a2-xnu.img` sha256 `6b3cca8682be680e377d54f461d9984ba7b57a199ad9118ec7e719ff37f5fb3c`
+= boot 60 cmdline (`a3fb_cahz=60`, no `a5log`, no `a3idle=`); BOOT p10 written from TWRP and read
+back with that hash, then `adb reboot` in the same step.
+
+After boot (SSH up 60 s after `adb reboot`):
+- **Identity works:** `hw.machine` = `hw.product` = `iPhone10,5` (patch `0214`). Owner: Control
+  Center is "good for now, not crushed but not fully full screen".
+- **Idle screen-off works:** patch `540` + `kern.a3xelte_idle`. The sync job
+  `/usr/local/bin/a3xelte-idle-sync` (`com.a3xelte.idle`, LaunchDaemon, 20 s loop) read
+  `AutoLockTimeout` from `com.apple.springboard.plist` and set 300; after writing 30 the job set
+  30 (`/private/var/log/a3xelte-idle.log`: `120 -> 300`, `300 -> 30`) and the owner reports the
+  screen turns off by itself. `killall cfprefsd` is needed after a direct `plutil` write, else
+  cfprefsd writes its cached value back (observed: 30 reverted to 300).
+- **Brightness still does not work:** the Settings slider moves but the panel does not change;
+  the Control Center slider is not draggable at all (owner report). The 538 swap-record path
+  shows no visible effect, and there is no kernel console on the phone (`sysctl kern.msgbuf` is
+  empty; `a5log` is off), so the failure cannot be told apart by inspection.
+
+The sync job and `com.a3xelte.idle` are installed **live** in the phone's rootfs and in
+`System/Library/xpc/launchd.plist` (launchd only loads jobs from that cache); the injector
+(`tools/a3xelte-sshd-inject.sh`) installs both too, plus `tools/a3xelte-idle-sync.sh`. Commit
+`60e17be`. The 90 service disables are still absent on this boot.
+
+**Next (one flash):** patch `541` adds `kern.a3xelte_dim` (int, 0..256, -1 = follow the swap
+record) and `kern.a3xelte_fbstat` (string: swap count, last dim, SPLC selector 66/67 call counts,
+and the last 16 swap-record bytes starting at 0x2e0 — the valid byte 0x2e7 is index 7, the double
+factor 0x2ec..0x2f3 is index 12..19). CI run `49408879421` (commit `5a5dc40`) builds it; a
+background job downloads it and makes `out/b62/boot-a2-xnu.img` with the same cmdline. Then:
+1. `sysctl -w kern.a3xelte_dim=64` — if the panel dims, `present()` scaling works and only the
+   slider value is missing; if not, the CPU copy path or `fPixels` is wrong.
+2. `sysctl kern.a3xelte_fbstat` before/after dragging the Settings slider — `splc_set` > 0 means
+   selector 66 is the real path (parse its struct/level from `arg`), unchanged counters mean the
+   record bytes must be re-derived (index 7/12 above).
