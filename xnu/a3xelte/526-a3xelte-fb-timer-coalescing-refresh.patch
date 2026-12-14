@@ -21,7 +21,7 @@ index 220ecfc..1e02e26 100644
 +	 * coalescing on, a timer of a non-realtime thread may fire up to 100 ms late: boot 50's
 +	 * settled home screen presented exactly 9.9 frames a second (100.8 ms apart) while the
 +	 * GPU was busy 1% of the time. Off by default (a3fb_tcoal=1 keeps it), and IOMFBDisplayRefresh,
-+	 * which this driver never published, is told 120 Hz (a3fb_cahz=N, 0 leaves it out): CoreAnimation
++	 * which this driver never published, is told 60 Hz (a3fb_cahz=N, 0 leaves it out): CoreAnimation
 +	 * then starts each frame on an 8.3 ms tick, which leaves more of the 16.7 ms refresh for its
 +	 * render thread and the GPU. Ported from the herolte port's 0323 (Scion/S9+). */
 +	{
@@ -30,7 +30,7 @@ index 220ecfc..1e02e26 100644
 +		if (!keep && mach_timer_coalescing_enabled) {
 +			mach_timer_coalescing_enabled = FALSE;
 +		}
-+		uint32_t told = 120;
++		uint32_t told = 60;   /* 60 Hz panel; a3fb_cahz=N can override */
 +		PE_parse_boot_argn("a3fb_cahz", &told, sizeof(told));
 +		OSDictionary *refresh = (told >= 30 && told <= 240) ? OSDictionary::withCapacity(4) : NULL;
 +		if (refresh != NULL) {

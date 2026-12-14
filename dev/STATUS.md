@@ -638,3 +638,33 @@ Verified after a reboot (boot 58 kernel, Wi-Fi DHCP 192.168.0.37): SSH came back
 heat rather than raising the frame rate.  Kept: launchd/SpringBoard/backboardd/runningboardd/
 logd/notifyd/configd/wifid/mDNSResponder/lockdownd/keybagd/securityd/installd/containermanagerd/
 lsd/cfprefsd/mediaserverd, accessibility/HID/touch, Bluetooth and FairPlay.
+
+## Management environment (2026-12-14, in progress)
+
+**Already working:** PTY (`/dev/ptmx` + `/dev/ttysNNN`, interactive SSH), dash, the 11 minutils,
+dropbear host-key login. The kernel needs no PTMX change; `sysctl -w` also works on the
+DEVELOPMENT kernel without stripping `CTLFLAG_LOCKED` (`net.inet.ip.ttl: 64 -> 64` verified).
+
+**Procursus rootful overlay** (`userland/a3xelte-sshd/procursus-*`, rootful iOS 14/1700):
+nano 7.2, less 643, tar/grep/sed/find/du/chown/sleep, plutil, uicache, uidisplay, uishoot,
+sysctl, ifconfig/ipconfig/route/ping/nc, top, oslog, sftp-server, OpenSSH scp/sftp, and
+xterm-256color, with their non-system dylibs. Copied to the live phone and tested:
+`scp -O`, SFTP `scp`, and `sftp put` all work; `nano`/`less`/`top`/`uicache`/`ifconfig`/
+`ipconfig`/`ping`/`nc`/`sysctl` work; `plutil` is the libplist syntax (not Apple's `-p`).
+`sbreload` from uikittools lacks the launchd stop entitlement (`Error stopping service: 144`),
+so `/usr/bin/sbreload` is a wrapper: `killall -TERM SpringBoard` (launchd restarts it; PID
+changed on test). The static fallback script `en0-fallback.sh` is installed and tested (exits
+when DHCP has 192.168.0.37).
+
+**Pending:**
+- The Intel `sshd` CI run (49360616939) has been queued for over an hour; the final artifact
+  (dropbear built with password auth so the requested `-s -g` flags exist, `-K 30`, `scp`) is
+  therefore **not built**. The live phone still runs the previous dropbear and old plist; do not
+  install the new `-s -g` plist until that binary exists.
+- The image injector now copies the Procursus overlay, writes `/private/var/root/.profile`,
+  adds `com.a3xelte.netfallback`, and uses `-e -s -g -K 30`; `out/a4/ios-root.img` and
+  `userdata-boot27.img` have **not** been re-injected with it yet.
+- **60 Hz:** patch `526` now defaults to 60; `out/b59/boot-a2-xnu.img` was built with
+  `a3fb_cahz=60` (sha256 `7c796f62…`) but **not flashed**. BOOT p10 needs TWRP.
+- Some Procursus `/usr/lib` dylibs are iOS system libraries (`libutil`, `libz`, `libiconv`,
+  `libc++`, `libobjc`, `libMobileGestalt`, …); `verify_macho.py --allow-system` whitelists them.

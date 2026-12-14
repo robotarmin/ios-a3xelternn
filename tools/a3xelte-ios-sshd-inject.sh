@@ -49,6 +49,8 @@ install_into() {  # install_into MOUNTPOINT
 		"$m/private/var/log" "$m/private/var/run"
 	install -m 0755 "$stage/usr/local/bin/dropbear" "$m/usr/local/bin/dropbear"
 	install -m 0755 "$stage/usr/local/bin/dropbearkey" "$m/usr/local/bin/dropbearkey"
+	[[ -f $stage/usr/local/bin/dropbear-scp ]] && \
+		install -m 0755 "$stage/usr/local/bin/dropbear-scp" "$m/usr/local/bin/dropbear-scp"
 	# Host keys are the phone's identity: keep the ones already in the image
 	# so re-injecting a rebuilt userland does not invalidate known_hosts.
 	# A3_SSHD_HOSTKEYS can seed a fresh image with the phone's existing pair.
@@ -76,6 +78,52 @@ install_into() {  # install_into MOUNTPOINT
 	# root: key-only SSH into /bin/sh.
 	install -d -m 0700 "$m/private/var/root/.ssh"
 	install -m 0600 "$pubkey" "$m/private/var/root/.ssh/authorized_keys"
+
+	# Procursus management overlay (coreutils, nano/less, plutil, uicache,
+	# network tools, sftp-server, dylibs, terminfo) built by build.sh.
+	for d in usr/bin usr/sbin usr/lib usr/libexec usr/share; do
+		[[ -d $stage/$d ]] || continue
+		install -d -m 0755 "$m/$d"
+		cp -a "$stage/$d/." "$m/$d/"
+	done
+
+	# Procursus sbreload lacks launchd's stop entitlement; SpringBoard's
+	# launchd job restarts it, so a TERM is the same UI reload.
+	install -d -m 0755 "$m/usr/bin"
+	cat > "$m/usr/bin/sbreload" <<'SBRELOAD'
+#!/bin/sh
+exec /bin/killall -TERM SpringBoard
+SBRELOAD
+	chmod 0755 "$m/usr/bin/sbreload"
+
+	# Login environment.
+	install -d -m 0755 "$m/private/var/root"
+	cat > "$m/private/var/root/.profile" <<'PROFILE'
+export PATH=/bin:/usr/bin:/usr/sbin:/usr/local/bin
+export TERM=xterm-256color
+export EDITOR=nano
+PROFILE
+	chmod 0644 "$m/private/var/root/.profile"
+
+	# DHCP fallback: keep en0 reachable on the developer LAN.
+	cat > "$m/usr/local/bin/en0-fallback.sh" <<'FALLBACK'
+#!/bin/sh
+PATH=/bin:/usr/bin:/usr/sbin:/usr/local/bin
+export PATH
+i=0
+while [ $i -lt 15 ]; do
+	/usr/sbin/ifconfig en0 >/dev/null 2>&1 && break
+	/usr/bin/sleep 2
+	i=$((i + 1))
+done
+/usr/bin/sleep 10
+if /usr/sbin/ifconfig en0 2>/dev/null | /usr/bin/grep -q 'inet '; then
+	exit 0
+fi
+/usr/sbin/ifconfig en0 192.168.0.67 netmask 255.255.255.0 up ||
+	/usr/sbin/ipconfig set en0 INFORM 192.168.0.67
+FALLBACK
+	chmod 0755 "$m/usr/local/bin/en0-fallback.sh"
 
 	# The root line must name the new shell (and the home dropbear reads keys from).
 	for f in private/etc/master.passwd private/etc/passwd; do
@@ -106,7 +154,7 @@ install_into() {  # install_into MOUNTPOINT
 	<array>
 		<string>/bin/dash</string>
 		<string>-c</string>
-		<string>exec /usr/local/bin/dropbear -F -E -r /private/etc/dropbear/dropbear_ed25519_host_key -r /private/etc/dropbear/dropbear_rsa_host_key -p 0.0.0.0:22 &gt;&gt; /private/var/log/dropbear.log 2&gt;&amp;1</string>
+		<string>exec /usr/local/bin/dropbear -F -E -e -s -g -K 30 -r /private/etc/dropbear/dropbear_ed25519_host_key -r /private/etc/dropbear/dropbear_rsa_host_key -p 0.0.0.0:22 &gt;&gt; /private/var/log/dropbear.log 2&gt;&amp;1</string>
 	</array>
 	<key>UserName</key>
 	<string>root</string>
@@ -118,10 +166,47 @@ install_into() {  # install_into MOUNTPOINT
 	<string>/private/var/log/dropbear.log</string>
 	<key>StandardErrorPath</key>
 	<string>/private/var/log/dropbear.log</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>EDITOR</key>
+		<string>nano</string>
+		<key>TERM</key>
+		<string>xterm-256color</string>
+		<key>PATH</key>
+		<string>/bin:/usr/bin:/usr/sbin:/usr/local/bin</string>
+	</dict>
 </dict>
 </plist>
 PLIST
 	chmod 0644 "$m/System/Library/LaunchDaemons/com.a3xelte.sshd.plist"
+
+	# Static-IP fallback job (RunAtLoad; the script waits for en0 then checks DHCP).
+	cat > "$m/System/Library/LaunchDaemons/com.a3xelte.netfallback.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>com.a3xelte.netfallback</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/bin/sh</string>
+		<string>/usr/local/bin/en0-fallback.sh</string>
+	</array>
+	<key>UserName</key>
+	<string>root</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<false/>
+	<key>StandardOutPath</key>
+	<string>/private/var/log/netfallback.log</string>
+	<key>StandardErrorPath</key>
+	<string>/private/var/log/netfallback.log</string>
+</dict>
+</plist>
+PLIST
+	chmod 0644 "$m/System/Library/LaunchDaemons/com.a3xelte.netfallback.plist"
 
 	# iOS launchd boots from the cached System/Library/xpc/launchd.plist; a
 	# plist that is only added to LaunchDaemons/ is not scheduled (the cache
@@ -132,23 +217,32 @@ import plistlib, sys
 path = sys.argv[1]
 with open(path, 'rb') as f:
     p = plistlib.load(f)
-args = ['/bin/dash', '-c',
-        'exec /usr/local/bin/dropbear -F -E '
+sshd = ['/bin/dash', '-c',
+        'exec /usr/local/bin/dropbear -F -E -e -s -g -K 30 '
         '-r /private/etc/dropbear/dropbear_ed25519_host_key '
         '-r /private/etc/dropbear/dropbear_rsa_host_key '
         '-p 0.0.0.0:22 >> /private/var/log/dropbear.log 2>&1']
-p.setdefault('LaunchDaemons', {})['/System/Library/LaunchDaemons/com.a3xelte.sshd.plist'] = {
-    'Label': 'com.a3xelte.sshd',
-    'ProgramArguments': args,
-    'UserName': 'root',
-    'RunAtLoad': True,
-    'KeepAlive': True,
-    'StandardOutPath': '/private/var/log/dropbear.log',
-    'StandardErrorPath': '/private/var/log/dropbear.log',
+jobs = {
+    '/System/Library/LaunchDaemons/com.a3xelte.sshd.plist': {
+        'Label': 'com.a3xelte.sshd', 'ProgramArguments': sshd,
+        'UserName': 'root', 'RunAtLoad': True, 'KeepAlive': True,
+        'EnvironmentVariables': {'EDITOR': 'nano', 'TERM': 'xterm-256color',
+                                 'PATH': '/bin:/usr/bin:/usr/sbin:/usr/local/bin'},
+        'StandardOutPath': '/private/var/log/dropbear.log',
+        'StandardErrorPath': '/private/var/log/dropbear.log',
+    },
+    '/System/Library/LaunchDaemons/com.a3xelte.netfallback.plist': {
+        'Label': 'com.a3xelte.netfallback',
+        'ProgramArguments': ['/bin/sh', '/usr/local/bin/en0-fallback.sh'],
+        'UserName': 'root', 'RunAtLoad': True, 'KeepAlive': False,
+        'StandardOutPath': '/private/var/log/netfallback.log',
+        'StandardErrorPath': '/private/var/log/netfallback.log',
+    },
 }
+p.setdefault('LaunchDaemons', {}).update(jobs)
 with open(path, 'wb') as f:
     plistlib.dump(p, f, fmt=plistlib.FMT_BINARY)
-print('added com.a3xelte.sshd to the launchd cache')
+print('added com.a3xelte.sshd and com.a3xelte.netfallback to the launchd cache')
 PY
 		chmod 0644 "$m/System/Library/xpc/launchd.plist"
 	fi
@@ -164,6 +258,13 @@ PY
 		chown -h 0:0 "$m/System/Library/xpc/launchd.plist"
 	chmod 0700 "$m/private/var/root/.ssh"
 	chmod 0600 "$m/private/var/root/.ssh/authorized_keys"
+	for d in usr/bin usr/sbin usr/lib usr/libexec usr/share; do
+		[[ -d $m/$d ]] && chown -R 0:0 "$m/$d"
+	done
+	chown -h 0:0 "$m/private/var/root/.profile" "$m/usr/local/bin/en0-fallback.sh" "$m/usr/bin/sbreload" \
+		"$m/System/Library/LaunchDaemons/com.a3xelte.netfallback.plist"
+	chmod 0644 "$m/private/var/root/.profile"
+	chmod 0755 "$m/usr/local/bin/en0-fallback.sh"
 	echo "ssh userland installed in $m"
 	echo "  shell: $m/bin/sh -> $(readlink "$m/bin/sh")"
 	echo "  daemon: $m/System/Library/LaunchDaemons/com.a3xelte.sshd.plist"
