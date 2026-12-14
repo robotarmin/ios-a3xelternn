@@ -5,6 +5,7 @@
 - For Samsung SM-A510F work, read `dev/donor/A5XELTE_PROGRESS.md` and `dev/donor/a5xelte-migration-map.md` first. Record new device evidence in the former and commit completed changes. Keep private VM addresses, passwords, device dumps and downloaded Apple binaries out of git.
 - Preserve recovery p11, EFS p3 and the existing Linux BOOT checkpoint. Current XNU trials may write only the explicitly authorized BOOT p10; the donor's Xiaomi `fastboot` and USERDATA instructions are not A5XELTE instructions.
 - Keep build success, recovered kernel markers, physical screen reports and iOS runtime behavior as separate claims. `dev/donor/NOTES.md` below is SWEET donor history; do not edit it to imply Samsung behavior.
+- **Never stop between arming the USB capture and rebooting the phone.** Starting `tools/a3xelte-usblog.sh` is not a milestone: the same step must write BOOT p10 (when a new image is ready) and run `adb reboot`, otherwise the capture waits and the boot never happens. Do not "plan to reboot later" — flash and reboot in the same action.
 
 ## Original SWEET contributor instructions (donor reference)
 
