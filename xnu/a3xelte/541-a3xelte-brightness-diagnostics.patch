@@ -1,0 +1,112 @@
+a3xelte: brightness diagnostics (forced dim knob + last-input sysctl)
+
+The boot 61 kernel turns the panel off on idle and the identity fix is in
+(hw.machine = iPhone10,5), but the Control Center brightness slider still
+does not change the panel. Two very different failures look identical from
+the outside: the swap record may not carry the slider value at all, or the
+software scale in present() may never run.
+
+Expose both ends without a serial console:
+
+  sysctl -w kern.a3xelte_dim=N   force N/256 scaling (-1 = swap record)
+  sysctl kern.a3xelte_fbstat     swap count, last dim, SPLC selector calls,
+                                 and the last 16 swap-record bytes at 0x2e0
+
+kern.a3xelte_dim also gives a working brightness control independent of iOS:
+if forcing 64 dims the panel, the scale path is fine and the slider value is
+what is missing.
+
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -36,6 +36,7 @@
+  */
+ #include "SweetSurface.h"
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
++#include <sys/sysctl.h>
+ #include "A5XELTEGPUResources.h"
+ #include "A5XELTEGPUFramePresent.h"
+ #endif
+@@ -608,6 +609,48 @@
+ 	}
+ }
+ 
++/*
++ * 541: brightness diagnostics. The panel dims through a software scale in
++ * present(), so "the slider does nothing" can mean either (a) the scale never
++ * runs or (b) the slider value never reaches present(). These knobs tell the
++ * two apart without a serial console:
++ *   sysctl -w kern.a3xelte_dim=64   force 64/256 (25 %) scaling
++ *   sysctl -w kern.a3xelte_dim=-1   back to the swap record
++ *   sysctl kern.a3xelte_fbstat      swaps, SPLC calls, last record bytes
++ */
++static int a3xelte_dim_forced = -1;
++SYSCTL_INT(_kern, OID_AUTO, a3xelte_dim, CTLFLAG_RW, &a3xelte_dim_forced, 0,
++    "A3XELTE: forced display scale 0..256 (default -1 = swap record)");
++
++static unsigned a3xelte_swaps;
++static unsigned a3xelte_splc_set, a3xelte_splc_get;
++static uint64_t a3xelte_splc_arg;
++static uint32_t a3xelte_dim_last;
++static uint8_t a3xelte_rec[32];
++
++static int
++a3xelte_fbstat(SYSCTL_HANDLER_ARGS)
++{
++	char buf[256];
++	int len;
++
++	len = snprintf(buf, sizeof(buf),
++	    "swaps=%u dim=%u forced=%d splc_set=%u splc_get=%u arg=%llu"
++	    " rec=%02x%02x%02x%02x %02x%02x%02x%02x"
++	    " %02x%02x%02x%02x %02x%02x%02x%02x\n",
++	    a3xelte_swaps, a3xelte_dim_last, a3xelte_dim_forced,
++	    a3xelte_splc_set, a3xelte_splc_get,
++	    (unsigned long long)a3xelte_splc_arg,
++	    a3xelte_rec[0], a3xelte_rec[1], a3xelte_rec[2], a3xelte_rec[3],
++	    a3xelte_rec[4], a3xelte_rec[5], a3xelte_rec[6], a3xelte_rec[7],
++	    a3xelte_rec[8], a3xelte_rec[9], a3xelte_rec[10], a3xelte_rec[11],
++	    a3xelte_rec[12], a3xelte_rec[13], a3xelte_rec[14], a3xelte_rec[15]);
++	return SYSCTL_OUT(req, buf, len);
++}
++SYSCTL_PROC(_kern, OID_AUTO, a3xelte_fbstat,
++    CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_NOAUTO, NULL, 0,
++    a3xelte_fbstat, "A", "A3XELTE: last brightness inputs");
++
+ /* 538: scale one BGRA row in place (0..1 brightness as 0..256). */
+ static void
+ a3xelte_dim_row(uint32_t *pixels, int32_t count, uint32_t scale)
+@@ -636,10 +679,18 @@
+ 			fBrightness = value;
+ 		}
+ 	}
++	/* 541: keep the last record bytes around for kern.a3xelte_fbstat. */
++	a3xelte_swaps++;
++	memcpy(a3xelte_rec, rec + 0x2e0, sizeof(a3xelte_rec));
+ 	uint32_t dim = (uint32_t)(fBrightness * 256.0 + 0.5);
+ 	if (dim > 256) {
+ 		dim = 256;
+ 	}
++	if (a3xelte_dim_forced >= 0) {
++		dim = (uint32_t)a3xelte_dim_forced;
++		dim = dim > 256 ? 256 : dim;
++	}
++	a3xelte_dim_last = dim;
+ 
+ 
+ 	if (!fConsolePaused) {
+@@ -946,12 +997,15 @@
+ 			IOLockLock(fFB->fLock);
+ 			fFB->fBrightness = factor;
+ 			IOLockUnlock(fFB->fLock);
++			a3xelte_splc_set++;
++			a3xelte_splc_arg = value;
+ 			IOLog("A3XELTE FB: SPLC brightness level %llu -> %llu/1000\n",
+ 			    (unsigned long long)value,
+ 			    (unsigned long long)(factor * 1000.0 + 0.5));
+ 		}
+ 		break;
+ 	case kSweetFBSPLCGetBrightness:
++		a3xelte_splc_get++;
+ 		out[0] = (uint64_t)(fFB->fBrightness * 255.0 + 0.5);
+ 		outCount = 1;
+ 		break;
