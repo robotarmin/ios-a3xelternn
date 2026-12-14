@@ -668,3 +668,35 @@ when DHCP has 192.168.0.37).
   `a3fb_cahz=60` (sha256 `7c796f62…`) but **not flashed**. BOOT p10 needs TWRP.
 - Some Procursus `/usr/lib` dylibs are iOS system libraries (`libutil`, `libz`, `libiconv`,
   `libc++`, `libobjc`, `libMobileGestalt`, …); `verify_macho.py --allow-system` whitelists them.
+
+## Management environment result (2026-12-14)
+
+**Live phone tests (SSH, no reboot):** Procursus `nano 7.2`, `less 643`, `top`, `plutil`
+(libplist syntax), `uicache -l` (148 apps), `uidisplay`/`uishoot` usage, `ifconfig en0`,
+`ipconfig`, `ping 192.168.0.1`, `nc -z`, `find`/`grep`/`sed`/`tar`/`du`/`chown`/`sleep`;
+`scp -O`, SFTP `scp`, and `sftp put` all work through Dropbear + OpenSSH `sftp-server`.
+`sysctl -w net.inet.ip.ttl=64` wrote (`64 -> 64`), so the DEVELOPMENT kernel needs **no**
+`CTLFLAG_LOCKED` stripping; PTY/`/dev/ptmx` already works, so no PTMX kernel change either.
+`/usr/bin/sbreload` is the wrapper `killall -TERM SpringBoard` (the Procursus binary lacks the
+launchd stop entitlement); SpringBoard restarted (PID changed). `en0-fallback.sh` runs and leaves
+the DHCP address 192.168.0.37 alone.
+
+**Images completed on the PC:**
+- `out/a4/ios-root.img` sha256 `bf3a4f2a459f6a3ae0b25a17841429420c7a3afc15a51bd15e648bc835813a42`
+- `out/a4/userdata-boot27.img` sha256 `11097c9b777fdb88637b68036b2619fb52042a331e863ecce8b3a5820bbead19`
+Both contain the Procursus tools + `usr/lib` dylibs, `/usr/libexec/sftp-server`, terminfo,
+`/private/var/root/.profile`, `en0-fallback.sh`, the `sbreload` wrapper, `com.a3xelte.sshd`
+(with `-e -K 30` and `-p 0.0.0.0:22`) and `com.a3xelte.netfallback` in the launchd cache.
+They use the known-good key-only dropbear: `-s -g` are omitted because that binary has
+`DROPBEAR_SVR_PASSWORD_AUTH=0` and rejects them. The source build now enables password auth so a
+future artifact can take `-e -s -g -K 30`; the injector automatically prefers
+`stage/sshd-flags` when present.
+
+**60 Hz:** `xnu/a3xelte/526-...` now defaults to 60 Hz; `out/b59/boot-a2-xnu.img`
+sha256 `7c796f62a0451ffebb3ded202ce6e3d4a11775187e3eed7de0d2f2470f164f96` is the boot 58 kernel
+with `a3fb_cahz=60` added. **Not flashed** (needs TWRP / BOOT p10). After flashing, expect
+`A3XELTE FB: ... CoreAnimation told 60 Hz` in the ring.
+
+**Still queued:** Intel `sshd` run 49360616939 (no Apple-silicon runner). When it completes, the
+new dropbear (`scp` client, password auth compiled, `-s -g` valid) can be re-injected; the
+current images already work key-only with OpenSSH `scp`/SFTP.
