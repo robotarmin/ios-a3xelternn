@@ -54,7 +54,7 @@ patch -p1 < "$here/dropbear-pty-bidir.patch"
 cat > localoptions.h <<'EOF'
 /* A3XELTE iOS: key-only root logins; the image ships dash as /bin/sh. */
 #define DROPBEAR_SVR_PUBKEY_AUTH 1
-#define DROPBEAR_SVR_PASSWORD_AUTH 0
+#define DROPBEAR_SVR_PASSWORD_AUTH 1   /* -s -g in the plist disable it again */
 #define DEFAULT_PATH "/bin:/usr/bin:/usr/sbin:/usr/local/bin"
 /* Configure skips the /dev/ptmx file check when cross compiling, which left
  * dropbear on the legacy /dev/ptyXX path (EAGAIN on this devfs).  The iOS
@@ -76,9 +76,10 @@ ac_cv_type_socklen_t=yes ./configure \
 		grep -n -B3 -A25 -E 'uid_t|socklen_t' config.log | head -160 >&2
 		exit 1
 	}
-make -j"$(sysctl -n hw.ncpu)" PROGRAMS="dropbear dropbearkey"
+make -j"$(sysctl -n hw.ncpu)" PROGRAMS="dropbear dropbearkey scp"
 install -m 0755 dropbear "$out/usr/local/bin/dropbear"
 install -m 0755 dropbearkey "$out/usr/local/bin/dropbearkey"
+install -m 0755 scp "$out/usr/local/bin/dropbear-scp"
 
 # Host keys are generated once, offline, by a native build of dropbearkey so
 # the phone never blocks on entropy during the first boot (no shell there).
@@ -117,6 +118,10 @@ for tool in ls cp mv rm cat mkdir chmod ln kill killall uname; do
 		-DTOOL_"$upper" "$here/minutils.c" -o "$out/bin/$tool" $LDFLAGS
 done
 
+# Procursus rootful tools and dylibs into the same staging root.
+echo "== Procursus tools"
+bash "$here/procursus-tools.sh" "$out" "$work/procursus"
+
 # Diagnostic only: built into the artifact, never installed in the image.
 "$CLANG" $CFLAGS -Wall -Wextra "$here/ptytest.c" -o "$out/bin/ptytest" $LDFLAGS
 "$CLANG" $CFLAGS -Wall -Wextra "$here/axprobe.c" -o "$out/bin/axprobe" $LDFLAGS
@@ -150,6 +155,33 @@ sign() {
 
 for f in "$out"/bin/* "$out"/usr/local/bin/*; do
 	sign "$f"
+done
+
+# Procursus management tools (coreutils, nano/less, plutil, uicache, network
+# tools, sftp-server, ...).  They may link system frameworks, so allow those;
+# every non-system dylib is bundled in $out/usr/lib.
+sign_tool() {
+	local f=$1 name
+	name=$(basename "$f")
+	file "$f" | grep -q 'Mach-O' || return 0
+	echo "sign tool $f"
+	codesign --force --sign - --pagesize 4096 \
+		--identifier "com.a3xelte.tools.$name" "$f"
+	codesign --verify --strict "$f"
+	python3 "$here/verify_macho.py" --allow-system --stage-lib "$out/usr/lib" \
+		--min-os 14.0 "$f"
+}
+for d in "$out/usr/bin" "$out/usr/sbin" "$out/usr/libexec"; do
+	[ -d "$d" ] || continue
+	for f in "$d"/*; do
+		[ -L "$f" ] && continue
+		sign_tool "$f"
+	done
+done
+for f in "$out"/usr/lib/*.dylib; do
+	[ -e "$f" ] || continue
+	[ -L "$f" ] && continue
+	sign_tool "$f"
 done
 
 # ---------------------------------------------------------------- manifest ---

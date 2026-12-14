@@ -9,6 +9,7 @@ signature, links only /usr/lib/libSystem.B.dylib, lays its segments out on
 userland with 4 KiB pages; a 16 KiB-aligned object (the ld64 arm64 default)
 is what this catches.
 """
+import os
 import struct
 import sys
 
@@ -28,6 +29,15 @@ DYLIB_COMMANDS = {
 }
 PLATFORM_IOS = 2
 PAGE = 4096
+# /usr/lib dylibs that are part of the iOS dyld cache (system, not bundled).
+SYSTEM_LIBS = {
+    "libAccessibility.dylib", "libMobileGestalt.dylib", "libbz2.1.0.dylib",
+    "libc++.1.dylib", "libc++abi.dylib", "libcompression.dylib",
+    "libiconv.2.dylib", "libobjc.A.dylib", "libresolv.9.dylib",
+    "libutil.dylib", "libz.1.dylib", "libarchive.2.dylib",
+    "libxml2.2.dylib", "libsqlite3.dylib", "libedit.3.dylib",
+    "libbsm.0.dylib",
+}
 
 
 def fail(msg):
@@ -35,7 +45,7 @@ def fail(msg):
     return 1
 
 
-def check(path, min_os):
+def check(path, min_os, allow_system=False, stage_lib=None):
     with open(path, "rb") as f:
         data = f.read()
     if len(data) < 32 or struct.unpack("<I", data[:4])[0] != 0xFEEDFACF:
@@ -115,8 +125,22 @@ def check(path, min_os):
         return fail(f"{path}: code signature page size is "
                     f"2**{page_size_log2}, not 2**12 "
                     "(sign with codesign --pagesize 4096)")
-    bad_dylibs = [d for d in dylibs
-                  if d != "/usr/lib/libSystem.B.dylib"]
+    def allowed(dep):
+        if dep == "/usr/lib/libSystem.B.dylib":
+            return True
+        if not allow_system:
+            return False
+        if dep.startswith("/System/Library/"):
+            return True
+        if dep.startswith("/usr/lib/"):
+            name = os.path.basename(dep)
+            if name in SYSTEM_LIBS:
+                return True
+            if stage_lib is None:
+                return True
+            return os.path.exists(os.path.join(stage_lib, name))
+        return False
+    bad_dylibs = [d for d in dylibs if not allowed(d)]
     if bad_dylibs:
         return fail(f"{path}: links {', '.join(bad_dylibs)} "
                     "(only libSystem.B.dylib allowed)")
@@ -136,6 +160,8 @@ def check(path, min_os):
 
 def main(argv):
     min_os = 16 * 0x10000
+    allow_system = False
+    stage_lib = None
     files = []
     i = 1
     while i < len(argv):
@@ -148,6 +174,16 @@ def main(argv):
             min_os = (parts[0] << 16) | (parts[1] << 8) | parts[2]
             i += 2
             continue
+        if argv[i] == "--allow-system":
+            allow_system = True
+            i += 1
+            continue
+        if argv[i] == "--stage-lib":
+            if i + 1 >= len(argv):
+                return 2
+            stage_lib = argv[i + 1]
+            i += 2
+            continue
         files.append(argv[i])
         i += 1
     if not files:
@@ -155,7 +191,7 @@ def main(argv):
         return 2
     rc = 0
     for path in files:
-        if check(path, min_os) == 0:
+        if check(path, min_os, allow_system, stage_lib) == 0:
             print(f"ok {path}")
         else:
             rc = 1
