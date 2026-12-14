@@ -200,3 +200,8 @@ xnu/a3xelte/534-a3xelte-wifi-fifo32-default.patch
 xnu/a3xelte/535-a3xelte-wifi-rx-frame-and-key-log.patch
 xnu/a3xelte/536-a3xelte-wifi-join-bssid-chanspec-open-ie.patch
 xnu/a3xelte/537-a3xelte-wifi-pairwise-key-address.patch
+
+# 2026-12-14: iOS identity from the ADT, brightness, idle screen timeout
+xnu/patches/0214-a5xelte-consistent-ios-identity.patch
+xnu/a3xelte/538-a3xelte-fb-brightness-from-swap-record.patch
+xnu/a3xelte/540-a3xelte-idle-screen-timeout.patch

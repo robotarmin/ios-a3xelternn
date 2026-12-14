@@ -1,0 +1,206 @@
+a3xelte: display brightness from the swap record (Control Center / Settings slider)
+
+iOS drives the panel brightness through IOMobileFramebuffer: CoreBrightness'
+SetIOMFBBrightness ends in the framework's SwapSetBrightness, which stores a
+valid byte at record +0x2e7 and the 0..1 factor as a double at +0x2ec; SwapEnd
+sends that whole 0x46c-byte record to the kernel. The SM-A310F panel has no
+hardware backlight, so the AppleCLCD present path applies the factor while it
+copies the composed frame into DECON's scanout buffer. The GPU full-frame
+presentation is skipped while dimmed (it has no per-pixel scale), and the CPU
+copy is used instead; at full brightness the old path is unchanged.
+
+Also accept selectors 66/67 (_kern_SPLCSetBrightness / GetBrightness), the
+other brightness entry point in IOMobileFramebuffer.framework, with a 0..1 or
+0..255 level.
+
+Boot 60 evidence for the record layout: SWEET FB swap logs show the 720x1280
+BGRA layer; the brightness bytes are the framework's (disassembled
+_kern_SwapSetBrightness at IOMobileFramebuffer.framework+0x6b10 in the 20H392
+shared cache).
+
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -70,6 +70,8 @@
+ 	kSweetFBRequestPowerChange      = 12,
+ 	kSweetFBIsMainDisplay           = 18,
+ 	kSweetFBGetDotPitch             = 28,
++	kSweetFBSPLCSetBrightness       = 66,	/* 538: _kern_SPLCSetBrightness */
++	kSweetFBSPLCGetBrightness       = 67,	/* 538: _kern_SPLCGetBrightness */
+ 	kSweetFBNotifications           = 72,
+ };
+ 
+@@ -94,6 +96,16 @@
+ #define SWEET_FB_LOGICAL_W              1125
+ #define SWEET_FB_LOGICAL_H              2436
+ #define SWEET_FB_FORMAT_BGRA            0x42475241
++/*
++ * 538: the 0x46c-byte swap record also carries the pending display
++ * brightness. IOMobileFramebuffer.framework's _kern_SwapSetBrightness stores
++ * a valid byte at +0x2e7 and the factor (0..1, IEEE double) at +0x2ec, and
++ * SwapEnd sends the whole record. CoreBrightness (backlightd / backboardd)
++ * drives the slider through that path, so this is what "brightness" means on
++ * a panel without a hardware backlight: a per-present software scale.
++ */
++#define SWEET_FB_SWAP_BRIGHTNESS_VALID  0x2e7
++#define SWEET_FB_SWAP_BRIGHTNESS_OFF    0x2ec
+ 
+ class IOMobileFramebuffer : public IOService {
+ 	OSDeclareDefaultStructors(IOMobileFramebuffer);
+@@ -145,6 +157,7 @@
+ #endif
+ 	bool          fPowerOff;      /* RequestPowerChange(0) */
+ 	uint32_t      fFadeStep;      /* fade-out steps done while off */
++	double        fBrightness;     /* 538: 0..1, 1 = full */
+ 
+ 	bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
+ 	void addClient(IOMobileFramebufferUserClient *client);
+@@ -155,6 +168,9 @@
+ 
+ OSDefineMetaClassAndStructors(AppleCLCD, IOMobileFramebuffer);
+ 
++/* 538/540: the service the idle timer and the brightness selector talk to. */
++static AppleCLCD *sweet_fb_service;
++
+ class IOMobileFramebufferUserClient : public IOUserClient {
+ 	OSDeclareDefaultStructors(IOMobileFramebufferUserClient);
+ 
+@@ -245,6 +261,9 @@
+ #endif
+ 	fOffX = (int32_t)(fLogicalW - fWidth) / 2;
+ 	fOffY = (int32_t)(fLogicalH - fHeight) / 2;
++	fBrightness = 1.0;
++	fPowerOff = false;
++	fFadeStep = 0;
+ 	fLock = IOLockAlloc();
+ 	fClients = OSArray::withCapacity(4);
+ 	fSurface = sweet_surface_create_physical(fPhys, fWidth, fHeight, fRowBytes, SWEET_FB_FORMAT_BGRA);
+@@ -333,6 +352,7 @@
+ #endif
+ 	fVsync->setTimeoutUS(SWEET_FB_VSYNC_US);
+ 
++	sweet_fb_service = this;
+ 	setProperty(kIOUserClientClassKey, "IOMobileFramebufferUserClient");
+ 	setProperty("external", false);
+ 	setProperty("DisplayPipePlaneBaseAlignment", 64ULL, 32);
+@@ -588,12 +608,39 @@
+ 	}
+ }
+ 
++/* 538: scale one BGRA row in place (0..1 brightness as 0..256). */
++static void
++a3xelte_dim_row(uint32_t *pixels, int32_t count, uint32_t scale)
++{
++	for (int32_t i = 0; i < count; i++) {
++		uint32_t px = pixels[i];
++		uint32_t rb = px & 0x00ff00ffu;
++		uint32_t g = px & 0x0000ff00u;
++		rb = ((rb * scale) + 0x00800080u) >> 8;
++		g = ((g * scale) + 0x00008000u) >> 8;
++		pixels[i] = (px & 0xff000000u) | (rb & 0x00ff00ffu) | (g & 0x0000ff00u);
++	}
++}
++
+ uint64_t
+ AppleCLCD::present(const uint8_t *rec)
+ {
+ 	uint32_t mask = get32(rec, 0x104);
+ 	uint64_t copied = 0;
+ 
++	/* 538: brightness rides in the swap record (see the constants above). */
++	if (rec[SWEET_FB_SWAP_BRIGHTNESS_VALID] != 0) {
++		double value;
++		memcpy(&value, rec + SWEET_FB_SWAP_BRIGHTNESS_OFF, sizeof(value));
++		if (value >= 0.0 && value <= 1.0) {
++			fBrightness = value;
++		}
++	}
++	uint32_t dim = (uint32_t)(fBrightness * 256.0 + 0.5);
++	if (dim > 256) {
++		dim = 256;
++	}
++
+ 
+ 	if (!fConsolePaused) {
+ 		int quiet = 0;
+@@ -617,7 +664,7 @@
+ 	 * this boot instead of racing it with CPU writes. */
+ 	if (fGPUUncertain)
+ 		return 0;
+-	if (fGPUCopy && fPhys == 0x67000000ULL &&
++	if (fGPUCopy && dim >= 256 && fPhys == 0x67000000ULL &&
+ 	    fWidth == 720 && fHeight == 1280 && fRowBytes == 2880 &&    /* A3 panel */
+ 	    fOffX == 0 && fOffY == 0 && mask != 0 && mask < 16 &&
+ 	    (mask & (mask - 1)) == 0) {
+@@ -724,9 +771,13 @@
+ 		if (src != 0 && bpe == 4) {
+ 			copied += (uint64_t)w * (uint64_t)h * 4;
+ 			for (int32_t y = 0; y < h; y++) {
+-				memcpy((void *)(fPixels + (uint64_t)(dy + y) * fRowBytes + (uint64_t)dx * 4),
++				uint32_t *dst = (uint32_t *)(fPixels + (uint64_t)(dy + y) * fRowBytes + (uint64_t)dx * 4);
++				memcpy(dst,
+ 				    (const void *)(src + s->offset + (uint64_t)(sy + y) * s->bytesPerRow + (uint64_t)sx * 4),
+ 				    (size_t)w * 4);
++				if (dim < 256) {
++					a3xelte_dim_row(dst, w, dim);
++				}
+ 			}
+ 		}
+ 		s->release();
+@@ -885,6 +936,25 @@
+ 			IOLog("SWEET FB: display %s\n", off ? "off" : "on");
+ 		}
+ 		break;
++	case kSweetFBSPLCSetBrightness:
++		/* 538: _kern_SPLCSetBrightness sends [level, display]. Accept a
++		 * 0..1 factor or a 0..255 level; anything else is treated as full. */
++		if (args->scalarInputCount >= 1) {
++			uint64_t value = args->scalarInput[0];
++			double factor = value <= 1 ? (double)value :
++			    (value <= 255 ? (double)value / 255.0 : 1.0);
++			IOLockLock(fFB->fLock);
++			fFB->fBrightness = factor;
++			IOLockUnlock(fFB->fLock);
++			IOLog("A3XELTE FB: SPLC brightness level %llu -> %llu/1000\n",
++			    (unsigned long long)value,
++			    (unsigned long long)(factor * 1000.0 + 0.5));
++		}
++		break;
++	case kSweetFBSPLCGetBrightness:
++		out[0] = (uint64_t)(fFB->fBrightness * 255.0 + 0.5);
++		outCount = 1;
++		break;
+ 	case kSweetFBSwapWait:
+ 	default:
+ 		break;
+@@ -908,4 +978,30 @@
+ 	}
+ 	return ret;
+ }
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++/*
++ * 540: the idle timer in bsd/dev/a3xelte_idle.c turns the panel off after the
++ * configured inactivity and back on at the next HID event, through the same
++ * fade path as RequestPowerChange(0)/(1).
++ */
++extern "C" void
++a3xelte_fb_set_power(int on)
++{
++	AppleCLCD *fb = sweet_fb_service;
++
++	if (fb == NULL) {
++		return;
++	}
++	IOLockLock(fb->fLock);
++	bool off = on == 0;
++	if (off != fb->fPowerOff) {
++		fb->fPowerOff = off;
++		fb->fFadeStep = 0;
++		fb->fDirty = true;	/* on: present the latest frame again */
++		IOLog("A3XELTE FB: idle display %s\n", off ? "off" : "on");
++	}
++	IOLockUnlock(fb->fLock);
++}
++#endif /* ARM64_BOARD_CONFIG_A5XELTE */
++
+ #endif /* SWEET || A5XELTE */

@@ -1,0 +1,192 @@
+a3xelte: automatic screen timeout (idle screen off, HID wake)
+
+SpringBoard's GlobalBacklightIdleTimer is reset every second on this port
+(oslog shows updateIdleTimerForReason:"IdleTimerReset" plus the backboardd
+attention client reconfigured at the same rate), so the Auto-Lock value never
+expires and the screen stays on. The Settings value is delivered to backboardd,
+not to the kernel, and the kernel has no working idle-sleep root domain.
+
+Add the missing kernel half: bsd/dev/a3xelte_idle.c counts seconds without a
+HID event from the touch screen or the physical keys, and after the timeout
+turns the panel off through AppleCLCD's existing RequestPowerChange fade. The
+next key/touch report turns it back on. The timeout is the writable sysctl
+kern.a3xelte_idle (seconds, default 120, 0 = never; boot arg a3idle=N), so a
+userland job can keep it in sync with the Auto-Lock setting. a3xelte_idle_init
+runs next to the keys/touch drivers in IOFindBSDRoot; the HID entry points call
+a3xelte_idle_activity().
+
+diff --git a/iokit/Kernel/arm/hid/SweetHID.cpp b/iokit/Kernel/arm/hid/SweetHID.cpp
+--- a/iokit/Kernel/arm/hid/SweetHID.cpp
++++ b/iokit/Kernel/arm/hid/SweetHID.cpp
+@@ -30,6 +30,9 @@
+ #include "IOHIDUsageTables.h"
+ 
+ extern "C" uint64_t mach_absolute_time(void);
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++extern "C" void a3xelte_idle_activity(void);	/* 540: idle screen timer */
++#endif
+ 
+ /* One open client: the user client and its event callback. */
+ class IOHIDEventServiceClient : public OSObject {
+@@ -399,6 +402,9 @@
+ void
+ SweetHIDButtons::key(UInt32 usage, bool down)
+ {
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	a3xelte_idle_activity();
++#endif
+ 	IOHIDEvent *event = IOHIDEvent::keyboardEvent(mach_absolute_time(), kHIDPage_Consumer, usage, down);
+ 
+ 	if (event) {
+@@ -475,6 +481,9 @@
+ 	if (finger < 0 || finger >= SWEET_TOUCH_FINGERS) {
+ 		return;
+ 	}
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	a3xelte_idle_activity();
++#endif
+ 	x = x < 0 ? 0 : (x >= fLogicalW ? fLogicalW - 1 : x);
+ 	y = y < 0 ? 0 : (y >= fLogicalH ? fLogicalH - 1 : y);
+ 
+
+diff --git a/bsd/conf/files b/bsd/conf/files
+--- a/bsd/conf/files
++++ b/bsd/conf/files
+@@ -110,6 +110,7 @@
+ bsd/dev/a3xelte_charger.c		standard
+ bsd/dev/a3xelte_thermal.c		standard
+ bsd/dev/a5xelte_keys.c			standard
++bsd/dev/a3xelte_idle.c			standard
+ bsd/dev/a3xelte_touch.c			standard
+ bsd/dev/a3xelte_wifi.c			standard
+ bsd/dev/a3xelte_usb.c			standard
+
+diff --git a/iokit/bsddev/IOKitBSDInit.cpp b/iokit/bsddev/IOKitBSDInit.cpp
+--- a/iokit/bsddev/IOKitBSDInit.cpp
++++ b/iokit/bsddev/IOKitBSDInit.cpp
+@@ -71,6 +71,7 @@
+ extern void a5xelte_emmc_probe(void);
+ extern void a5xelte_keys_init(void);
+ extern void a3xelte_touch_init(void);
++extern void a3xelte_idle_init(void);
+ #endif
+ 
+ #define ROUNDUP(a, b) (((a) + ((b) - 1)) & (~((b) - 1)))
+@@ -779,6 +780,7 @@
+ 	}
+ 	a5xelte_keys_init();
+ 	a3xelte_touch_init();
++	a3xelte_idle_init();
+ 	{
+ 	extern void a3xelte_wifi_init(void);
+ 	a3xelte_wifi_init();
+
+diff --git a/bsd/dev/a3xelte_idle.c b/bsd/dev/a3xelte_idle.c
+new file mode 100644
+--- /dev/null
++++ b/bsd/dev/a3xelte_idle.c
+@@ -0,0 +1,104 @@
++/*
++ * 540: automatic screen timeout.
++ *
++ * iOS's own idle timer never expires on this port (SpringBoard's
++ * GlobalBacklightIdleTimer is reset every second and the Settings value is
++ * only delivered to backboardd), so the kernel provides the missing half:
++ * after N seconds without a HID event from the touch screen or the physical
++ * keys, the panel is turned off through the same fade path as
++ * RequestPowerChange(0); the next touch or key press turns it back on.
++ *
++ * The timeout is kern.a3xelte_idle (root, RW) and is read once per second,
++ * so a userland job can keep it in sync with the Auto-Lock setting:
++ *   sysctl -w kern.a3xelte_idle=<seconds>     (0 = never)
++ * Boot argument a3idle=N overrides the default at init.
++ */
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++#include <sys/param.h>
++#include <sys/systm.h>
++#include <sys/sysctl.h>
++#include <kern/clock.h>
++#include <kern/thread.h>
++#include <kern/sched_prim.h>
++#include <pexpert/pexpert.h>
++
++extern void a3xelte_fb_set_power(int on);
++
++int a3xelte_idle_seconds = 120;
++SYSCTL_INT(_kern, OID_AUTO, a3xelte_idle, CTLFLAG_RW,
++    &a3xelte_idle_seconds, 0,
++    "A3XELTE: turn the screen off after N idle seconds (0 = never)");
++
++static volatile uint32_t a3xelte_idle_seq;
++static volatile int a3xelte_idle_forced_off;
++static int a3xelte_idle_wait;
++static bool a3xelte_idle_started;
++
++/* Called from the HID paths for every key and touch report. */
++void
++a3xelte_idle_activity(void)
++{
++	__sync_fetch_and_add(&a3xelte_idle_seq, 1);
++	if (a3xelte_idle_forced_off) {
++		a3xelte_idle_forced_off = 0;
++		a3xelte_fb_set_power(1);
++	}
++}
++
++static void
++a3xelte_idle_thread(void *arg, wait_result_t result)
++{
++	uint32_t seen = a3xelte_idle_seq;
++	unsigned idle = 0;
++	(void)arg;
++	(void)result;
++	for (;;) {
++		uint64_t deadline;
++		uint32_t seq = a3xelte_idle_seq;
++		int limit = a3xelte_idle_seconds;
++
++		if (seq != seen) {
++			seen = seq;
++			idle = 0;
++		} else if (idle < 24 * 3600) {
++			idle++;
++		}
++		if (limit > 0 && (int)idle >= limit && !a3xelte_idle_forced_off) {
++			a3xelte_idle_forced_off = 1;
++			a3xelte_fb_set_power(0);
++			printf("A3XELTE IDLE: screen off after %d s\n", limit);
++		} else if (limit == 0 && a3xelte_idle_forced_off) {
++			a3xelte_idle_forced_off = 0;
++			a3xelte_fb_set_power(1);
++		}
++		clock_interval_to_deadline(1, NSEC_PER_SEC, &deadline);
++		(void)assert_wait_deadline(&a3xelte_idle_wait, THREAD_INTERRUPTIBLE, deadline);
++		thread_block(THREAD_CONTINUE_NULL);
++	}
++}
++
++void
++a3xelte_idle_init(void)
++{
++	thread_t thread;
++	kern_return_t kr;
++
++	if (a3xelte_idle_started) {
++		return;
++	}
++	a3xelte_idle_started = true;
++	(void)PE_parse_boot_argn("a3idle", &a3xelte_idle_seconds,
++	    sizeof(a3xelte_idle_seconds));
++	if (a3xelte_idle_seconds < 0) {
++		a3xelte_idle_seconds = 0;
++	}
++	printf("A3XELTE IDLE: screen off after %d idle seconds"
++	    " (kern.a3xelte_idle, 0 = never)\n", a3xelte_idle_seconds);
++	kr = kernel_thread_start(a3xelte_idle_thread, NULL, &thread);
++	if (kr == KERN_SUCCESS) {
++		thread_deallocate(thread);
++	} else {
++		printf("A3XELTE IDLE: thread start failed %d\n", kr);
++	}
++}
++#endif
