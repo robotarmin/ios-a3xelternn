@@ -43,7 +43,11 @@ fi
 [[ -s $pubkey ]] || { echo "no authorized_keys source: $pubkey" >&2; exit 1; }
 
 install_into() {  # install_into MOUNTPOINT
-	local m=$1 f
+	local m=$1 f flags
+	flags="-e -K 30"
+	if [ -s "$stage/sshd-flags" ]; then
+		flags=$(cat "$stage/sshd-flags")
+	fi
 	# Dropbear and its host keys (generated offline on the macOS runner).
 	install -d -m 0755 "$m/usr/local/bin" "$m/private/etc/dropbear" \
 		"$m/private/var/log" "$m/private/var/run"
@@ -142,94 +146,62 @@ FALLBACK
 	grep -qx '/bin/dash' "$m/private/etc/shells" || echo '/bin/dash' >> "$m/private/etc/shells"
 	chmod 0644 "$m/private/etc/shells"
 
-	# launchd job: foreground dropbear, stderr into the iOS log file.
-	cat > "$m/System/Library/LaunchDaemons/com.a3xelte.sshd.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>Label</key>
-	<string>com.a3xelte.sshd</string>
-	<key>ProgramArguments</key>
-	<array>
-		<string>/bin/dash</string>
-		<string>-c</string>
-		<string>exec /usr/local/bin/dropbear -F -E -e -s -g -K 30 -r /private/etc/dropbear/dropbear_ed25519_host_key -r /private/etc/dropbear/dropbear_rsa_host_key -p 0.0.0.0:22 &gt;&gt; /private/var/log/dropbear.log 2&gt;&amp;1</string>
-	</array>
-	<key>UserName</key>
-	<string>root</string>
-	<key>RunAtLoad</key>
-	<true/>
-	<key>KeepAlive</key>
-	<true/>
-	<key>StandardOutPath</key>
-	<string>/private/var/log/dropbear.log</string>
-	<key>StandardErrorPath</key>
-	<string>/private/var/log/dropbear.log</string>
-	<key>EnvironmentVariables</key>
-	<dict>
-		<key>EDITOR</key>
-		<string>nano</string>
-		<key>TERM</key>
-		<string>xterm-256color</string>
-		<key>PATH</key>
-		<string>/bin:/usr/bin:/usr/sbin:/usr/local/bin</string>
-	</dict>
-</dict>
-</plist>
-PLIST
-	chmod 0644 "$m/System/Library/LaunchDaemons/com.a3xelte.sshd.plist"
-
-	# Static-IP fallback job (RunAtLoad; the script waits for en0 then checks DHCP).
-	cat > "$m/System/Library/LaunchDaemons/com.a3xelte.netfallback.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?>
-<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<plist version="1.0">
-<dict>
-	<key>Label</key>
-	<string>com.a3xelte.netfallback</string>
-	<key>ProgramArguments</key>
-	<array>
-		<string>/bin/sh</string>
-		<string>/usr/local/bin/en0-fallback.sh</string>
-	</array>
-	<key>UserName</key>
-	<string>root</string>
-	<key>RunAtLoad</key>
-	<true/>
-	<key>KeepAlive</key>
-	<false/>
-	<key>StandardOutPath</key>
-	<string>/private/var/log/netfallback.log</string>
-	<key>StandardErrorPath</key>
-	<string>/private/var/log/netfallback.log</string>
-</dict>
-</plist>
-PLIST
-	chmod 0644 "$m/System/Library/LaunchDaemons/com.a3xelte.netfallback.plist"
+	# launchd jobs: foreground dropbear (key-only) and the DHCP fallback.
+	python3 -I - "$m" "$flags" <<'PY'
+import os, plistlib, sys
+m, flags = sys.argv[1], sys.argv[2].split()
+daemons = os.path.join(m, "System/Library/LaunchDaemons")
+cmd = ("exec /usr/local/bin/dropbear -F -E " + " ".join(flags) +
+       " -r /private/etc/dropbear/dropbear_ed25519_host_key"
+       " -r /private/etc/dropbear/dropbear_rsa_host_key"
+       " -p 0.0.0.0:22 >> /private/var/log/dropbear.log 2>&1")
+sshd = {
+    "Label": "com.a3xelte.sshd",
+    "ProgramArguments": ["/bin/dash", "-c", cmd],
+    "UserName": "root", "RunAtLoad": True, "KeepAlive": True,
+    "StandardOutPath": "/private/var/log/dropbear.log",
+    "StandardErrorPath": "/private/var/log/dropbear.log",
+    "EnvironmentVariables": {
+        "EDITOR": "nano", "TERM": "xterm-256color",
+        "PATH": "/bin:/usr/bin:/usr/sbin:/usr/local/bin",
+    },
+}
+net = {
+    "Label": "com.a3xelte.netfallback",
+    "ProgramArguments": ["/bin/sh", "/usr/local/bin/en0-fallback.sh"],
+    "UserName": "root", "RunAtLoad": True, "KeepAlive": False,
+    "StandardOutPath": "/private/var/log/netfallback.log",
+    "StandardErrorPath": "/private/var/log/netfallback.log",
+}
+for name, job in (("com.a3xelte.sshd.plist", sshd),
+                  ("com.a3xelte.netfallback.plist", net)):
+    with open(os.path.join(daemons, name), "wb") as f:
+        plistlib.dump(job, f, fmt=plistlib.FMT_XML)
+print("wrote sshd and netfallback LaunchDaemons")
+PY
+	chmod 0644 "$m/System/Library/LaunchDaemons/com.a3xelte.sshd.plist" \
+		"$m/System/Library/LaunchDaemons/com.a3xelte.netfallback.plist"
 
 	# iOS launchd boots from the cached System/Library/xpc/launchd.plist; a
-	# plist that is only added to LaunchDaemons/ is not scheduled (the cache
-	# keys are the plist paths, the values the job dictionaries).
+	# plist that is only added to LaunchDaemons/ is not scheduled.
 	if [[ -f $m/System/Library/xpc/launchd.plist ]]; then
-		python3 -I - "$m/System/Library/xpc/launchd.plist" <<'PY'
+		python3 -I - "$m/System/Library/xpc/launchd.plist" "$flags" <<'PY'
 import plistlib, sys
-path = sys.argv[1]
+path, flags = sys.argv[1], sys.argv[2].split()
 with open(path, 'rb') as f:
     p = plistlib.load(f)
-sshd = ['/bin/dash', '-c',
-        'exec /usr/local/bin/dropbear -F -E -e -s -g -K 30 '
-        '-r /private/etc/dropbear/dropbear_ed25519_host_key '
-        '-r /private/etc/dropbear/dropbear_rsa_host_key '
-        '-p 0.0.0.0:22 >> /private/var/log/dropbear.log 2>&1']
+cmd = ("exec /usr/local/bin/dropbear -F -E " + " ".join(flags) +
+       " -r /private/etc/dropbear/dropbear_ed25519_host_key"
+       " -r /private/etc/dropbear/dropbear_rsa_host_key"
+       " -p 0.0.0.0:22 >> /private/var/log/dropbear.log 2>&1")
 jobs = {
     '/System/Library/LaunchDaemons/com.a3xelte.sshd.plist': {
-        'Label': 'com.a3xelte.sshd', 'ProgramArguments': sshd,
+        'Label': 'com.a3xelte.sshd', 'ProgramArguments': ['/bin/dash', '-c', cmd],
         'UserName': 'root', 'RunAtLoad': True, 'KeepAlive': True,
-        'EnvironmentVariables': {'EDITOR': 'nano', 'TERM': 'xterm-256color',
-                                 'PATH': '/bin:/usr/bin:/usr/sbin:/usr/local/bin'},
         'StandardOutPath': '/private/var/log/dropbear.log',
         'StandardErrorPath': '/private/var/log/dropbear.log',
+        'EnvironmentVariables': {'EDITOR': 'nano', 'TERM': 'xterm-256color',
+                                 'PATH': '/bin:/usr/bin:/usr/sbin:/usr/local/bin'},
     },
     '/System/Library/LaunchDaemons/com.a3xelte.netfallback.plist': {
         'Label': 'com.a3xelte.netfallback',
@@ -242,7 +214,7 @@ jobs = {
 p.setdefault('LaunchDaemons', {}).update(jobs)
 with open(path, 'wb') as f:
     plistlib.dump(p, f, fmt=plistlib.FMT_BINARY)
-print('added com.a3xelte.sshd and com.a3xelte.netfallback to the launchd cache')
+print('added sshd and netfallback to the launchd cache')
 PY
 		chmod 0644 "$m/System/Library/xpc/launchd.plist"
 	fi

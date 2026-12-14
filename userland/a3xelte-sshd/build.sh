@@ -80,6 +80,8 @@ make -j"$(sysctl -n hw.ncpu)" PROGRAMS="dropbear dropbearkey scp"
 install -m 0755 dropbear "$out/usr/local/bin/dropbear"
 install -m 0755 dropbearkey "$out/usr/local/bin/dropbearkey"
 install -m 0755 scp "$out/usr/local/bin/dropbear-scp"
+# The injector uses these flags only with this (password-auth-compiled) dropbear.
+printf '%s\n' '-e -s -g -K 30' > "$out/sshd-flags"
 
 # Host keys are generated once, offline, by a native build of dropbearkey so
 # the phone never blocks on entropy during the first boot (no shell there).
