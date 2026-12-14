@@ -54,7 +54,7 @@ patch -p1 < "$here/dropbear-pty-bidir.patch"
 cat > localoptions.h <<'EOF'
 /* A3XELTE iOS: key-only root logins; the image ships dash as /bin/sh. */
 #define DROPBEAR_SVR_PUBKEY_AUTH 1
-#define DROPBEAR_SVR_PASSWORD_AUTH 1   /* -s -g in the plist disable it again */
+#define DROPBEAR_SVR_PASSWORD_AUTH 0
 #define DEFAULT_PATH "/bin:/usr/bin:/usr/sbin:/usr/local/bin"
 /* Configure skips the /dev/ptmx file check when cross compiling, which left
  * dropbear on the legacy /dev/ptyXX path (EAGAIN on this devfs).  The iOS
@@ -76,12 +76,9 @@ ac_cv_type_socklen_t=yes ./configure \
 		grep -n -B3 -A25 -E 'uid_t|socklen_t' config.log | head -160 >&2
 		exit 1
 	}
-make -j"$(sysctl -n hw.ncpu)" PROGRAMS="dropbear dropbearkey scp"
+make -j"$(sysctl -n hw.ncpu)" PROGRAMS="dropbear dropbearkey"
 install -m 0755 dropbear "$out/usr/local/bin/dropbear"
 install -m 0755 dropbearkey "$out/usr/local/bin/dropbearkey"
-install -m 0755 scp "$out/usr/local/bin/dropbear-scp"
-# The injector uses these flags only with this (password-auth-compiled) dropbear.
-printf '%s\n' '-e -s -g -K 30' > "$out/sshd-flags"
 
 # Host keys are generated once, offline, by a native build of dropbearkey so
 # the phone never blocks on entropy during the first boot (no shell there).

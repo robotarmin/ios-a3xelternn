@@ -21,9 +21,9 @@ the WPA2 network a lease** and the data path works.
 CI run **49172007722**; sources `userland/a3xelte-sshd/`, workflow `.github/workflows/sshd.yml`,
 installer `tools/a3xelte-ios-sshd-inject.sh`. Host keys are the phone's own and the injector
 keeps existing keys (`A3_SSHD_HOSTKEYS` seeds a fresh image); `known_hosts` has
-`SHA256:xgbfoJeoI9oivmcGSRzwe2iOmqNw8uKGvrsT7rbAHeY`. Images: `out/a4/ios-root.img`
-sha256 `e7293cde…`, `out/a4/userdata-boot27.img` sha256 `1bc42f9f…` (final userland + live host
-keys); `out/a4/userdata-sshd-after2-stale.img` predates the pty fixes, do not push it.
+`SHA256:xgbfoJeoI9oivmcGSRzwe2iOmqNw8uKGvrsT7rbAHeY`. Images: `out/a4/ios-root.img` sha256 `35f0f90b…`, `out/a4/userdata-boot27.img` sha256
+`53605bf4…` (SSH userland + Procursus management overlay); `out/a4/userdata-sshd-after2-stale.img`
+predates the pty fixes, do not push it.
 Details: `dev/a3xelte-sshd.md`.
 
 **Service pass:** 90 launchd jobs disabled (`launchctl disable system/<label>`, persisted in
@@ -639,64 +639,36 @@ heat rather than raising the frame rate.  Kept: launchd/SpringBoard/backboardd/r
 logd/notifyd/configd/wifid/mDNSResponder/lockdownd/keybagd/securityd/installd/containermanagerd/
 lsd/cfprefsd/mediaserverd, accessibility/HID/touch, Bluetooth and FairPlay.
 
-## Management environment (2026-12-14, in progress)
+## Management environment (2026-12-14, owner kept the current Dropbear)
 
 **Already working:** PTY (`/dev/ptmx` + `/dev/ttysNNN`, interactive SSH), dash, the 11 minutils,
-dropbear host-key login. The kernel needs no PTMX change; `sysctl -w` also works on the
+dropbear host-key login. No PTMX kernel change is needed. `sysctl -w` also works on the
 DEVELOPMENT kernel without stripping `CTLFLAG_LOCKED` (`net.inet.ip.ttl: 64 -> 64` verified).
 
-**Procursus rootful overlay** (`userland/a3xelte-sshd/procursus-*`, rootful iOS 14/1700):
-nano 7.2, less 643, tar/grep/sed/find/du/chown/sleep, plutil, uicache, uidisplay, uishoot,
-sysctl, ifconfig/ipconfig/route/ping/nc, top, oslog, sftp-server, OpenSSH scp/sftp, and
-xterm-256color, with their non-system dylibs. Copied to the live phone and tested:
-`scp -O`, SFTP `scp`, and `sftp put` all work; `nano`/`less`/`top`/`uicache`/`ifconfig`/
-`ipconfig`/`ping`/`nc`/`sysctl` work; `plutil` is the libplist syntax (not Apple's `-p`).
-`sbreload` from uikittools lacks the launchd stop entitlement (`Error stopping service: 144`),
-so `/usr/bin/sbreload` is a wrapper: `killall -TERM SpringBoard` (launchd restarts it; PID
-changed on test). The static fallback script `en0-fallback.sh` is installed and tested (exits
-when DHCP has 192.168.0.37).
-
-**Pending:**
-- The Intel `sshd` CI run (49360616939) has been queued for over an hour; the final artifact
-  (dropbear built with password auth so the requested `-s -g` flags exist, `-K 30`, `scp`) is
-  therefore **not built**. The live phone still runs the previous dropbear and old plist; do not
-  install the new `-s -g` plist until that binary exists.
-- The image injector now copies the Procursus overlay, writes `/private/var/root/.profile`,
-  adds `com.a3xelte.netfallback`, and uses `-e -s -g -K 30`; `out/a4/ios-root.img` and
-  `userdata-boot27.img` have **not** been re-injected with it yet.
-- **60 Hz:** patch `526` now defaults to 60; `out/b59/boot-a2-xnu.img` was built with
-  `a3fb_cahz=60` (sha256 `7c796f62…`) but **not flashed**. BOOT p10 needs TWRP.
-- Some Procursus `/usr/lib` dylibs are iOS system libraries (`libutil`, `libz`, `libiconv`,
-  `libc++`, `libobjc`, `libMobileGestalt`, …); `verify_macho.py --allow-system` whitelists them.
-
-## Management environment result (2026-12-14)
-
-**Live phone tests (SSH, no reboot):** Procursus `nano 7.2`, `less 643`, `top`, `plutil`
-(libplist syntax), `uicache -l` (148 apps), `uidisplay`/`uishoot` usage, `ifconfig en0`,
-`ipconfig`, `ping 192.168.0.1`, `nc -z`, `find`/`grep`/`sed`/`tar`/`du`/`chown`/`sleep`;
-`scp -O`, SFTP `scp`, and `sftp put` all work through Dropbear + OpenSSH `sftp-server`.
-`sysctl -w net.inet.ip.ttl=64` wrote (`64 -> 64`), so the DEVELOPMENT kernel needs **no**
-`CTLFLAG_LOCKED` stripping; PTY/`/dev/ptmx` already works, so no PTMX kernel change either.
+**Procursus rootful overlay** (`userland/a3xelte-sshd/procursus-*`, iOS 14/1700): nano 7.2,
+less 643, tar/grep/sed/find/du/chown/sleep, plutil, uicache, uidisplay, uishoot, sysctl,
+ifconfig/ipconfig/route/ping/nc, top, oslog, sftp-server, OpenSSH scp/sftp, xterm-256color, and
+their non-system dylibs. Live-tested: `scp -O`, SFTP `scp`, `sftp put`; `nano`/`less`/`top`/
+`plutil`/`uicache`/`ifconfig`/`ipconfig`/`ping`/`nc`/`sysctl`; `plutil` uses libplist syntax.
 `/usr/bin/sbreload` is the wrapper `killall -TERM SpringBoard` (the Procursus binary lacks the
-launchd stop entitlement); SpringBoard restarted (PID changed). `en0-fallback.sh` runs and leaves
-the DHCP address 192.168.0.37 alone.
+launchd stop entitlement; launchd restarts SpringBoard; PID changed).
 
-**Images completed on the PC:**
-- `out/a4/ios-root.img` sha256 `bf3a4f2a459f6a3ae0b25a17841429420c7a3afc15a51bd15e648bc835813a42`
-- `out/a4/userdata-boot27.img` sha256 `11097c9b777fdb88637b68036b2619fb52042a331e863ecce8b3a5820bbead19`
-Both contain the Procursus tools + `usr/lib` dylibs, `/usr/libexec/sftp-server`, terminfo,
-`/private/var/root/.profile`, `en0-fallback.sh`, the `sbreload` wrapper, `com.a3xelte.sshd`
-(with `-e -K 30` and `-p 0.0.0.0:22`) and `com.a3xelte.netfallback` in the launchd cache.
-They use the known-good key-only dropbear: `-s -g` are omitted because that binary has
-`DROPBEAR_SVR_PASSWORD_AUTH=0` and rejects them. The source build now enables password auth so a
-future artifact can take `-e -s -g -K 30`; the injector automatically prefers
-`stage/sshd-flags` when present.
+**Owner decision:** the static-IP fallback and the new Dropbear build are dropped — the current
+key-only Dropbear works. `-s -g`, `-K 30`, `scp` (Dropbear client), `com.a3xelte.netfallback`
+and `en0-fallback.sh` are removed from the injector/build. The queued Intel `sshd` run was
+abandoned (completed failure); no Apple-silicon runner was used and no new CI run is planned.
 
-**60 Hz:** `xnu/a3xelte/526-...` now defaults to 60 Hz; `out/b59/boot-a2-xnu.img`
-sha256 `7c796f62a0451ffebb3ded202ce6e3d4a11775187e3eed7de0d2f2470f164f96` is the boot 58 kernel
-with `a3fb_cahz=60` added. **Not flashed** (needs TWRP / BOOT p10). After flashing, expect
-`A3XELTE FB: ... CoreAnimation told 60 Hz` in the ring.
+**Images (re-injected, current Dropbear):**
+- `out/a4/ios-root.img` sha256 `35f0f90b6be12924cd31877244bdf6cb41546e4999203865af3d2ed5e87e03b0`
+- `out/a4/userdata-boot27.img` sha256 `53605bf450e75a2b02b69a8afe72708e072eb73b43a7e9bf66dd440d10e1d2f7`
+They contain the Procursus tools + dylibs, `/usr/libexec/sftp-server`, terminfo,
+`/private/var/root/.profile`, the `sbreload` wrapper, and `com.a3xelte.sshd` with
+`-F -E -r … -p 0.0.0.0:22` (no netfallback, no fallback script).
 
-**Still queued:** Intel `sshd` run 49360616939 (no Apple-silicon runner). When it completes, the
-new dropbear (`scp` client, password auth compiled, `-s -g` valid) can be re-injected; the
-current images already work key-only with OpenSSH `scp`/SFTP.
+**60 Hz:** `xnu/a3xelte/526-...` defaults to 60; `out/b59/boot-a2-xnu.img` sha256
+`7c796f62a0451ffebb3ded202ce6e3d4a11775187e3eed7de0d2f2470f164f96` = boot 58 kernel +
+`a3fb_cahz=60`. **Not flashed** (needs TWRP / BOOT p10); after flashing expect
+`A3XELTE FB: ... CoreAnimation told 60 Hz`.
+
+Last live-phone check ended `No route to host` at 192.168.0.37 (after the tool tests); the live
+`en0-fallback.sh` removal could not run, but no launchd job uses it.
