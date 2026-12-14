@@ -665,10 +665,19 @@ They contain the Procursus tools + dylibs, `/usr/libexec/sftp-server`, terminfo,
 `/private/var/root/.profile`, the `sbreload` wrapper, and `com.a3xelte.sshd` with
 `-F -E -r … -p 0.0.0.0:22` (no netfallback, no fallback script).
 
-**60 Hz:** `xnu/a3xelte/526-...` defaults to 60; `out/b59/boot-a2-xnu.img` sha256
-`7c796f62a0451ffebb3ded202ce6e3d4a11775187e3eed7de0d2f2470f164f96` = boot 58 kernel +
-`a3fb_cahz=60`. **Not flashed** (needs TWRP / BOOT p10); after flashing expect
-`A3XELTE FB: ... CoreAnimation told 60 Hz`.
+**60 Hz + logging (flashed 2026-12-14):** `xnu/a3xelte/526-...` defaults to 60. The final
+BOOT is `out/b60/boot-a2-xnu.img` sha256
+`31d53c362f948a41f7b671fb37fcdf9e2071f48884e1f226ca86f910b579e138` = boot 58 kernel +
+`a3fb_cahz=60` and **`a5log` removed**. BOOT p10 written from TWRP and read back with that hash.
+After boot, `kern.bootargs` has `a3fb_cahz=60` and no `a5log`; `ioreg` reports
+`IOMFBDisplayRefresh` with `displayMinRefreshInterval` = `displayMaxRefreshInterval` = `71582788`
+(2^32/60 = 60 Hz). The b59 image (`7c796f62…`) is superseded.
 
-Last live-phone check ended `No route to host` at 192.168.0.37 (after the tool tests); the live
-`en0-fallback.sh` removal could not run, but no launchd job uses it.
+**Logging:** only the kernel console ring (`a5log`) is off, so the kernel no longer writes console
+lines to SYSTEM p20. `logd` is kept (unified logs, crash `.ips`, `oslog`, SystemAppMigrator
+diagnostics); after boot `logd` was the only logging daemon (2.2 %), `logd_helper`/`syslogd`/
+`aslmanager`/`diagnosticd` were not running. No logging daemons were disabled.
+
+**Live phone:** SSH is back at 192.168.0.37; `en0-fallback.sh` was removed (no job ever existed);
+the 90 service disables and the management tools remain. The PC images do not carry the 90
+service disables (reapply with `tools/a3xelte-ios-services.sh disable` after a flash).
