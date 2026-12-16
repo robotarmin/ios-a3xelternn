@@ -160,8 +160,9 @@ never touches the iOS root); the original image is in `backups/20261208-210456/R
 
 ## Current state (2026-12-16)
 
-**Phone:** boot 61 on BOOT p10 (`out/b61/boot-a2-xnu.img` sha256 `6b3cca86…`, kernel run
-49403907828, kernel `f3d5bc86…`), USERDATA = `userdata-boot27.img` + live changes over SSH:
+**Phone:** boot 62 on BOOT p10 (`out/b62/boot-a2-xnu.img` sha256 `dc3e8dc2…`, kernel run
+49833168838 = commit e44fb74 with 541-543, kernel `e28725c7…`; cmdline of boot 61 + `a3usb=1 a5log=1
+a3wdt_max=600`; live log `hwlogs/live-b62-20261216-203234.txt`, local), USERDATA = `userdata-boot27.img` + live changes over SSH:
 Accessibility prefs; the 90-service disable pass **is** active (`launchctl print-disabled system`),
 except `com.apple.CommCenter` (re-enabled); `com.apple.CommCenter-noncellular` added to
 `/System/Library/xpc/launchd.plist` (old copy: `launchd.plist.pre-commcenter`); `com.a3xelte.idle`
@@ -184,33 +185,27 @@ disabled and `kern.a3xelte_idle=0` (2026-12-16).
   charger/fuel gauge (the battery charged over USB in boots 54/56).
 
 **Not working / open:**
-1. **Brightness (patch 542, not built yet).** Root cause found in CoreBrightness: it only drives
-   a display with an `AppleARMBacklight` service (`backlight-control` = true) and reads
-   `IODisplayParameters.brightness {min,max,value}`; the legacy write sets `brightness` and
-   `backlight-level` (min..max) with `IORegistryEntrySetCFProperties`. 542 publishes that service
-   and dims in hardware through the panel's AID/AOR register (B1h, Samsung `s6e3aa2_a3xe` driver),
-   software scale only below AOR 782. `A3_AOR_LINES` (1300) is a guess. 538's swap-record path is
-   dead. Check: `sysctl kern.a3xelte_fbstat` (bl_sets, aor, dsi_errors) while moving the slider.
-   Next step if AOR dimming looks wrong: full gamma tables (MTP C8h + dynamic AID).
-2. **Screen off = panel sleep (patch 542, not built yet).** RequestPowerChange(0) sends DCS
-   28h/10h with DECON's trigger stopped; on sends 11h, AOR, 35h, then 29h after 120 ms and reads
-   RDDPM (`dpm` in fbstat, 0x9c expected). Vsync drops to 4 Hz while off. Unverified: that the
-   panel wakes without a full init (fallback boot-arg `a3panel_sleep=0`), and that the
-   TRIGCON/VIDCON1 pause works while DECON runs. 540 now defaults to 0 s and only sets
-   `forced_off` when it really turned the panel off; 540 (b) (wake event delivered to iOS) only
-   matters if someone turns the kernel timer back on. No CPU suspend: the system never sleeps.
+1. **Brightness (542, works on hardware, boot 62; fix not built).** CoreBrightness drives
+   `AppleARMBacklight` (log: `set FadePeriod brightness backlight-level -> 403`, then 870 writes
+   while the owner moved the slider, `dsi_errors=0`), and the AOR (B1h) changes on the panel.
+   Bug found in boot 62: `A3_AOR_LINES` 1300 was wrong. Samsung's AOR_TABLE gives light ~
+   0.092 x (804 - AOR) from 2 nits (AOR 782) to 72 nits (AOR 24), so 792 lines (fixed in the
+   patch, not built). With 1300, iOS's default 403/4096 gave AOR 782 (2.8 % light) plus a 62/256
+   software scale: "barely visible" (owner). Live workaround until the fix is built:
+   `sysctl -w kern.a3xelte_dim=256` (RAM only); with it the owner reports the screen is fine.
+   Software scale below the AOR floor is linear on gamma-encoded pixels (too dark; minor now).
+2. **Screen off = panel sleep (542, works on hardware, boot 62).** Auto-Lock faded 403 -> 21 -> 0,
+   `PANEL: sleep in`, power key -> `sleep out`, picture back without a full init (owner saw it).
+   RDDPM read-back returns 0xffffffff (`dpm`): the DSI read path does not work; cosmetic.
 3. Control Center blur: Reduce Transparency set via `axset` (probe reads 1); owner has not
    confirmed the blur is gone. Control Center layout "not fully full screen".
 4. USB CDC-ECM is raw frames only (live log), no ifnet; SSH is Wi-Fi only.
 5. No cellular, sound, camera, Bluetooth, GPS; no Metal on `main` (the Metal line is branch `metal`).
 6. The service pass disables `chronod` (widgets can be added but no longer refresh; re-enable it
    if wanted). `suggestd` (QuickType, ~12 % CPU while typing) is still on: an easy extra disable.
-7. **Boot screen (patch 543 + loader, not built yet).** Apple logo from the loader to the lock
-   screen, no kernel text. Open: the logo fades to dark mid-boot. boot 57's log has backboardd
-   sending RequestPowerChange(0) after its boot-UI frames and (1) later; SpringBoard seems to
-   start with the backlight off. Capture a cold boot's SpringBoard/backboardd oslog in boot 62 to
-   find who turns it off before fixing it.
+7. **Boot screen (543 + loader, in boot 62).** Scanout switch logged (`scanout 0x67400000 ->
+   0x67000000`) right after iOS's first `display on`; no `display off` before it in boot 62's log.
+   Owner report on the logo (fade or not) still needed.
 
-**Next boot (boot 62), one CI run:** 541 (fixed) + 542 + 543, cmdline of boot 61 plus `a3usb=1
-a3wdt_max=600`. Then over SSH: fbstat before/after the slider, Auto-Lock to panel sleep and wake
-(`dpm`), owner's screen report.
+**Next boot (boot 63), one CI run (ask first):** 542 with `A3_AOR_LINES` 792; check that the
+default brightness is readable without `kern.a3xelte_dim`, and the owner's boot-screen report.

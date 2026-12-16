@@ -133,7 +133,7 @@ turned the panel off (not after a power-key sleep).
 +#define A3_DECON_TRIGCON        0x06b0U
 +#define A3_AOR_MIN              12      /* AOR_TABLE[255] */
 +#define A3_AOR_MAX              782     /* AOR_TABLE[0], 2 nits */
-+#define A3_AOR_LINES            1300    /* guess: AOR units per frame */
++#define A3_AOR_LINES            792     /* AOR_TABLE 2..72 nits: light ~ (804 - AOR) */
 +#define A3_BL_MAX               4096
 +
 +class AppleARMBacklight : public IOService {
