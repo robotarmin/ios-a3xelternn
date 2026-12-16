@@ -68,7 +68,7 @@ image hashes, what was observed. Replace superseded text instead of appending a 
 | `tools/a3xelte-build-a2.sh` | Loader + ADT (`mkadt_a3xelte.py`) + payload (`mkpayload.py`) -> `boot-a2-xnu.img` |
 | `tools/mkiosroot.sh`, `tools/a3xelte-a4-root.sh` | IPSW -> HFS+ root image; A3 root tweaks, optional SSH |
 | `userland/a3xelte-sshd/`, `.github/workflows/sshd.yml` | Dropbear/dash/minutils/Procursus overlay; `axset`/`axprobe` |
-| `tools/a3xelte-ios-sshd-inject.sh` | Installs the SSH userland + `com.a3xelte.sshd` and `com.a3xelte.idle` jobs into an image |
+| `tools/a3xelte-ios-sshd-inject.sh` | Installs the SSH userland + the `com.a3xelte.sshd` job into an image (removes the retired `com.a3xelte.idle`) |
 | `tools/a3xelte-ios-services.sh` + `...-disabled-services.txt` | Disable/enable the 90 unused launchd jobs over SSH |
 | `tools/a3xelte-usblog.sh`, `tools/a5xelte-log.py` | Live USB console; SYSTEM-ring decoder |
 | `tools/a3xelte-flash-*-twrp.sh`, `tools/a3xelte-{pull,push}-userdata.py` | Writes/reads through TWRP |
@@ -156,8 +156,11 @@ never touches the iOS root); the original image is in `backups/20261208-210456/R
 ## Current state (2026-12-16)
 
 **Phone:** boot 61 on BOOT p10 (`out/b61/boot-a2-xnu.img` sha256 `6b3cca86…`, kernel run
-49403907828, kernel `f3d5bc86…`), USERDATA = `userdata-boot27.img` + live changes over SSH (idle
-sync job, Accessibility prefs). The 90 service disables are **not** active on this USERDATA.
+49403907828, kernel `f3d5bc86…`), USERDATA = `userdata-boot27.img` + live changes over SSH:
+Accessibility prefs; the 90-service disable pass **is** active (`launchctl print-disabled system`),
+except `com.apple.CommCenter` (re-enabled); `com.apple.CommCenter-noncellular` added to
+`/System/Library/xpc/launchd.plist` (old copy: `launchd.plist.pre-commcenter`); `com.a3xelte.idle`
+disabled and `kern.a3xelte_idle=0` (2026-12-16).
 
 **Works on hardware** (logs in `hwlogs/` or the live captures kept locally):
 - Boot to lock and home screen; touch, all four keys; 32 stock apps installed (clonefile fallback,
@@ -167,29 +170,30 @@ sync job, Accessibility prefs). The 90 service disables are **not** active on th
   swaps/s, ~6 fps shown; UI/compositor (`backboardd`) is the main cost.
 - Wi-Fi: WPA2 and open networks, DHCP, Safari (patches 532-537; 537 fixed the pairwise key).
 - SSH over Wi-Fi: exec and interactive login; Procursus management tools.
-- Screen off/on with the power key; idle screen-off following Settings > Auto-Lock (patch 540 +
-  `com.a3xelte.idle` job syncing `kern.a3xelte_idle`; owner confirmed).
+- Screen off/on with the power key. iOS's own Auto-Lock (oslog, 2026-12-16, after CommCenter):
+  dim at 20 s, lock + "backlight Off" + RequestPowerChange(0) at 30 s. Root cause of the old
+  failure: with no CommCenter, `SBTelephonyManager updateSpringBoard` reset SpringBoard's idle
+  timer every second (CTServerConnection error 2/5). The 540 kernel blank is now only a fallback.
 - Identity `hw.machine` = `iPhone10,5` (0214). eMMC DMA; 4 cores, CPU raised to 1.5 GHz (boot 15).
   Ported from `metal` without separate hardware evidence here: DVFS governor, thermal throttle,
   charger/fuel gauge (the battery charged over USB in boots 54/56).
 
 **Not working / open:**
-1. **Brightness.** The slider does nothing (Control Center slider not draggable). Patch 538 scales
-   pixels in `present()` from swap-record bytes `+0x2e7`/`+0x2ec` (layout read from the 20H392
-   framework disassembly, unconfirmed) and accepts selectors 66/67. Patch 541 adds
-   `kern.a3xelte_dim` and `kern.a3xelte_fbstat`; its CI run 49408879421 **failed to compile**
-   (`SYSCTL_HANDLER_ARGS` in C++, plus `CTLFLAG_NOAUTO` would have hidden the sysctl). Fixed in
-   the patch file 2026-12-16, not built yet. Plan: `sysctl -w kern.a3xelte_dim=64` (does the scale
-   path dim?), then `sysctl kern.a3xelte_fbstat` before/after moving the slider (does the value
-   arrive, and through which path?). Untested idea: CoreBrightness may drive a backlight service
-   (`IODisplayParameters`/`brightness`) that the port does not publish.
-2. **Idle screen-off edge cases (patch 540, found by review, not seen on the phone yet):**
-   (a) after a power-key sleep, the idle thread still sets `forced_off`, so the next touch lights
-   the panel with a stale frame while iOS thinks the display is off; set `forced_off` only if
-   `a3xelte_fb_set_power(0)` actually changed the state. (b) The HID event that wakes an
-   idle-blanked panel is also delivered to iOS: a power press then makes iOS (which thought the
-   screen was on) lock and turn it off again, and a touch can tap whatever is under the finger.
-   Swallow the waking event. The idle blank does not lock the phone.
+1. **Brightness (patch 542, not built yet).** Root cause found in CoreBrightness: it only drives
+   a display with an `AppleARMBacklight` service (`backlight-control` = true) and reads
+   `IODisplayParameters.brightness {min,max,value}`; the legacy write sets `brightness` and
+   `backlight-level` (min..max) with `IORegistryEntrySetCFProperties`. 542 publishes that service
+   and dims in hardware through the panel's AID/AOR register (B1h, Samsung `s6e3aa2_a3xe` driver),
+   software scale only below AOR 782. `A3_AOR_LINES` (1300) is a guess. 538's swap-record path is
+   dead. Check: `sysctl kern.a3xelte_fbstat` (bl_sets, aor, dsi_errors) while moving the slider.
+   Next step if AOR dimming looks wrong: full gamma tables (MTP C8h + dynamic AID).
+2. **Screen off = panel sleep (patch 542, not built yet).** RequestPowerChange(0) sends DCS
+   28h/10h with DECON's trigger stopped; on sends 11h, AOR, 35h, then 29h after 120 ms and reads
+   RDDPM (`dpm` in fbstat, 0x9c expected). Vsync drops to 4 Hz while off. Unverified: that the
+   panel wakes without a full init (fallback boot-arg `a3panel_sleep=0`), and that the
+   TRIGCON/VIDCON1 pause works while DECON runs. 540 now defaults to 0 s and only sets
+   `forced_off` when it really turned the panel off; 540 (b) (wake event delivered to iOS) only
+   matters if someone turns the kernel timer back on. No CPU suspend: the system never sleeps.
 3. Control Center blur: Reduce Transparency set via `axset` (probe reads 1); owner has not
    confirmed the blur is gone. Control Center layout "not fully full screen".
 4. USB CDC-ECM is raw frames only (live log), no ifnet; SSH is Wi-Fi only.
@@ -197,5 +201,6 @@ sync job, Accessibility prefs). The 90 service disables are **not** active on th
 6. The service pass disables `chronod` (widgets can be added but no longer refresh; re-enable it
    if wanted). `suggestd` (QuickType, ~12 % CPU while typing) is still on: an easy extra disable.
 
-**Next boot (boot 62), one CI run:** 541 (fixed) + fixes for item 2, same cmdline as boot 61 plus
-`a3usb=1` if a live log is wanted. Then the brightness checks in item 1 over SSH.
+**Next boot (boot 62), one CI run:** 541 (fixed) + 542, cmdline of boot 61 plus `a3usb=1
+a3wdt_max=600`. Then over SSH: fbstat before/after the slider, Auto-Lock to panel sleep and wake
+(`dpm`), owner's screen report.

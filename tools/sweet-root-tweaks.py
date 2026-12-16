@@ -10,8 +10,12 @@ turned the plain mkiosroot.sh output into the images that reach the home
 screen (image versions v8-v14 in the SWEET donor notes):
 
   launchd.plist   _PanicOnCrash -> _PanicOnCrasX (a crashing daemon must not
-                  panic the system); CommCenter jobs removed (no baseband: it
-                  crash-loops and Setup blocks on its CoreTelephony XPC)
+                  panic the system); the baseband CommCenter job removed (no
+                  modem: it crash-loops and Setup blocks on its CoreTelephony
+                  XPC) and com.apple.CommCenter-noncellular added in its place
+                  (the cache omits it; without any CommCenter SpringBoard's
+                  SBTelephonyManager resets the idle timer every second, so
+                  Auto-Lock never expires)
   containers      /private/var/containers/{Bundle,Data/System,Shared/SystemGroup,Temp}
                   (on iOS they live on the data volume)
   migration       LastSystemVersion so DataMigration does not run for an hour
@@ -64,11 +68,18 @@ def launchd(root):
         if '_PanicOnCrash' in job:
             job['_PanicOnCrasX'] = job.pop('_PanicOnCrash')
             renamed += 1
-    removed = [k for k, j in jobs.items() if j.get('Label') == 'com.apple.CommCenter']
+    noncell = '/System/Library/LaunchDaemons/com.apple.CommCenter-noncellular.plist'
+    removed = [k for k, j in jobs.items() if j.get('Label') == 'com.apple.CommCenter' and k != noncell]
     for k in removed:
         del jobs[k]
+    src = os.path.join(root, noncell.lstrip('/'))
+    added = 0
+    if noncell not in jobs and os.path.isfile(src):
+        jobs[noncell] = load(src)
+        added = 1
     save(path, plist, st.st_uid, st.st_gid, st.st_mode & 0o7777)
-    print(f'launchd.plist: {renamed} _PanicOnCrash renamed, {len(removed)} CommCenter jobs removed')
+    print(f'launchd.plist: {renamed} _PanicOnCrash renamed, {len(removed)} baseband CommCenter jobs removed,'
+          f' noncellular CommCenter {"added" if added else "present" if noncell in jobs else "MISSING"}')
 
 
 def containers(root):

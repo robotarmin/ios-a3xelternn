@@ -3,7 +3,7 @@
 # Run as root (pkexec/sudo): iOS UID/GID values are part of the boot contract.
 #
 #  1. tools/sweet-root-tweaks.py: the userland changes that took SWEET to the home screen
-#     (no _PanicOnCrash, no CommCenter, containers, Setup/migration skipped, audio).
+#     (no _PanicOnCrash, CommCenter-noncellular instead of the baseband job, containers, Setup/migration skipped, audio).
 #  2. SpringBoard and backboardd keep launchd's stock output (no StandardOut/ErrorPath):
 #     a /dev/console redirect stops launchd from starting backboardd (SWEET donor notes, in git history,
 #     boot 0047n; seen again here: hwlogs/a4-root-20261208-225250, no exec backboardd),

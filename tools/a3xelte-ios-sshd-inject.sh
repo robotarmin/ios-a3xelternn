@@ -147,27 +147,10 @@ PY
 	rm -f "$m/usr/local/bin/en0-fallback.sh" \
 		"$m/System/Library/LaunchDaemons/com.a3xelte.netfallback.plist"
 
-	# Auto-Lock -> kern.a3xelte_idle sync (job com.a3xelte.idle below).
-	tools=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-	install -d -m 0755 "$m/usr/local/bin"
-	install -m 0755 "$tools/a3xelte-idle-sync.sh" \
-		"$m/usr/local/bin/a3xelte-idle-sync"
-	python3 -I - "$m" <<'PY'
-import os, plistlib, sys
-m = sys.argv[1]
-daemons = os.path.join(m, "System/Library/LaunchDaemons")
-idle = {
-    "Label": "com.a3xelte.idle",
-    "ProgramArguments": ["/usr/local/bin/a3xelte-idle-sync"],
-    "UserName": "root", "RunAtLoad": True, "KeepAlive": True,
-    "StandardOutPath": "/private/var/log/a3xelte-idle.log",
-    "StandardErrorPath": "/private/var/log/a3xelte-idle.log",
-}
-with open(os.path.join(daemons, "com.a3xelte.idle.plist"), "wb") as f:
-    plistlib.dump(idle, f, fmt=plistlib.FMT_XML)
-print("wrote com.a3xelte.idle LaunchDaemon")
-PY
-	chmod 0644 "$m/System/Library/LaunchDaemons/com.a3xelte.idle.plist"
+	# The com.a3xelte.idle Auto-Lock -> kern.a3xelte_idle sync is retired:
+	# with CommCenter-noncellular running iOS's own Auto-Lock works (542).
+	rm -f "$m/usr/local/bin/a3xelte-idle-sync" \
+		"$m/System/Library/LaunchDaemons/com.a3xelte.idle.plist"
 
 	# iOS launchd boots from the cached System/Library/xpc/launchd.plist; a
 	# plist that is only added to LaunchDaemons/ is not scheduled.
@@ -189,13 +172,7 @@ p['LaunchDaemons']['/System/Library/LaunchDaemons/com.a3xelte.sshd.plist'] = {
     'StandardOutPath': '/private/var/log/dropbear.log',
     'StandardErrorPath': '/private/var/log/dropbear.log',
 }
-p['LaunchDaemons']['/System/Library/LaunchDaemons/com.a3xelte.idle.plist'] = {
-    'Label': 'com.a3xelte.idle',
-    'ProgramArguments': ['/usr/local/bin/a3xelte-idle-sync'],
-    'UserName': 'root', 'RunAtLoad': True, 'KeepAlive': True,
-    'StandardOutPath': '/private/var/log/a3xelte-idle.log',
-    'StandardErrorPath': '/private/var/log/a3xelte-idle.log',
-}
+p['LaunchDaemons'].pop('/System/Library/LaunchDaemons/com.a3xelte.idle.plist', None)
 with open(path, 'wb') as f:
     plistlib.dump(p, f, fmt=plistlib.FMT_BINARY)
 print('updated com.a3xelte.sshd in the launchd cache')
@@ -206,12 +183,10 @@ PY
 	# UID/GID values are part of the iOS boot contract.
 	chown -h 0:0 "$m/bin/dash" "$m/bin/sh" "$m"/bin/{ls,cp,mv,rm,cat,mkdir,chmod,ln,kill,killall,uname,launchctl} \
 		"$m/usr/local/bin/dropbear" "$m/usr/local/bin/dropbearkey" \
-		"$m/usr/local/bin/a3xelte-idle-sync" \
 		"$m"/private/etc/dropbear/*_host_key "$m/private/etc/shells" \
 		"$m/private/etc/master.passwd" "$m/private/etc/passwd" \
 		"$m/private/var/root/.ssh" "$m/private/var/root/.ssh/authorized_keys" \
-		"$m/System/Library/LaunchDaemons/com.a3xelte.sshd.plist" \
-		"$m/System/Library/LaunchDaemons/com.a3xelte.idle.plist"
+		"$m/System/Library/LaunchDaemons/com.a3xelte.sshd.plist"
 	[[ -f $m/System/Library/xpc/launchd.plist ]] && \
 		chown -h 0:0 "$m/System/Library/xpc/launchd.plist"
 	chmod 0700 "$m/private/var/root/.ssh"

@@ -25,9 +25,7 @@ com.apple.chronod
 com.apple.cloudd
 com.apple.cloudpaird
 com.apple.cloudphotod
-com.apple.CommCenter
 com.apple.CommCenterMobileHelper
-com.apple.CommCenter-noncellular
 com.apple.CommCenterRootHelper
 com.apple.coreduetd
 com.apple.coreservices.useractivityd
