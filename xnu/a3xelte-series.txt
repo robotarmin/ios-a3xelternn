@@ -209,3 +209,4 @@ xnu/a3xelte/540-a3xelte-idle-screen-timeout.patch
 xnu/a3xelte/541-a3xelte-brightness-diagnostics.patch
 xnu/a3xelte/542-a3xelte-backlight-panel-sleep.patch
 xnu/a3xelte/543-a3xelte-boot-logo-scanout-handoff.patch
+xnu/a3xelte/544-a3xelte-screen-off-cpu-sleep.patch

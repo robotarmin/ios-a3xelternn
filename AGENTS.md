@@ -207,5 +207,16 @@ disabled and `kern.a3xelte_idle=0` (2026-12-16).
    0x67000000`) right after iOS's first `display on`; no `display off` before it in boot 62's log.
    Owner report on the logo (fade or not) still needed.
 
-**Next boot (boot 63), one CI run (ask first):** 542 with `A3_AOR_LINES` 792; check that the
-default brightness is readable without `kern.a3xelte_dim`, and the owner's boot-screen report.
+8. **Screen-off CPU sleep (patch 544, not built).** Owner chose deep idle, not suspend to RAM
+   (SSH must keep working). After 5 s screen off (not in the first 2 min): CPUs 1-3 PSCI CPU_OFF
+   via processor_exit, clock pinned at 400 MHz (850 mV floor), governor at 1 Hz; back on wake.
+   `sysctl kern.a3xelte_cpuoff`, `kern.a3xelte_hotplug` (0/1/2 = off/screen-off/now),
+   boot-args `a3hotplug`, `a3off_mhz`, `a3off_delay`. Boot 62 screen-off log: CPU already at
+   200-400 MHz; the wake-ups are userland: bluetoothd, fairplayd.H2, wifip2pd respawned every
+   ~10 s, Siri TTS units (KonaSynthesizer, SiriTTSSynthesizerAU, MacinTalkAUSP) crash-looping,
+   Wi-Fi scans every ~13 s. Find their launchd labels over SSH and disable them.
+
+**Next boot (boot 63), one CI run (ask first):** 542 (`A3_AOR_LINES` 792) + 544. Cmdline of boot
+62 with `a3wdt_max=1200`. Check: default brightness readable without `kern.a3xelte_dim`;
+`kern.a3xelte_hotplug=2` then 1 over SSH (CPUs off/on, `sysctl hw.activecpu`), then a real
+screen-off with SSH still answering, wake with the power key; owner's boot-screen report.

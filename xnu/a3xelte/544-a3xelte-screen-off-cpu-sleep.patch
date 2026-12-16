@@ -1,0 +1,342 @@
+a3xelte: CPUs 1-3 powered off and the clock pinned while the screen is off
+
+Owner: "let the cpu go to sleep when the screen is turned off as on a real
+phone" (deep idle, no suspend to RAM: SSH over Wi-Fi keeps working).
+
+The framebuffer reports the panel's sleep (RequestPowerChange, idle timer)
+to the CPU governor thread (bsd/dev/a3xelte_thermal.c). After 5 s with the
+screen off (a3off_delay) it takes CPUs 1-3 offline with processor_exit():
+ml_cpu_can_exit() allows it only while the governor asks, cpu_sleep() ->
+SweetCPU::quiesceCPU() -> a5xelte_cpu_off_self() sets the sleep token that
+cpu_exit_wait() spins on and calls PSCI CPU_OFF (0x84000002, power-down
+state, as Samsung's Linux cpu_psci_cpu_die). The clock is pinned at
+a3off_mhz (400: the 850 mV floor covers 400 MHz) and the governor samples
+once a second. Screen on: processor_start() -> SweetCPU::startCPU() (PSCI
+CPU_ON, retried while the core is still going down) -> initCPU(false);
+XNU's slave_main() restarts an offlined processor on its idle thread, and
+arm_init_cpu() redoes the timer and the GIC CPU interface (pe_init_fiq).
+Device interrupts are routed to CPU0 only, so nothing is stranded.
+
+Not in the first 2 minutes after boot (backboardd may turn the display off
+while booting). a3hotplug=0 turns it off; sysctl kern.a3xelte_hotplug=2
+takes the CPUs offline at once (test), kern.a3xelte_cpuoff shows the state.
+
+diff --git a/bsd/dev/a3xelte_thermal.c b/bsd/dev/a3xelte_thermal.c
+index 4cd3170..1c5d8b4 100644
+--- a/bsd/dev/a3xelte_thermal.c
++++ b/bsd/dev/a3xelte_thermal.c
+@@ -42,6 +42,7 @@
+ #include <pexpert/pexpert.h>
+ #include <mach/machine.h>
+ #include <libkern/libkern.h>
++#include <sys/sysctl.h>
+ 
+ extern vm_offset_t ml_io_map(vm_offset_t phys_addr, vm_size_t size);
+ extern kern_return_t kernel_thread_start(thread_continue_t, void *, thread_t *);
+@@ -340,6 +341,94 @@ a3f_load(int *avg)
+ 	return max;
+ }
+ 
++/*
++ * 544: screen-off deep idle. The framebuffer reports the panel's sleep (RequestPowerChange,
++ * the idle timer). After a3off_delay s (default 5) with the screen off this thread takes CPUs
++ * 1-3 offline (processor_exit -> SweetCPU::quiesceCPU -> PSCI CPU_OFF), pins the clock at
++ * a3off_mhz (default 400: the lowest step's 850 mV covers 400 MHz, so the work finishes twice
++ * as fast for the same voltage) and samples once a second instead of ten times. Screen on:
++ * the CPUs come back at once (processor_start -> PSCI CPU_ON) and the governor is free again.
++ *   sysctl kern.a3xelte_hotplug   0 off, 1 with the screen off (default), 2 now (test)
++ *   sysctl kern.a3xelte_cpuoff    state and counters
++ */
++int a3xelte_cpu_exit_ok;                  /* ml_cpu_can_exit(): only while this thread asks */
++extern kern_return_t processor_exit(processor_t processor);
++extern kern_return_t processor_start(processor_t processor);
++static int a3s_hotplug = 1;
++static uint32_t a3s_off_mhz = 400, a3s_delay_s = 5;
++static volatile int a3s_screen_off;
++static unsigned a3s_pin = ~0u;            /* table index of a3off_mhz */
++static uint32_t a3s_offline;              /* bit per CPU this code took offline */
++static uint32_t a3s_exits, a3s_starts, a3s_fails, a3s_offs, a3s_ons;
++
++void a3xelte_screen_off(int off);
++void
++a3xelte_screen_off(int off)
++{
++	off = off ? 1 : 0;
++	if (a3s_screen_off != off) {
++		a3s_screen_off = off;
++		if (off) {
++			a3s_offs++;
++		} else {
++			a3s_ons++;
++		}
++		wakeup(&a3h_chan);
++	}
++}
++
++static void
++a3s_cpus(bool off)
++{
++	for (unsigned k = 1; k < A3H_NCPU; k++) {
++		unsigned c = off ? A3H_NCPU - k : k;      /* down from the last, up from CPU1 */
++		processor_t pr = processor_array[c];
++		if (pr == NULL) {
++			continue;
++		}
++		bool mine = (a3s_offline >> c) & 1u;
++		kern_return_t kr;
++		if (off && !mine) {
++			a3xelte_cpu_exit_ok = 1;
++			kr = processor_exit(pr);
++			a3xelte_cpu_exit_ok = 0;
++			if (kr != KERN_SUCCESS) {
++				a3s_fails++;
++				printf("A3XELTE IDLE: CPU%u exit failed (%d)\n", c, kr);
++				return;
++			}
++			a3s_offline |= 1u << c;
++			a3s_exits++;
++		} else if (!off && mine) {
++			kr = processor_start(pr);
++			if (kr != KERN_SUCCESS) {
++				a3s_fails++;
++				printf("A3XELTE IDLE: CPU%u start failed (%d)\n", c, kr);
++				continue;
++			}
++			a3s_offline &= ~(1u << c);
++			a3s_starts++;
++		}
++	}
++}
++
++static int
++a3s_sysctl_stat(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2,
++    struct sysctl_req *req)
++{
++	char buf[200];
++	int len = snprintf(buf, sizeof(buf), "screen=%s hotplug=%d offline=%#x exits=%u starts=%u "
++	    "fails=%u screen_offs=%u screen_ons=%u pin=%u MHz now=%u MHz",
++	    a3s_screen_off ? "off" : "on", a3s_hotplug, a3s_offline, a3s_exits, a3s_starts,
++	    a3s_fails, a3s_offs, a3s_ons, a3s_pin < A3F_N ? a3f_tab[a3s_pin].mhz : 0,
++	    a3f_tab[a3f_cur].mhz);
++	return SYSCTL_OUT(req, buf, (size_t)len + 1);
++}
++SYSCTL_PROC(_kern, OID_AUTO, a3xelte_cpuoff, CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED,
++    NULL, 0, a3s_sysctl_stat, "A", "A3XELTE: screen-off CPU state");
++SYSCTL_INT(_kern, OID_AUTO, a3xelte_hotplug, CTLFLAG_RW | CTLFLAG_LOCKED, &a3s_hotplug, 0,
++    "A3XELTE: 0 never, 1 CPUs 1-3 off with the screen off, 2 off now");
++
+ static unsigned
+ a3f_index_for(uint32_t mhz)
+ {
+@@ -354,7 +443,8 @@ a3f_index_for(uint32_t mhz)
+ static void
+ a3h_thread(__unused void *arg, __unused wait_result_t wr)
+ {
+-	uint32_t n = 0, low = 0;
++	uint32_t n = 0, low = 0, off_at = 0;
++	bool was_off = false;
+ 	int t = a3h_temp(), lmax = 0, lavg = 0;
+ 	uint64_t lsum = 0, lcnt = 0;
+ 	for (;; n++) {
+@@ -377,6 +467,25 @@ a3h_thread(__unused void *arg, __unused wait_result_t wr)
+ 				a3h_level = want;
+ 			}
+ 		}
++		/* 544: screen-off deep idle (see a3s_cpus) */
++		bool soff = a3s_screen_off != 0;
++		if (soff && !was_off) {
++			off_at = n;
++		}
++		was_off = soff;
++		/* not in the first 2 minutes: backboardd may turn the display off while booting */
++		bool want_off = a3s_hotplug == 2 ||
++		    (a3s_hotplug == 1 && soff && n >= 1200u && n - off_at >= a3s_delay_s * 10u);
++		if (want_off && a3s_offline == 0 && a3s_fails < 8) {
++			a3s_cpus(true);
++			printf("A3XELTE IDLE: screen %s, CPUs offline %#x, clock pinned at %u MHz\n",
++			    soff ? "off" : "on", a3s_offline, a3s_pin < A3F_N ? a3f_tab[a3s_pin].mhz : 0);
++		} else if (!want_off && a3s_offline != 0) {
++			a3s_cpus(false);
++			printf("A3XELTE IDLE: screen %s, CPUs back (offline %#x)\n", soff ? "off" : "on",
++			    a3s_offline);
++		}
++		bool deep = soff && a3s_offline != 0;
+ 		unsigned cap = a3f_top;
+ 		if (a3h_level) {
+ 			unsigned c = a3f_index_for(a3h_level == 1 ? 500 : 300);
+@@ -395,6 +504,9 @@ a3h_thread(__unused void *arg, __unused wait_result_t wr)
+ 			} else {
+ 				next = a3f_index_for((uint32_t)a3f_tab[a3f_cur].mhz * (uint32_t)l / 75u);
+ 			}
++			if (deep && a3s_pin < A3F_N) {
++				next = a3s_pin;           /* 544: pinned while the screen is off */
++			}
+ 			next = next < cap ? cap : next;
+ 			if (a3f_cur < cap) {
+ 				low = 0;                  /* above the thermal cap: down now */
+@@ -417,7 +529,7 @@ a3h_thread(__unused void *arg, __unused wait_result_t wr)
+ 				lastdiv = d;
+ 			}
+ 		}
+-		a3f_res[a3f_cur]++;
++		a3f_res[a3f_cur] += deep ? 10u : 1u;   /* in 100 ms units */
+ 		if (n == 300 && a3f_fast && a3f_on) {
+ 			a3f_unlock_top();
+ 		}
+@@ -442,7 +554,8 @@ a3h_thread(__unused void *arg, __unused wait_result_t wr)
+ 			    a3f_dvs && a3f_vknown ? "" : ", fixed", hist);
+ 			lsum = lcnt = 0;
+ 		}
+-		(void)tsleep(&a3h_chan, PZERO, "a3cpufreq", hz / 10 > 0 ? hz / 10 : 1);
++		/* 544: one sample a second while the screen is off and the CPUs are down */
++		(void)tsleep(&a3h_chan, PZERO, "a3cpufreq", deep ? hz : (hz / 10 > 0 ? hz / 10 : 1));
+ 	}
+ }
+ 
+@@ -468,6 +581,9 @@ a3xelte_thermal_start(void)
+ 	(void)PE_parse_boot_argn("a3vprobe", &a3f_probe, sizeof(a3f_probe));
+ 	(void)PE_parse_boot_argn("a3cpu_fast", &a3f_fast, sizeof(a3f_fast));
+ 	(void)PE_parse_boot_argn("a3cpu_dvs", &a3f_dvs, sizeof(a3f_dvs));      /* 0435: 0 = fixed rail */
++	(void)PE_parse_boot_argn("a3hotplug", &a3s_hotplug, sizeof(a3s_hotplug));  /* 544 */
++	(void)PE_parse_boot_argn("a3off_mhz", &a3s_off_mhz, sizeof(a3s_off_mhz));
++	(void)PE_parse_boot_argn("a3off_delay", &a3s_delay_s, sizeof(a3s_delay_s));
+ 	a3f_maxmhz = maxmhz;
+ 	if (!enable) {
+ 		printf("A3XELTE THERMAL: disabled by a3thermal=0\n");
+@@ -517,6 +633,7 @@ a3xelte_thermal_start(void)
+ 	a3f_divok = !(div0 & 0xfu) && !(a3h_rd(a3h_cmu, A3H_MUX_SEL2) & 1u);
+ 	a3f_on = gov && bi >= 0 && !(div0 & 0xfu) && !(a3h_rd(a3h_cmu, A3H_MUX_SEL2) & 1u) &&
+ 	    (pll & (1u << 31)) && (pll & (1u << 29));
++	a3s_pin = a3s_off_mhz ? a3f_index_for(a3s_off_mhz) : ~0u;
+ 	printf("A3XELTE CPUFREQ: governor %s, %u-%u MHz, 100 ms samples, target load 75%%\n",
+ 	    a3f_on ? "on" : "off", a3f_tab[a3f_bottom].mhz, a3f_tab[a3f_top].mhz);
+ 	if (kernel_thread_start(a3h_thread, NULL, &thread) != KERN_SUCCESS) {
+diff --git a/iokit/Kernel/arm/SweetCPU.cpp b/iokit/Kernel/arm/SweetCPU.cpp
+index 55d0057..062f939 100644
+--- a/iokit/Kernel/arm/SweetCPU.cpp
++++ b/iokit/Kernel/arm/SweetCPU.cpp
+@@ -212,7 +212,9 @@ SweetCPU::free(void)
+ void
+ SweetCPU::initCPU(bool boot)
+ {
+-	if (!boot) {
++	/* 544: CPUs 1-3 come back here (boot = false) after quiesceCPU powered them off.
++	 * The boot CPU never sleeps (no suspend to RAM). */
++	if (!boot && getCPUNumber() == 0) {
+ 		panic(CPU_PORT_NAME " CPU: cpu=%u resume is not implemented", getCPUNumber());
+ 	}
+ 	assert(cpu_number() == (int)getCPUNumber());
+@@ -288,6 +290,14 @@ SweetCPU::startCPU(vm_offset_t start_paddr, vm_offset_t arg_paddr)
+ 	    getCPUNumber(), cpu->phys_id, (uint64_t)entry, getCPUNumber());
+ 	__builtin_arm_dsb(DSB_SY);
+ 	int32_t rc = sweet_psci_cpu_on(cpu->phys_id, entry, getCPUNumber());
++#if defined(A5XELTE)
++	/* 544: a core powered off a moment ago may still be on its way down
++	 * (PSCI ALREADY_ON); the firmware has no AFFINITY_INFO to poll. */
++	for (int i = 0; rc == -4 && i < 200; i++) {
++		IODelay(500);
++		rc = sweet_psci_cpu_on(cpu->phys_id, entry, getCPUNumber());
++	}
++#endif
+ 	IOLog(CPU_PORT_NAME " CPU: cpu=%u PSCI CPU_ON rc=%d\n", getCPUNumber(), rc);
+ 	/* cpu_start() discards PE_cpu_start's return; do not silently carry on. */
+ 	if (rc != 0) {
+@@ -296,9 +306,22 @@ SweetCPU::startCPU(vm_offset_t start_paddr, vm_offset_t arg_paddr)
+ 	return KERN_SUCCESS;
+ }
+ 
++#if defined(A5XELTE)
++extern "C" void a5xelte_cpu_off_self(void) __attribute__((noreturn));
++#endif
++
+ void
+ SweetCPU::quiesceCPU(void)
+ {
++#if defined(A5XELTE)
++	/* 544: processor_exit() of CPUs 1-3 while the screen is off (bsd/dev/a3xelte_thermal.c)
++	 * ends here from cpu_sleep(), caches cleaned, IRQs off: power the core off with
++	 * PSCI CPU_OFF. processor_start() brings it back through startCPU()/initCPU(false). */
++	if (getCPUNumber() != 0) {
++		__atomic_store_n(&initialized, 0, __ATOMIC_RELEASE);
++		a5xelte_cpu_off_self();
++	}
++#endif
+ 	panic(CPU_PORT_NAME " CPU: CPU quiesce is not implemented");
+ }
+ 
+diff --git a/iokit/Kernel/arm/SweetFramebuffer.cpp b/iokit/Kernel/arm/SweetFramebuffer.cpp
+index 87ead94..c7a9d1e 100644
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -425,9 +425,14 @@ a3xelte_apply_brightness(AppleCLCD *fb, double f)
+ }
+ 
+ /* Display off/on for RequestPowerChange and the idle timer. */
++extern "C" void a3xelte_screen_off(int off);     /* 544: bsd/dev/a3xelte_thermal.c */
++
+ static void
+ a3xelte_panel_power(AppleCLCD *fb, bool on)
+ {
++	if (fb != NULL) {
++		a3xelte_screen_off(on ? 0 : 1);        /* 544: CPUs 1-3 off while the screen is */
++	}
+ 	if (fb == NULL || a3_dsim == NULL || !a3_panel_sleep_ok) {
+ 		return;
+ 	}
+diff --git a/osfmk/arm/cpu_common.c b/osfmk/arm/cpu_common.c
+index abf7ec7..39eb1c1 100644
+--- a/osfmk/arm/cpu_common.c
++++ b/osfmk/arm/cpu_common.c
+@@ -850,6 +850,13 @@ ml_cpu_can_exit(__unused int cpu_id, processor_reason_t reason)
+ 	if (ml_is_quiescing()) {
+ 		return true;
+ 	}
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++	/* 544: CPUs 1-3 power off while the screen is off (bsd/dev/a3xelte_thermal.c). */
++	extern int a3xelte_cpu_exit_ok;
++	if (a3xelte_cpu_exit_ok && cpu_id != master_cpu) {
++		return true;
++	}
++#endif
+ #if HAS_CLUSTER && USE_APPLEARMSMP
+ 	/*
+ 	 * Until the feature is known to be stable, guard it with a boot-arg
+diff --git a/osfmk/arm64/cpu.c b/osfmk/arm64/cpu.c
+index b082a10..58a75d2 100644
+--- a/osfmk/arm64/cpu.c
++++ b/osfmk/arm64/cpu.c
+@@ -354,6 +354,34 @@ cpu_sleep(void)
+ 	/*NOTREACHED*/
+ }
+ 
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++/*
++ * 544: runtime CPU off for SweetCPU::quiesceCPU() (no USE_APPLEARMSMP here).
++ * cpu_sleep() has cleaned the caches; the CPU that called processor_exit()
++ * spins in cpu_exit_wait() until this token is set. Then PSCI CPU_OFF with
++ * the Exynos7580 firmware's ID and the power-down state Linux passes
++ * (cpu_psci_cpu_die). It does not return on success; CPU_ON restarts the
++ * core at sweet_secondary_entry -> LowResetVectorBase -> start_cpu.
++ */
++void a5xelte_cpu_off_self(void) __attribute__((noreturn));
++void
++a5xelte_cpu_off_self(void)
++{
++	cpu_data_t *cdp = getCpuDatap();
++
++	cdp->cpu_sleep_token = ARM_CPU_ON_SLEEP_PATH;
++	__builtin_arm_dsb(DSB_SY);
++	register uint64_t x0 __asm__("x0") = 0x84000002ULL;
++	register uint64_t x1 __asm__("x1") = 1ULL << 16;        /* power down */
++	register uint64_t x2 __asm__("x2") = 0;
++	register uint64_t x3 __asm__("x3") = 0;
++	__asm__ volatile ("smc #0" : "+r"(x0), "+r"(x1), "+r"(x2), "+r"(x3) : :
++	    "x4", "x5", "x6", "x7", "x8", "x9", "x10", "x11", "x12", "x13",
++	    "x14", "x15", "x16", "x17", "cc", "memory");
++	panic("a5xelte: CPU%d PSCI CPU_OFF returned %d", cdp->cpu_number, (int32_t)x0);
++}
++#endif /* ARM64_BOARD_CONFIG_A5XELTE */
++
+ /*
+  *	Routine:	cpu_interrupt_is_pending
+  *	Function:	Returns a bool signifying a non-zero ISR_EL1,
