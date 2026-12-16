@@ -50,7 +50,7 @@ what is missing.
 +static uint8_t a3xelte_rec[32];
 +
 +static int
-+a3xelte_fbstat(SYSCTL_HANDLER_ARGS)
++a3xelte_fbstat(__unused struct sysctl_oid *oidp, __unused void *arg1, __unused int arg2, struct sysctl_req *req)
 +{
 +	char buf[256];
 +	int len;
@@ -69,7 +69,7 @@ what is missing.
 +	return SYSCTL_OUT(req, buf, len);
 +}
 +SYSCTL_PROC(_kern, OID_AUTO, a3xelte_fbstat,
-+    CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_NOAUTO, NULL, 0,
++    CTLTYPE_STRING | CTLFLAG_RD | CTLFLAG_LOCKED, NULL, 0,
 +    a3xelte_fbstat, "A", "A3XELTE: last brightness inputs");
 +
  /* 538: scale one BGRA row in place (0..1 brightness as 0..256). */
