@@ -12,7 +12,11 @@ CFLAGS="-c -O2 -ffreestanding -fno-builtin -fno-stack-protector -fno-pic -fno-pi
     -mstrict-align -march=armv8-a -Wall -Wextra -Werror"
 "$CC" $A5_TARGET_FLAGS $CFLAGS xnu_boot.S -o "$o/xnu_boot.o"
 "$CC" $A5_TARGET_FLAGS $CFLAGS xnu_boot.c -o "$o/xnu_boot_c.o"
-"$CC" $A5_TARGET_FLAGS $CFLAGS display_console.c -o "$o/display_console.o"
+# Boot logo: ProgressUI's apple-logo@2x~iphone.png copied from the iOS root into
+# out/bootlogo/ (Apple's image: never in git). Missing -> black boot screen.
+python3 ../../tools/a3xelte-bootlogo.py "${A3_BOOTLOGO:-../../out/bootlogo/apple-logo@2x~iphone.png}" \
+    "$o/bootlogo.h"
+"$CC" $A5_TARGET_FLAGS $CFLAGS -I"$o" display_console.c -o "$o/display_console.o"
 "$CC" $A5_TARGET_FLAGS $CFLAGS ../fdt.c -o "$o/fdt.o"
 "$LD" -static -T xnu_boot.ld --build-id=none "$o/xnu_boot.o" "$o/xnu_boot_c.o" \
     "$o/display_console.o" "$o/fdt.o" -o "$o/xnu_boot.elf"

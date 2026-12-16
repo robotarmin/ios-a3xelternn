@@ -250,7 +250,17 @@ uintptr_t a3_prepare_xnu(uintptr_t fdt, volatile uint64_t *log)
     log[16] = p->nsegs;
     log[17] = ba_pa;
     log[10] = 5;
-    log[77] = (int64_t)a3_display_console_start(log);
+    /* Apple logo from power-on to the lock screen unless a3verbose=1 asks
+     * for the loader/kernel text console (debugging an early hang). */
+    int verbose = 0;
+    for (unsigned i = 0; p->cmdline[i] && i + 11 <= BOOT_LINE_LENGTH; ++i) {
+        const char *k = "a3verbose=1";
+        unsigned j = 0;
+        while (k[j] && p->cmdline[i + j] == k[j]) ++j;
+        if (!k[j] && (i == 0 || p->cmdline[i - 1] == ' ')) verbose = 1;
+    }
+    log[25] = verbose;
+    log[77] = (int64_t)a3_display_console_start(log, !verbose);
     clean_bytes(LOG_BASE, LOG_BASE + PAGE_SIZE);
     __asm__ volatile("ic iallu; dsb sy; isb" : : : "memory");
     return entry_pa;

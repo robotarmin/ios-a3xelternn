@@ -123,7 +123,12 @@ wdt_test=no_user_checkin launchd_unsecure_cache=1 wdt=-1 a5fb_noconsole=1 a3touc
 a5fb_perf=1 a3wifi=1 a3apps=1 a3wifi_fifo32=1 a3top=0 a3widgetcap=5 a3fb_cahz=60" \
   tools/a3xelte-build-a2.sh out/ciRUN/kernel.development.a5xelte out/bNN
 ```
-Wi-Fi blobs, `a3wifi.conf` and `mac.txt` are taken from `out/wifi-fw/`. For a diagnostic boot add
+Wi-Fi blobs, `a3wifi.conf` and `mac.txt` are taken from `out/wifi-fw/`. The boot logo is
+`out/bootlogo/apple-logo@2x~iphone.png` (copy it from
+`/System/Library/PrivateFrameworks/ProgressUI.framework/` on the phone or the root image; Apple's
+image, never in git; missing = black boot screen). The loader shows it from 0x67400000 and the
+kernel (543) switches DECON to the real framebuffer with iOS's first frame; `a3verbose=1` brings
+back the loader/kernel text console (needed to see an early hang or a panic before the first frame). For a diagnostic boot add
 `a3usb=1` (USB live log), `a5log=1` (SYSTEM ring), `a3wdt_max=N`, `net_trace=64` (Wi-Fi RX).
 `a3fast` defaults to 1 (eMMC DMA, Mali copy, 1.5 GHz CPU, device IRQs, fast Wi-Fi), `a3fast=0`
 falls back to the slow paths. `a3idle=N` sets the idle screen-off default (sysctl wins later).
@@ -200,7 +205,12 @@ disabled and `kern.a3xelte_idle=0` (2026-12-16).
 5. No cellular, sound, camera, Bluetooth, GPS; no Metal on `main` (the Metal line is branch `metal`).
 6. The service pass disables `chronod` (widgets can be added but no longer refresh; re-enable it
    if wanted). `suggestd` (QuickType, ~12 % CPU while typing) is still on: an easy extra disable.
+7. **Boot screen (patch 543 + loader, not built yet).** Apple logo from the loader to the lock
+   screen, no kernel text. Open: the logo fades to dark mid-boot. boot 57's log has backboardd
+   sending RequestPowerChange(0) after its boot-UI frames and (1) later; SpringBoard seems to
+   start with the backlight off. Capture a cold boot's SpringBoard/backboardd oslog in boot 62 to
+   find who turns it off before fixing it.
 
-**Next boot (boot 62), one CI run:** 541 (fixed) + 542, cmdline of boot 61 plus `a3usb=1
+**Next boot (boot 62), one CI run:** 541 (fixed) + 542 + 543, cmdline of boot 61 plus `a3usb=1
 a3wdt_max=600`. Then over SSH: fbstat before/after the slider, Auto-Lock to panel sleep and wake
 (`dpm`), owner's screen report.

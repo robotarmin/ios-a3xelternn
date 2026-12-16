@@ -1,0 +1,91 @@
+a3xelte: Apple logo from the loader to the lock screen
+
+The loader (shim/a3xelte/display_console.c) now scans out the Apple logo
+(ProgressUI's apple-logo@2x~iphone.png, the image backboardd's boot UI
+draws) from a second buffer at 0x67400000 unless a3verbose=1. The kernel's
+text console keeps drawing into the framebuffer at 0x67000000, unseen. The
+first frame iOS presents is copied into 0x67000000 before DECON is pointed
+back at it (SHADOWCON protect, FB_START, UPDATE, as the loader does), so
+the screen goes from the loader's logo straight to backboardd's.
+
+DECON is now mapped even if the DSIM check of 542 fails.
+
+--- a/iokit/Kernel/arm/SweetFramebuffer.cpp
++++ b/iokit/Kernel/arm/SweetFramebuffer.cpp
+@@ -162,6 +162,7 @@ public:
+ 	double        fBrightness;     /* 538: 0..1, 1 = full */
+ 	uint32_t      fSoftDim;        /* 542: software scale 0..256 left after the AID */
+ 	bool          fPanelAsleep;    /* 542: DCS sleep-in sent */
++	bool          fScanoutOwned;   /* 543: DECON shows fPhys (not the loader's logo) */
+ 
+ 	bool start(IOService *provider) APPLE_KEXT_OVERRIDE;
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+@@ -458,6 +459,30 @@ a3xelte_panel_power(AppleCLCD *fb, bool on)
+ 	IOLockUnlock(a3_panel_lock);
+ }
+ 
++/*
++ * 543: the loader shows the Apple logo from a second buffer (0x67400000,
++ * shim/a3xelte/display_console.c) while the kernel's text console draws
++ * unseen into fPhys. The first frame iOS presents (backboardd's boot UI, the
++ * same logo) is copied into fPhys before DECON is pointed back at it, so the
++ * logo stays on screen from the loader to the lock screen. Same window
++ * update sequence as the loader: SHADOWCON protect, FB_START, UPDATE.
++ */
++static void
++a3xelte_decon_show(uint64_t phys)
++{
++	if (a3_decon == NULL) {
++		return;
++	}
++	uint32_t was = a3_rd(a3_decon, 0x0880);
++	if (was != (uint32_t)phys) {
++		a3_wr(a3_decon, 0x0030, a3_rd(a3_decon, 0x0030) | (1U << 8));
++		a3_wr(a3_decon, 0x0880, (uint32_t)phys);
++		a3_wr(a3_decon, 0x0030, a3_rd(a3_decon, 0x0030) & ~(1U << 8));
++		a3_wr(a3_decon, 0x0710, 1U);
++	}
++	IOLog("A3XELTE FB: scanout 0x%x -> 0x%llx\n", was, phys);
++}
++
+ void
+ AppleARMBacklight::publish(uint32_t value)
+ {
+@@ -543,12 +568,14 @@ a3xelte_panel_start(AppleCLCD *fb)
+ 		a3_decon_map = md->map(kIOMapInhibitCache);
+ 		md->release();
+ 	}
+-	if (a3_panel_lock != NULL && a3_dsim_map != NULL && a3_decon_map != NULL) {
++	if (a3_decon_map != NULL) {
++		a3_decon = (volatile uint8_t *)a3_decon_map->getVirtualAddress();
++	}
++	if (a3_panel_lock != NULL && a3_dsim_map != NULL && a3_decon != NULL) {
+ 		volatile uint8_t *dsim = (volatile uint8_t *)a3_dsim_map->getVirtualAddress();
+ 		/* The loader's handoff check: DSIM running in command mode. */
+ 		if ((a3_rd(dsim, 4) & (1U << 31)) && !(a3_rd(dsim, 0x18) & (1U << 25))) {
+ 			a3_dsim = dsim;
+-			a3_decon = (volatile uint8_t *)a3_decon_map->getVirtualAddress();
+ 		}
+ 	}
+ 	IOLog("A3XELTE PANEL: DSI %s, panel sleep %s, AID dimming %s\n",
+@@ -754,6 +781,7 @@ AppleCLCD::start(IOService *provider)
+ 	sweet_fb_service = this;
+ 	fSoftDim = 256;
+ 	fPanelAsleep = false;
++	fScanoutOwned = false;
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 	a3xelte_panel_start(this);
+ #endif
+@@ -890,6 +918,12 @@ AppleCLCD::vsyncFired(OSObject *owner, IOTimerEventSource *sender)
+ 		uint64_t before = fb->fPerfLog ? mach_absolute_time() : 0;
+ #endif
+ 		uint64_t bytes = fb->present(rec);
++#if defined(ARM64_BOARD_CONFIG_A5XELTE)
++		if (bytes != 0 && !fb->fScanoutOwned) {
++			fb->fScanoutOwned = true;
++			a3xelte_decon_show(fb->fPhys);
++		}
++#endif
+ #if defined(ARM64_BOARD_CONFIG_A5XELTE)
+ 		if (fb->fPerfLog) {
+ 			uint64_t ns = 0;
