@@ -7,7 +7,7 @@
 #   2. GNU aarch64-elf-* (for example a cross toolchain installed with Homebrew)
 #   3. Homebrew LLVM: clang --target=aarch64-none-elf, ld.lld, llvm-objcopy
 #
-# Sourced by build-xnu-boot.sh, build-probe.sh and build-probe4k.sh; it sets
+# Sourced by build-xnu-boot.sh; it sets
 # CC, LD, OBJCOPY and A5_TARGET_FLAGS.
 
 a5_tc_die() {

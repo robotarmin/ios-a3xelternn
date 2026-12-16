@@ -2,7 +2,7 @@ name: sshd
 
 # Builds the iOS-side SSH userland (dropbear + dash + minimal tools) for the
 # A3XELTE iOS 16.7.16 root image.  The artifact is a staging tree; see
-# dev/a3xelte-sshd.md and tools/a3xelte-ios-sshd-inject.sh.
+# AGENTS.md and tools/a3xelte-ios-sshd-inject.sh.
 
 on:
   workflow_dispatch:

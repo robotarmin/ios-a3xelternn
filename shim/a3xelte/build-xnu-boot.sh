@@ -1,9 +1,9 @@
 #!/bin/sh
 # Build the a3xelte (SM-A310F) milestone A2 XNU loader Image. Host only; no device write.
-# Output: out/xnu/Image. Toolchain selection and FDT parser shared with shim/a5xelte.
+# Output: out/xnu/Image. Toolchain selection: toolchain.sh; FDT parser: ../fdt.c.
 set -eu
 cd "$(dirname "$0")"
-. ../a5xelte/toolchain.sh
+. ./toolchain.sh
 o=out/xnu
 mkdir -p "$o"
 # S-Boot enters with SCTLR_EL1.A=1 and M=0 (A1: SCTLR 0x30c5183e), so no unaligned accesses.

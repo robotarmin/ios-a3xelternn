@@ -8,7 +8,7 @@
 #   tools/a3xelte-backup-partitions.sh            # every partition, incl. USERDATA (~12 GB)
 #   tools/a3xelte-backup-partitions.sh --no-userdata   # also skips SYSTEM (both empty here)
 #
-# See dev/a3xelte-recovery.md section 2 for the full procedure.
+# Procedure and recovery ladder: AGENTS.md.
 set -euo pipefail
 
 BYNAME=/dev/block/platform/13540000.dwmmc0/by-name   # fstab.samsungexynos7580:8

@@ -10,7 +10,7 @@
 #
 # Only libSystem.B.dylib may be linked; every binary is built with
 # -Wl,-segalign,0x1000 and signed with `codesign --pagesize 4096` so it runs
-# in the port's 4 KiB-page iOS 16 userland.  See dev/a3xelte-sshd.md.
+# in the port's 4 KiB-page iOS 16 userland.  See AGENTS.md.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)

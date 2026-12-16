@@ -1,34 +1,29 @@
-# device dumps: persist/modemst/fsg hold IMEI + calibration; live DT holds the serial
-backup/
-dtb/
-recovery/
-# third-party/Apple sources fetched for reading
-research/
-userland/a5xelte-air-translation/ios/a5shader_embedded_publications.inc
-*.ipsw
-shim/out/
-xnu/out/
-xnu/out-*/
-__pycache__/
-shim/a5xelte/out/
-shim/a5xelte/out4k/
-shim/a5xelte/outxnu/
-
-# --- a3xelte (SM-A310F) additions ---
-# third-party reference checkouts (tools/a3xelte-fetch-refs.sh)
-/ref/
-# Samsung images and dumps from our phone: never commit
-/stock/
+# Device data: dumps, images, backups and logs from the phone hold the serial,
+# IMEI, Wi-Fi MAC and network credentials. Never commit them.
 /backups/
+/backup/
+/stock/
 /firmware/
 /out/
-# Apple binaries: never commit
+/*_unpacked/
+dtb/
+recovery/
+# Logs: new captures stay local. Evidence is committed only after
+# tools/a3xelte-scrub-ids.py, with `git add -f` (see AGENTS.md).
+/hwlogs/
+# Apple binaries
+*.ipsw
 *.im4p
 *.img4
 kernelcache*
-# hwlogs/ is committed evidence, but never partition images
-hwlogs/**/*.img
-hwlogs/**/*.bin
-
-# a3xelte shim build output
+# Third-party reference checkouts (tools/a3xelte-fetch-refs.sh)
+/ref/
+research/
+# Build output
 shim/a3xelte/out/
+xnu/out/
+xnu/out-*/
+__pycache__/
+# Local agent settings
+/.claude/
+scheduled_tasks.json
