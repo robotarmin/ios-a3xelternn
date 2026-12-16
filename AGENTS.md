@@ -3,8 +3,9 @@
 This is the only document for agents. `README.md` is for people who want to install the port; keep
 it short and user-facing. Everything else (plans, per-boot reviews, donor notes) was deleted; it is
 in git history (`git log --diff-filter=D --stat -- dev/` finds the commit that removed a file, and
-`git show <commit>^:<path>` reads it). The A5/Metal line is on branch `dev`; upstream is
-`orhunnx/ios-a5xelte`.
+`git show <commit>^:<path>` reads it). Branch `metal` is the Metal GPU line (up to boot 52); it has
+Wi-Fi bring-up code but never a working connection, so working Wi-Fi exists only on `main`.
+Upstream is `orhunnx/ios-a5xelte`.
 
 Update **Current state** below after every milestone and before you stop: commits, CI run IDs,
 image hashes, what was observed. Replace superseded text instead of appending a diary.
@@ -54,7 +55,7 @@ image hashes, what was observed. Replace superseded text instead of appending a 
   `tools/a3xelte-apply-xnu-patches.py` and `xnu/patches/*.sh`. Editing those forces a full build
   (~17 min instead of ~7).
 - Design performance work against the 16.7 ms frame budget as a whole, not one fix per boot.
-- Port donor features (A5 `dev` branch, herolte, SWEET) wholesale instead of re-deriving them.
+- Port donor features (the `metal` branch, upstream A5, herolte, SWEET) wholesale instead of re-deriving them.
 
 ## Repo map
 
@@ -169,7 +170,7 @@ sync job, Accessibility prefs). The 90 service disables are **not** active on th
 - Screen off/on with the power key; idle screen-off following Settings > Auto-Lock (patch 540 +
   `com.a3xelte.idle` job syncing `kern.a3xelte_idle`; owner confirmed).
 - Identity `hw.machine` = `iPhone10,5` (0214). eMMC DMA; 4 cores, CPU raised to 1.5 GHz (boot 15).
-  Ported from `dev` without separate hardware evidence here: DVFS governor, thermal throttle,
+  Ported from `metal` without separate hardware evidence here: DVFS governor, thermal throttle,
   charger/fuel gauge (the battery charged over USB in boots 54/56).
 
 **Not working / open:**
@@ -192,7 +193,7 @@ sync job, Accessibility prefs). The 90 service disables are **not** active on th
 3. Control Center blur: Reduce Transparency set via `axset` (probe reads 1); owner has not
    confirmed the blur is gone. Control Center layout "not fully full screen".
 4. USB CDC-ECM is raw frames only (live log), no ifnet; SSH is Wi-Fi only.
-5. No cellular, sound, camera, Bluetooth, GPS; no Metal on `main` (the Metal line is `dev`).
+5. No cellular, sound, camera, Bluetooth, GPS; no Metal on `main` (the Metal line is branch `metal`).
 6. The service pass disables `chronod` (widgets can be added but no longer refresh; re-enable it
    if wanted). `suggestd` (QuickType, ~12 % CPU while typing) is still on: an easy extra disable.
 

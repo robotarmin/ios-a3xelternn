@@ -161,7 +161,8 @@ xnu/a3xelte/0336-a3xelte-wifi-passive-probes-force-alp.patch
 xnu/a3xelte/0337-a3xelte-wifi-passive-readback-ht-fallback.patch
 xnu/a3xelte/0338-a3xelte-wifi-write-test-pmu-dump-res-mask.patch
 
-# 2026-12-12: pre-Metal performance + Wi-Fi stack, ported from the dev branch
+# 2026-12-12: pre-Metal performance + Wi-Fi bring-up code from the metal branch (Wi-Fi first
+# worked here, on main: 532-537)
 xnu/a3xelte/500-a3xelte-wifi-cmd52-register-writes.patch
 xnu/a3xelte/501-a3xelte-wifi-cmd52-when-register-changes.patch
 xnu/a3xelte/502-a3xelte-wifi-cmd52-high-to-low.patch
