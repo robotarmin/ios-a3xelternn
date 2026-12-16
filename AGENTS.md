@@ -21,10 +21,10 @@ image hashes, what was observed. Replace superseded text instead of appending a 
   Heimdall: only `heimdall flash --BOOT FILE`; never `--repartition`, `--pit`, `--tflash`.
 - There is no Android left: never boot the stock BOOT image.
 - Do not hold boots back for the battery: XNU charges the phone (charger driver in the kernel).
-- **Never stop between arming the USB capture and rebooting.** Start `tools/a3xelte-usblog.sh`,
-  write BOOT p10 (if there is a new image) and run `adb reboot` in the same step, then read the log
-  live while the phone boots. Do not wait for the owner to report.
-- Test boots of new kernel code add `a3wdt_max=N` so a hang returns the phone to TWRP by itself.
+- **Boots use no watchdog limit and no always-on logging** (owner, 2026-12-16): no `a3wdt_max`,
+  `a3usb`, `a5log` in the cmdline. Flash and `adb reboot` in one step, then follow the boot over
+  SSH (oslog, sysctl, `ps`) as soon as it answers; do not wait for the owner to report. Turn a
+  log back on for one boot only when SSH cannot show the problem (hang or panic before Wi-Fi).
 - Do as much as possible on the PC (precompute in the image) unless the phone is faster at it.
 - Transfers to/from the phone: block-level diffs, parallel streams, all TWRP cores online
   (`tools/a3xelte-pull-userdata.py`, `tools/a3xelte-push-userdata.py`).
@@ -133,8 +133,8 @@ back the loader/kernel text console (needed to see an early hang or a panic befo
 `a3fast` defaults to 1 (eMMC DMA, Mali copy, 1.5 GHz CPU, device IRQs, fast Wi-Fi), `a3fast=0`
 falls back to the slow paths. `a3idle=N` sets the idle screen-off default (sysctl wins later).
 
-**Flash and boot** (phone in TWRP): `tools/a3xelte-usblog.sh bNN` (if `a3usb=1`) +
-`tools/a3xelte-flash-boot-twrp.sh out/bNN/boot-a2-xnu.img && adb reboot`, all in one step.
+**Flash and boot** (phone in TWRP): `tools/a3xelte-flash-boot-twrp.sh out/bNN/boot-a2-xnu.img &&
+adb reboot`, then SSH. Only for a boot with `a3usb=1`: start `tools/a3xelte-usblog.sh bNN` first.
 Read the SYSTEM ring later: `adb shell dd if=/dev/block/mmcblk0p20` then `tools/a5xelte-log.py`.
 
 **Root image.** `pkexec bash tools/mkiosroot.sh OS.dmg SYSTEMOS.dmg APPOS.dmg out/a4/ios-root.img
@@ -217,6 +217,6 @@ disabled and `kern.a3xelte_idle=0` (2026-12-16).
    Wi-Fi scans every ~13 s. Find their launchd labels over SSH and disable them.
 
 **Next boot (boot 63), one CI run (ask first):** 542 (`A3_AOR_LINES` 792) + 544. Cmdline of boot
-62 with `a3wdt_max=1200`. Check: default brightness readable without `kern.a3xelte_dim`;
+61 (no watchdog limit, no logging). Check: default brightness readable without `kern.a3xelte_dim`;
 `kern.a3xelte_hotplug=2` then 1 over SSH (CPUs off/on, `sysctl hw.activecpu`), then a real
 screen-off with SSH still answering, wake with the power key; owner's boot-screen report.
